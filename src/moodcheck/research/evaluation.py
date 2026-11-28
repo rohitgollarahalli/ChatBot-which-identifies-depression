@@ -302,7 +302,7 @@ def format_table(reports: list[EvaluationReport]) -> str:
     lines = [
         f"Grouped, stratified cross-validation, {reports[0].folds_used} folds; "
         f"{'your data' if user else 'bundled data'}, {reports[0].n_documents} documents. "
-        "Depressed-class metrics, mean±std over folds.",
+        "Depressed-class metrics, mean±std (population std) over folds.",
         head,
     ]
     for r in reports:

@@ -142,13 +142,26 @@ Loaded by `moodcheck.research.probe.load_probe_sentences()`.
 
 ## Bring your own data
 
-The loader can read a researcher's own licensed data (for example DAIC-WOZ,
-PRIMATE or eRisk under signed agreements) without putting anything in this
-repository: `load_dataset(clean, data_path="mydata.csv")` from
-`moodcheck.research.corpus` uses only that file (a `str` or `Path`) and not the
-bundled corpora. **The training and evaluation commands do not use `data_path`
-or the leakage groups yet; that comes with the evaluation change.** Today this is
-a loader option for your own code.
+The training, prediction and evaluation commands can use a researcher's own
+licensed data (for example DAIC-WOZ, PRIMATE or eRisk under signed agreements)
+without putting anything in this repository. With `--data PATH` only that file is
+used and the bundled corpora are not:
+
+```bash
+moodcheck research evaluate --data mydata.csv --model svm   # grouped k-fold estimate
+moodcheck research train --data mydata.csv --model svm      # fit on all of it and cache the model
+moodcheck research predict notes.txt --data mydata.csv --model svm
+```
+
+In code, `load_dataset(clean, data_path="mydata.csv")` from `moodcheck.research.corpus`
+does the same. The file is read once: the bytes that are hashed (SHA-256) are the
+bytes that are parsed, and the hash is stored with the cached model, so a model is
+only reused for exactly that file content. The hash is not a secret, but it does
+identify the file. Evaluation keeps rows with the same `group` value on one side of
+each split; rows without a group each count as their own group, which does not
+prevent leakage between, say, several rows from one participant.
+`evaluate` still runs the neutral probe sentences (our own text) through a model
+trained on your data; treat that as a check on the bundled-style task, not on yours.
 
 The CSV is UTF-8 with a required header and these columns:
 
@@ -166,13 +179,18 @@ one that is empty after cleaning and removing duplicates), or a file that is not
 UTF-8. Because the file is meant for gated data, error messages never contain cell
 or header content; they give the expected header, a physical line number and, for
 a label that looks like a plain word, that word.
-`user_data_sha256(path)` hashes the file's bytes so a model can be versioned
-against it.
 
 **Do not share models trained on gated data.** A trained model's vocabulary (the
 fitted vectorizer) can contain words and phrases from the training text, so such a
-model can leak parts of the data it was trained on. Treat it with the same
-restrictions as the data, and check your data-use agreement before sharing it.
+model can leak parts of the data it was trained on. `train --data` and
+`predict --data` store the model in the cache directory (`$XDG_CACHE_HOME/moodcheck`,
+else `~/.cache/moodcheck`; `%LOCALAPPDATA%\moodcheck` on Windows) as
+`<model>-<vectorizer>-<ngram>-user-<first 12 hex of the data hash>.joblib` plus a
+`.json` file, separate from the bundled-data models. `train --data` prints the path.
+Treat these files with the same restrictions as the data (delete them when your
+agreement ends, never copy them off the machine) and check your data-use agreement
+before sharing one. The commands never print your text and their error messages
+contain no cell or header content.
 
 ## Known biases and why the classifier fails
 
@@ -184,8 +202,10 @@ restrictions as the data, and check your data-use agreement before sharing it.
    exercise 6, nature 4; the hand-labelled column is filled for only 19 of them). The "depressed"
    side is long, first-person distress writing. A model trained on those two files
    alone learns "happy moment versus anything else" and labels plain, neutral text
-   as depressed. The GoEmotions comments are meant to remove that shortcut, but
-   the model is not retrained or re-evaluated here, so check it yourself:
+   as depressed. The GoEmotions comments are meant to remove that shortcut; the
+   neutral probe in `moodcheck research evaluate` shows how well that worked
+   (9 to 33 of 60 everyday sentences are still called depressed by every model
+   except the unstable MLP rows, see the README's table). Check a sentence yourself:
 
    ```bash
    echo "My manager scheduled a meeting about the quarterly budget on Tuesday." > neutral.txt
@@ -195,9 +215,9 @@ restrictions as the data, and check your data-use agreement before sharing it.
    the forum text is long narrative split into sentences by a simple regex, so
    many "depressed" documents are fragments of one longer story. Sentences from
    one post can land in both the training and the test split, which inflates
-   accuracy. The loader assigns each blank-line block a group id, but training
-   and evaluation do not use the groups yet (coming in the evaluation change),
-   and the groups are weak: a blank-line block is a paragraph, not a post (blocks
+   accuracy. The loader assigns each blank-line block a group id and
+   `moodcheck research evaluate` keeps each group on one side of every split, but
+   the groups are weak: a blank-line block is a paragraph, not a post (blocks
    2 to 14 look like one post), and block sizes are very uneven (one block holds
    about 188 of the 424 sentences). So even a grouped split can leak; the true
    post boundaries are unknown.
@@ -208,11 +228,15 @@ restrictions as the data, and check your data-use agreement before sharing it.
    writers are anonymous English-speaking internet users: one forum, and one
    crowdsourcing pool. Nothing is known about their age, culture, language
    variety or circumstances.
-5. **Accuracy numbers mean little.** The test split is a single random hold-out
-   split of the pooled documents, so the reported accuracy (0.76 for multinomial_nb on the current data) measures how
-   well the model separates these two sources, not depression. A fair evaluation
-   (neutral control text, k-fold, precision/recall, a neutral-sentence probe) is
-   Phase 3 of `plans/pending/improvement-plan.md`.
+5. **Accuracy numbers mean little.** `moodcheck research evaluate` reports
+   grouped, stratified 5-fold cross-validation (the vectorizer is fitted on each
+   fold's training part only). For the bundled data, depressed-class accuracy is
+   about 0.65 to 0.70 and F1 about 0.61 to 0.67 for the SVM, naive Bayes and random
+   forest models (the README has the full table with dates and per-source recall).
+   That measures how well the model separates these sources, not depression, and
+   because the Reddit groups are paragraph-level, leakage is reduced, not
+   eliminated. The older single-split accuracy figures (0.76 to 0.87) were
+   optimistic and have been removed.
 
 ## Known data issues
 

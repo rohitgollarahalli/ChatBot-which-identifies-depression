@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `moodcheck research evaluate`: grouped, stratified k-fold cross-validation
+  (`--folds`, default 5; fewer folds are used and reported when the data cannot
+  support that many), with per-fold and mean±std accuracy, precision, recall and F1 of
+  the depressed class, macro-F1, a summed confusion matrix, out-of-fold recall per
+  source (HappyDB versus GoEmotions neutral), and a neutral-probe check (how many of
+  the 60 everyday sentences a model trained on all data calls depressed).
+  `--all-models` prints one comparison table for every model, vectorizer and ngram
+  combination. Every report states that the numbers measure separating sources, not
+  detecting depression, and that paragraph-level groups reduce leakage without removing it.
+- `--data PATH` for `research train`, `predict` and `evaluate`: use only your own CSV
+  (`text`, `label`, optional `group`). The file is read once and the hash of those same
+  bytes keys the cached model, which is stored as `...-user-<hash>.joblib`, never
+  replacing a bundled-data model. A bad file is a one-line error on stderr with exit
+  code 2, no traceback and no file content.
+- README table of real cross-validated results and probe false-positive counts, and a
+  data card BYOD section describing the CLI flow and where models trained on gated
+  data are cached (and not to share them).
+
 - Neutral control text: `neutral_goemotions.tsv`, 300 comments from GoEmotions
   (Apache-2.0, `LICENSE-GoEmotions.txt`) labelled only neutral, reproducible with
   `scripts/build_neutral_subset.py`. They are labelled `not_depressed`, which removes
@@ -39,6 +57,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking:** `moodcheck research train` no longer prints "Accuracy" and a
+  classification report; it prints "trained on N documents; run `moodcheck research
+  evaluate` for an honest estimate" and the model path. The single hold-out split it
+  reported was misleading, so `TrainedModel` has no `accuracy` or `report` field any more.
+- **Breaking:** `train()` fits on all documents, and the vectorizer is now part of a
+  scikit-learn `Pipeline` (`TrainedModel.pipeline`, replacing `.model` and `.vectorizer`)
+  that is only ever fitted on training data. This fixes a leak in which the vectorizer
+  (vocabulary and TF-IDF weights) was fitted on the test documents as well.
+- **Breaking:** saved-model format version 2: models cached by earlier versions are
+  rejected and retrained on first use. The sidecar now records the data source and, for
+  user data, its hash. `model_paths`, `save_model` and `load_model` take the user data
+  hash.
+- README "What the classifier actually learns" now shows measured cross-validated
+  results (with the date and command) instead of a single-split table; the data card's
+  accuracy statement is updated and its stale "not used yet" notes are removed.
+- Improvement plan: Phase 3 (honest research mode) is done.
 - **Breaking:** `moodcheck chat --save` now writes a header line
   (`# moodcheck transcript: one message per line`) and then one message per line,
   instead of joining all messages with spaces.
