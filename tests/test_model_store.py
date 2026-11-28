@@ -55,8 +55,8 @@ def _edit_sidecar(directory, **changes):
 def test_roundtrip(trained, saved):
     loaded = load_model(CONFIG, saved)
     assert loaded.config == CONFIG
-    assert loaded.accuracy == trained.accuracy
-    assert loaded.report == trained.report
+    assert loaded.n_documents == trained.n_documents
+    assert loaded.data_sha256 is None
     text = "I feel hopeless and empty."
     assert predict_text(text, loaded) == predict_text(text, trained)
 
@@ -70,6 +70,8 @@ def test_sidecar_contents(saved):
     for key in ("moodcheck_version", "python_version", "preprocessing_fingerprint"):
         assert data[key]
     assert len(data["corpus_sha256"]) == len(data["model_sha256"]) == 64
+    assert data["data_source"] == "bundled"
+    assert data["user_data_sha256"] is None
 
 
 def test_no_leftover_temp_files(saved):
@@ -120,6 +122,8 @@ def test_missing_model_file(saved, load_spy):
         ("format_version", 99),
         ("preprocessing_fingerprint", "abc"),
         ("corpus_sha256", "abc"),
+        ("data_source", "user"),
+        ("user_data_sha256", "abc"),
         ("config", {"model": "svm", "vectorizer": "count", "ngram": "unigram"}),
     ],
 )
@@ -137,7 +141,7 @@ def test_wrong_sklearn_version_reason(saved):
 
 
 def test_unloadable_payload_is_unavailable(saved, monkeypatch):
-    monkeypatch.setattr(joblib, "load", lambda *a, **k: {"model": 1})
+    monkeypatch.setattr(joblib, "load", lambda *a, **k: {"pipeline": 1})
     with pytest.raises(ModelUnavailable):
         load_model(CONFIG, saved)
 
@@ -254,3 +258,68 @@ def test_refuses_to_save_into_a_shared_directory(trained, tmp_path):
     with pytest.raises(OSError, match="other users"):
         save_model(trained, shared)
     assert list(shared.iterdir()) == []
+
+
+def test_format_version_was_bumped_so_old_models_retrain():
+    assert model_store.FORMAT_VERSION >= 2
+
+
+def test_old_format_models_are_rejected(saved, load_spy):
+    _edit_sidecar(saved, format_version=1)
+    with pytest.raises(ModelUnavailable, match="format_version"):
+        load_model(CONFIG, saved)
+    assert load_spy == []
+
+
+USER_SHA = "ab" * 32
+
+
+@pytest.fixture(scope="module")
+def trained_user(tmp_path_factory) -> TrainedModel:
+    path = tmp_path_factory.mktemp("data") / "d.csv"
+    rows = ["text,label,group"]
+    names = [
+        *("alpha", "bravo", "charlie", "delta", "echo", "foxtrot"),
+        *("golf", "hotel", "india", "juliet", "kilo", "lima"),
+    ]
+    for i, name in enumerate(names):
+        rows.append(f"i feel sad and alone with {name},depressed,d{i}")
+        rows.append(f"we had a nice walk and lunch with {name},not_depressed,n{i}")
+    path.write_text("\n".join(rows) + "\n")
+    return train(CONFIG, data_path=path)
+
+
+def test_user_models_have_their_own_file_name(tmp_path):
+    bundled = model_paths(CONFIG, tmp_path)
+    user = model_paths(CONFIG, tmp_path, USER_SHA)
+    assert user != bundled
+    assert f"user-{USER_SHA[:12]}" in user[0].name
+    assert model_paths(CONFIG, tmp_path, "cd" * 32) != user
+
+
+def test_user_model_roundtrip_never_touches_the_bundled_model(trained, trained_user, tmp_path):
+    save_model(trained, tmp_path)
+    save_model(trained_user, tmp_path)
+    assert len(list(tmp_path.glob("*.joblib"))) == 2
+    sha = trained_user.data_sha256
+    assert sha and len(sha) == 64
+    loaded = load_model(CONFIG, tmp_path, sha)
+    assert loaded.data_sha256 == sha
+    assert loaded.n_documents == trained_user.n_documents == 24
+    assert load_model(CONFIG, tmp_path).n_documents == trained.n_documents
+
+
+def test_user_model_is_rejected_for_other_data_or_when_edited(trained_user, tmp_path, load_spy):
+    save_model(trained_user, tmp_path)
+    sha = trained_user.data_sha256
+    with pytest.raises(ModelUnavailable):
+        load_model(CONFIG, tmp_path, "cd" * 32)
+    with pytest.raises(ModelUnavailable):
+        load_model(CONFIG, tmp_path)  # the bundled name does not exist
+    sidecar = model_paths(CONFIG, tmp_path, sha)[1]
+    stamp = json.loads(sidecar.read_text())
+    stamp["user_data_sha256"] = "cd" * 32
+    sidecar.write_text(json.dumps(stamp))
+    with pytest.raises(ModelUnavailable, match="user_data_sha256"):
+        load_model(CONFIG, tmp_path, sha)
+    assert load_spy == []

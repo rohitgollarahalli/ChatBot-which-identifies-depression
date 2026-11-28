@@ -303,3 +303,16 @@ def test_corpus_hash_is_framed_by_file_name_and_length(monkeypatch):
     before = corpus.corpus_sha256()
     files.update({"depressed.txt": b"a", "not_depressed.txt": b"bc"})
     assert corpus.corpus_sha256() != before
+
+
+def test_user_file_is_read_once_and_hash_matches_the_parsed_bytes(tmp_path):
+    from moodcheck.research.corpus import read_user_file
+
+    path = _write(tmp_path, "text,label\na b,depressed\nc d,not_depressed\n")
+    user_file = read_user_file(path)
+    path.write_text("text,label\nz,depressed\n")  # changed after reading
+    ds = load_dataset(str, data_path=user_file)
+    assert sorted(ds.documents) == ["a b", "c d"]
+    import hashlib
+
+    assert user_file.sha256 == hashlib.sha256(user_file.raw).hexdigest()

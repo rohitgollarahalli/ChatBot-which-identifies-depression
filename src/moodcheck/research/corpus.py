@@ -10,8 +10,9 @@
   ``not_depressed``.
 
 ``load_dataset(..., data_path=...)`` can read a researcher's own CSV instead;
-nothing from it is bundled or stored. (Training and evaluation do not use that
-option or the leakage groups yet.)
+nothing from it is bundled or stored. The file is read once (``read_user_file``)
+and the same bytes are hashed and parsed, so a model's data hash always matches
+the data it was trained on.
 """
 
 from __future__ import annotations
@@ -78,12 +79,30 @@ def corpus_sha256() -> str:
     return digest.hexdigest()
 
 
-def user_data_sha256(path: Path) -> str:
-    """Hash of a user's data file (its raw bytes), for model versioning."""
+@dataclass(frozen=True)
+class UserFile:
+    """A user's data file, read once: the bytes that are hashed are the bytes that are parsed."""
+
+    path: Path
+    raw: bytes
+    sha256: str
+
+
+def read_user_file(path: Path | str) -> UserFile:
+    """Read a user CSV once; raises ``UserDataError`` if it cannot be read."""
+    path = Path(path)
     try:
-        return hashlib.sha256(path.read_bytes()).hexdigest()
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        raise UserDataError(f"data file not found: {path}") from None
     except OSError as exc:
         raise UserDataError(f"cannot read {path}: {exc.strerror or exc}") from exc
+    return UserFile(path, raw, hashlib.sha256(raw).hexdigest())
+
+
+def user_data_sha256(path: Path) -> str:
+    """Hash of a user's data file (its raw bytes), for model versioning."""
+    return read_user_file(path).sha256
 
 
 def split_sentences(text: str) -> list[str]:
@@ -155,7 +174,7 @@ _REQUIRED_HEADER = "text,label[,group]"
 _ECHOABLE_LABEL = re.compile(r"^[A-Za-z_]{1,20}$")
 
 
-def _user_records(path: Path) -> list[tuple[str, str, str]]:
+def _user_records(user_file: UserFile) -> list[tuple[str, str, str]]:
     """(group, text, label) rows from a user CSV; raises UserDataError if invalid.
 
     The file is meant for gated clinical data, so no error message contains cell
@@ -164,14 +183,9 @@ def _user_records(path: Path) -> list[tuple[str, str, str]]:
     but otherwise matched exactly. Line numbers are the physical line on which the
     record ends.
     """
+    path = user_file.path
     try:
-        raw = path.read_bytes()
-    except FileNotFoundError:
-        raise UserDataError(f"data file not found: {path}") from None
-    except OSError as exc:
-        raise UserDataError(f"cannot read {path}: {exc.strerror or exc}") from exc
-    try:
-        content = raw.decode("utf-8-sig")
+        content = user_file.raw.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise UserDataError(
             f"{path} is not valid UTF-8 ({exc.reason} at byte {exc.start})"
@@ -249,12 +263,15 @@ def _bundled_rows() -> list[tuple[str, str, str, str]]:
 
 
 def load_dataset(
-    clean: Callable[[str], str], balance: bool = True, data_path: Path | str | None = None
+    clean: Callable[[str], str],
+    balance: bool = True,
+    data_path: Path | str | UserFile | None = None,
 ) -> Dataset:
     """Load, clean and (by default) class-balance a dataset.
 
     With ``data_path=None`` the three bundled corpora are used; otherwise only
-    the user's CSV (columns ``text``, ``label``, optional ``group``). Documents
+    the user's CSV (columns ``text``, ``label``, optional ``group``; a path, or a
+    ``UserFile`` already read with ``read_user_file``). Documents
     that clean to an empty string are dropped, as are exact duplicates within a
     label after cleaning (the first occurrence is kept) and any cleaned text that
     appears under both labels (all copies). Raises ``UserDataError`` (user data)
@@ -266,7 +283,8 @@ def load_dataset(
     if data_path is None:
         rows = _bundled_rows()
     else:
-        rows = [(g, t, lab, SOURCE_USER) for g, t, lab in _user_records(Path(data_path))]
+        user_file = data_path if isinstance(data_path, UserFile) else read_user_file(data_path)
+        rows = [(g, t, lab, SOURCE_USER) for g, t, lab in _user_records(user_file)]
 
     by_label: dict[str, dict[str, tuple[str, str]]] = {
         DEPRESSED_LABEL: {},
