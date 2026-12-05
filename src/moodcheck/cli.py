@@ -48,6 +48,45 @@ def _add_data_option(parser: argparse.ArgumentParser, what: str) -> None:
     )
 
 
+def _add_engine_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--engine",
+        choices=("eliza", "ollama"),
+        default="eliza",
+        help="eliza: simple built-in reflection (default). ollama: a language model "
+        "running on this computer through Ollama (see the README).",
+    )
+    parser.add_argument(
+        "--llm-model",
+        default="llama3.2",
+        metavar="NAME",
+        help="Ollama model to use with --engine ollama (default llama3.2).",
+    )
+    parser.add_argument(
+        "--ollama-url",
+        default="http://localhost:11434",
+        metavar="URL",
+        help="Ollama server address (default http://localhost:11434). Anything not on this "
+        "computer is refused unless --allow-remote-llm is given.",
+    )
+    parser.add_argument(
+        "--allow-remote-llm",
+        action="store_true",
+        help="Allow an Ollama server on another computer (https only). Your messages "
+        "will leave this computer.",
+    )
+
+
+def _port(value: str) -> int:
+    try:
+        port = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{value!r} is not a whole number") from None
+    if not 1 <= port <= 65535:
+        raise argparse.ArgumentTypeError("must be from 1 to 65535")
+    return port
+
+
 def _folds(value: str) -> int:
     try:
         folds = int(value)
@@ -78,32 +117,7 @@ def build_parser() -> argparse.ArgumentParser:
         "option nothing is written to disk. Refuses to overwrite an existing file.",
     )
 
-    chat.add_argument(
-        "--engine",
-        choices=("eliza", "ollama"),
-        default="eliza",
-        help="eliza: simple built-in reflection (default). ollama: a language model "
-        "running on this computer through Ollama (see the README).",
-    )
-    chat.add_argument(
-        "--llm-model",
-        default="llama3.2",
-        metavar="NAME",
-        help="Ollama model to use with --engine ollama (default llama3.2).",
-    )
-    chat.add_argument(
-        "--ollama-url",
-        default="http://localhost:11434",
-        metavar="URL",
-        help="Ollama server address (default http://localhost:11434). Anything not on this "
-        "computer is refused unless --allow-remote-llm is given.",
-    )
-    chat.add_argument(
-        "--allow-remote-llm",
-        action="store_true",
-        help="Allow an Ollama server on another computer (https only). Your messages "
-        "will leave this computer.",
-    )
+    _add_engine_options(chat)
     chat.add_argument(
         "--country",
         metavar="CC",
@@ -151,6 +165,22 @@ def build_parser() -> argparse.ArgumentParser:
     history_commands.add_parser("passphrase", help="Change the passphrase.")
     delete = history_commands.add_parser("delete", help="Overwrite and remove the saved history.")
     delete.add_argument("--yes", action="store_true", help="Do not ask for confirmation.")
+
+    web = commands.add_parser(
+        "web",
+        help="Run the local web app (needs: pip install 'moodcheck[web]').",
+        description="A browser interface to the chat, the check-in and the encrypted history, "
+        "served on this computer only (127.0.0.1). No telemetry. Nothing is saved unless you "
+        "choose to save a check-in result.",
+    )
+    web.add_argument("--port", type=_port, default=8501, help="Port to listen on (default 8501).")
+    _add_engine_options(web)
+    web.add_argument(
+        "--country",
+        metavar="CC",
+        help="Two-letter country code (US, CA, GB, IE, AU, IN) to start with; it can be "
+        "changed in the app. Other codes give the generic helplines.",
+    )
 
     research = commands.add_parser(
         "research", help="Research mode (educational).", description=RESEARCH_NOTE
@@ -282,6 +312,32 @@ def _chat(args: argparse.Namespace) -> int:
         _err(f"could not save to {save}: {exc}. Nothing was saved.")
         return 1
     return 0
+
+
+def _web(args: argparse.Namespace) -> int:
+    from moodcheck.web import launch
+    from moodcheck.web.settings import Settings
+
+    if not launch.streamlit_available():
+        _err(launch.INSTALL_HINT)
+        return 2
+    settings = Settings(
+        engine=args.engine,
+        llm_model=args.llm_model,
+        ollama_url=args.ollama_url,
+        allow_remote_llm=args.allow_remote_llm,
+        country=_country_arg(args.country),
+    )
+    if settings.engine == "ollama":
+        from moodcheck.web.engine import EngineSetupError, build_engine
+
+        try:  # refuse a bad Ollama address now, not inside the browser
+            _, note = build_engine(settings, lambda _text: None)
+        except EngineSetupError as exc:
+            _err(str(exc))
+            return 2
+        print(f"{note}\n")
+    return launch.run(args.port, settings)
 
 
 def _checkin(measure: str, country: str | None, save: bool = False) -> int:
@@ -439,6 +495,8 @@ def main(argv: list[str] | None = None) -> int:
         return _checkin(args.measure, _country_arg(args.country), args.save)
     if args.command == "history":
         return _history(args)
+    if args.command == "web":
+        return _web(args)
     if (
         args.research_command == "evaluate"
         and args.all_models

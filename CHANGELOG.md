@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `moodcheck web`: a local Streamlit app (optional extra: `pip install 'moodcheck[web]'`;
+  without it the command says how to install and exits 2) with Chat, Check-in and History
+  pages. It listens on 127.0.0.1 only (no option for anything else), runs headless with
+  `browser.gatherUsageStats=false`, XSRF protection on, uploads limited to 1 MB and
+  `global.developmentMode=false`; settings reach it through environment variables, not
+  files. The helplines, the not-a-diagnosis note and a "your data stays on this computer"
+  notice are in the sidebar of every page. Chat uses the same crisis screen as the command
+  line (the engine is never called for crisis language) and keeps the conversation only in
+  the browser session. The check-in shows the crisis box right below PHQ-9 item 9 as soon
+  as it is answered, and uses the same results wording as `moodcheck checkin`. Saving
+  to, unlocking, charting and deleting the encrypted history work from the browser; the
+  passphrase is never stored, only a Lock-able key in the session.
+- `screening.flow.describe_results` returns the results screen as structured data; the
+  command-line output is unchanged.
 - Review fixes for the evaluation work: `--folds` accepts 2 to 20 and the fold search
   starts at no more than the number of distinct groups (no more minutes-long runs for
   `--folds 1000`); `research predict --data` prints the same do-not-share warning as
@@ -133,6 +147,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `safety.DISCLAIMER` now describes the product ("a self-help tool, not a medical device")
+  instead of calling it a student NLP project.
+- `conversation.session.needs_crisis_reply` and `history.trend_lines` are public (renamed
+  from the underscore names) so the web app reuses them.
 - **Breaking:** `moodcheck research train` no longer prints "Accuracy" and a
   classification report; it prints "trained on N documents; run `moodcheck research
   evaluate` for an honest estimate" and the model path. The single hold-out split it

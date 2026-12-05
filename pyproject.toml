@@ -19,6 +19,7 @@ dependencies = [
   "joblib>=1.3",
   "cryptography>=44",
 ]
+optional-dependencies.web = ["streamlit>=1.40"]
 classifiers = [
   # The corpora are unlicensed third-party text (verbatim Reddit posts and a
   # HappyDB slice); see src/moodcheck/research/data/README.md. Keep this off PyPI.

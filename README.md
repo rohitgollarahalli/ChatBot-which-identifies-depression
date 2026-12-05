@@ -134,6 +134,36 @@ moodcheck history delete                 # asks you to type DELETE (or use --yes
 The file is encrypted with AES-256-GCM using a key from Argon2id. Details, the threat model
 and how to delete everything: [docs/privacy.md](docs/privacy.md).
 
+## Web app
+
+A browser interface to the same chat, check-in and encrypted history. It runs on your
+computer only: the server listens on `127.0.0.1` (there is no option to change that),
+Streamlit's usage statistics are turned off, and nothing is saved unless you choose to
+save a check-in result.
+
+```bash
+pip install '.[web]'     # adds Streamlit; the core install does not need it
+moodcheck web            # then open http://127.0.0.1:8501
+moodcheck web --port 8600 --country GB --engine ollama
+```
+
+- **Always visible:** a "If you're struggling right now" box with helplines for the country
+  you pick (US by default), the not-a-diagnosis note and a "your data stays on this
+  computer" notice, on every page.
+- **Chat:** every message goes through the same crisis screen as `moodcheck chat`; the
+  conversation lives only in the open browser session ("Clear conversation" empties it).
+- **Check-in:** PHQ-9, GAD-7 or PHQ-2, one question at a time with nothing pre-selected. If
+  you answer the self-harm question (PHQ-9 item 9) above "Not at all", help is shown right
+  below it, before you submit, and again at the top and bottom of the results. The results
+  use the same wording as `moodcheck checkin`.
+- **Save and History:** "Save to my encrypted history" asks for a passphrase and uses the
+  same encrypted file as `moodcheck checkin --save`. History unlocks with that passphrase for
+  the open session only ("Lock" forgets it), shows a table, a chart per measure and the
+  trend, and deletes the file after you type `DELETE`.
+
+Labels are visible on every input and nothing relies on colour alone, but the app has not
+been audited with assistive technology: please report problems.
+
 ## Safety
 
 - **Every message is screened first**, in the chat loop and again inside the
@@ -192,6 +222,10 @@ moodcheck chat --engine ollama --llm-model qwen3:4b   # another model
 
 ## How it works
 
+`moodcheck web` is a second front end to the same chat engines, safety screen, check-in
+scoring and encrypted history (127.0.0.1 only, in-memory session):
+browser ──► `web/app.py` ──► the modules in the table below.
+
 ```
                        every message
  you ──► moodcheck chat ─────────────► safety screen ──crisis──► help resources
@@ -228,6 +262,7 @@ moodcheck chat --engine ollama --llm-model qwen3:4b   # another model
 | `src/moodcheck/storage.py` | Opt-in transcript saving |
 | `src/moodcheck/vault.py` | Encrypted, passphrase-protected check-in history |
 | `src/moodcheck/history.py` | `checkin --save` and the `history` commands |
+| `src/moodcheck/web/` | `moodcheck web`: launcher (127.0.0.1 only, telemetry off), settings, engine setup and the Streamlit app (`app.py`, the only file that needs Streamlit) |
 | `src/moodcheck/cli.py` | The `moodcheck` command |
 
 ## What the classifier actually learns
@@ -361,6 +396,14 @@ Set `MOODCHECK_DATA_DIR` (an absolute path) to keep the history somewhere else. 
 existing directory must already be private (`chmod 700`); moodcheck does not change it.
 Passphrases are only ever typed at the hidden prompt in an interactive terminal.
 
+`moodcheck web` (needs `pip install '.[web]'`; always listens on `127.0.0.1` only):
+
+| Option      | Description                                                            | Default |
+| ----------- | ---------------------------------------------------------------------- | ------- |
+| `--port`    | Port to listen on (1 to 65535)                                         | `8501`  |
+| `--country` | Country code to start with; it can be changed in the app              | *(US)* |
+| `--engine`, `--llm-model`, `--ollama-url`, `--allow-remote-llm` | Same as `moodcheck chat` | `eliza` |
+
 `moodcheck research train`, `moodcheck research predict FILE` and
 `moodcheck research evaluate`:
 
@@ -389,7 +432,7 @@ The project is moving towards a safe check-in companion. See the
 2. An honest research mode, as described above.
 3. Optional better conversation through a self-hosted LLM (Ollama on
    `localhost`). No cloud APIs.
-4. A local web interface (Streamlit).
+4. ~~A local web interface (Streamlit).~~ Done: `moodcheck web`.
 
 ## Data and licensing
 

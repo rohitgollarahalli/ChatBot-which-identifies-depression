@@ -44,10 +44,10 @@ RESEARCH_NOTE = (
 )
 
 DISCLAIMER = (
-    "This is a student NLP project, not a medical tool. It cannot diagnose "
-    "depression. If you're struggling, please talk to a doctor or a mental-health "
-    "professional. In a crisis, call or text 988 in the US, or find a helpline at "
-    "https://findahelpline.com."
+    "moodcheck is a self-help tool, not a medical device. It cannot diagnose "
+    "depression or any other condition. If you're struggling, please talk to a doctor or a "
+    "mental-health professional. In a crisis, call or text 988 in the US, or find a helpline "
+    "at https://findahelpline.com."
 )
 
 _ZERO_WIDTH = dict.fromkeys(map(ord, "​‌‍⁠﻿­"), None)

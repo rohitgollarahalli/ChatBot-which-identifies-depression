@@ -16,6 +16,7 @@ from moodcheck.screening.guidance import (
     SELF_CARE_HEADINGS,
     SELF_HARM_MEANING,
     SELF_HARM_NEXT_STEP,
+    SelfCare,
     guidance_for,
 )
 from moodcheck.screening.measures import MEASURES
@@ -98,33 +99,71 @@ def _ask_questionnaire(
     return q.score(answers, difficulty)
 
 
-def format_results(q: Questionnaire, result: Result, country: str | None) -> list[str]:
-    """The results screen. Crisis resources open and close it when ``result.self_harm``."""
+@dataclass(frozen=True)
+class ResultsView:
+    """The parts of a results screen, so the terminal and the web app say the same things."""
+
+    title: str  # "PHQ-9 result: 12 out of 27, Moderate"
+    not_a_diagnosis: str
+    difficulty_line: str | None
+    meaning: str
+    next_step: str
+    self_care_heading: str
+    self_care: tuple[SelfCare, ...]
+    helplines: tuple[str, ...]  # one line each, without bullets
+    disclaimer_line: str
+    source_line: str
+    credit: str
+    crisis: str | None  # the crisis message, set when the self-harm item was above zero
+
+
+def describe_results(q: Questionnaire, result: Result, country: str | None) -> ResultsView:
+    """The wording of a results screen. Item 9 overrides the band's meaning and next step:
+    "few or no problems" or "recheck in 2 weeks" must never be shown to someone who reported
+    thoughts of self-harm."""
     guidance = guidance_for(q.id, result.band)
-    out: list[str] = []
-    crisis = "\n" + crisis_message(country, closing=RESULT_CLOSING)
-    if result.self_harm:
-        out.append(crisis)
-    out.append(f"\n{q.name} result: {result.total} out of {result.max_total}, {result.band}")
-    out.append(NOT_A_DIAGNOSIS)
+    difficulty = None
     if result.difficulty is not None:
         label = q.difficulty_options[result.difficulty]
-        out.append(f'Difficulty these problems cause (not part of the score): "{label}".')
-    # Item 9 overrides the band's wording: "few or no problems" or "recheck in 2 weeks"
-    # must never be shown to someone who reported thoughts of self-harm.
-    meaning = SELF_HARM_MEANING if result.self_harm else guidance.meaning
-    next_step = SELF_HARM_NEXT_STEP if result.self_harm else guidance.next_step
-    out.append(f"\nWhat it means: {meaning}")
-    out.append(f"What to do next: {next_step}")
-    out.append(f"\n{SELF_CARE_HEADINGS[q.id]}")
-    for tip in SELF_CARE:
+        difficulty = f'Difficulty these problems cause (not part of the score): "{label}".'
+    return ResultsView(
+        title=f"{q.name} result: {result.total} out of {result.max_total}, {result.band}",
+        not_a_diagnosis=NOT_A_DIAGNOSIS,
+        difficulty_line=difficulty,
+        meaning=SELF_HARM_MEANING if result.self_harm else guidance.meaning,
+        next_step=SELF_HARM_NEXT_STEP if result.self_harm else guidance.next_step,
+        self_care_heading=SELF_CARE_HEADINGS[q.id],
+        self_care=SELF_CARE,
+        helplines=tuple(line.removeprefix("  - ") for line in helpline_lines(country)),
+        disclaimer_line=f"{NOT_A_DIAGNOSIS} {DISCLAIMER}",
+        source_line=f"{q.name} source: {q.citation}",
+        credit=q.credit,
+        crisis=crisis_message(country, closing=RESULT_CLOSING) if result.self_harm else None,
+    )
+
+
+def format_results(q: Questionnaire, result: Result, country: str | None) -> list[str]:
+    """The results screen. Crisis resources open and close it when ``result.self_harm``."""
+    view = describe_results(q, result, country)
+    out: list[str] = []
+    crisis = None if view.crisis is None else "\n" + view.crisis
+    if crisis is not None:
+        out.append(crisis)
+    out.append(f"\n{view.title}")
+    out.append(view.not_a_diagnosis)
+    if view.difficulty_line is not None:
+        out.append(view.difficulty_line)
+    out.append(f"\nWhat it means: {view.meaning}")
+    out.append(f"What to do next: {view.next_step}")
+    out.append(f"\n{view.self_care_heading}")
+    for tip in view.self_care:
         out.append(f"  - {tip.text} ({tip.source}: {tip.url})")
     out.append("\nIf you need to talk to someone:")
-    out.extend(helpline_lines(country))
-    out.append(f"\n{NOT_A_DIAGNOSIS} {DISCLAIMER}")
-    out.append(f"\n{q.name} source: {q.citation}")
-    out.append(q.credit)
-    if result.self_harm:
+    out.extend(f"  - {line}" for line in view.helplines)
+    out.append(f"\n{view.disclaimer_line}")
+    out.append(f"\n{view.source_line}")
+    out.append(view.credit)
+    if crisis is not None:
         out.append(crisis)
     return out
 
