@@ -17,7 +17,8 @@ this README explains why.
 ## What it is
 
 - A reflective, ELIZA-style chatbot (`moodcheck chat`) that runs entirely on
-  your computer. It sends nothing over the network and saves nothing unless you
+  your computer (optionally with a [local language model](#optional-a-local-language-model)).
+  It sends nothing over the network and saves nothing unless you
   ask it to. (Research mode's only network use is the one-time NLTK
   stop-word download described below.)
 - A crisis-language screen that checks every message before anything else
@@ -131,6 +132,39 @@ NLTK's small `stopwords` list; if that fails, a built-in shorter list is used.
 Found a way to make the screen miss clear crisis language? Report it privately;
 see [SECURITY.md](SECURITY.md).
 
+## Optional: a local language model
+
+The built-in ELIZA engine is simple. If you want warmer, less repetitive replies, you can
+use a language model that runs on your own computer through [Ollama](https://ollama.com).
+Nothing is installed or sent anywhere unless you do this yourself.
+
+```
+# 1. Install Ollama from https://ollama.com/download and start it
+# 2. Download a model (a few GB; llama3.2 is the default here)
+ollama pull llama3.2
+# 3. Chat with it
+moodcheck chat --engine ollama
+moodcheck chat --engine ollama --llm-model qwen3:4b   # another model
+```
+
+- **Privacy.** Your messages go only to the Ollama server on this computer
+  (`http://localhost:11434`). The address must be this computer; `--ollama-url` with
+  any other host is refused unless you add `--allow-remote-llm`, and then it must be
+  `https://`. Proxy settings in your environment are ignored and redirects are never
+  followed. The last six exchanges are kept in memory for context and never written to
+  disk (`--save` works as before).
+- **If Ollama is not running** (or the model is not installed), the chat says why and
+  continues with the built-in engine. It tries the model again after 30 seconds and tells
+  you when it answers again.
+- **Limits.** A language model can still say wrong, unhelpful or tactless things. It is
+  told to be a short, reflective listener and not to diagnose or advise on medication,
+  but that is an instruction, not a guarantee. The safety screen is a keyword check: it
+  runs on what you type (the model never sees a message that trips it) and on what the
+  model replies, but it misses indirect language. The screen on replies is best-effort
+  keyword matching: the system prompt and your own judgement remain the main safeguards. It is not a substitute
+  for a person.
+  Replies are cleaned of terminal control characters before they are shown.
+
 ## How it works
 
 ```
@@ -139,7 +173,11 @@ see [SECURITY.md](SECURITY.md).
             │                               │
             │                            no match
             │                               ▼
-            │                     ELIZA engine (regex reflection) ──► reply
+            │                     ELIZA engine (regex reflection) ──┐
+            │                     or, with --engine ollama:         │
+            │                     local Ollama model ──(unreachable)─┘
+            │                                               │
+            │                                    safety screen on the reply ──► reply
             │
             └─ --save PATH (opt-in) ──► transcript file
                                               │
@@ -159,7 +197,7 @@ see [SECURITY.md](SECURITY.md).
 | `src/moodcheck/safety.py` | Crisis-language screen and help resources |
 | `src/moodcheck/screening/` | PHQ-9, GAD-7 and PHQ-2: wording, scoring, bands, guidance, the check-in flow |
 | `src/moodcheck/helplines.py` | Verified helplines per country and the country-aware crisis message |
-| `src/moodcheck/conversation/` | Engine interface (enforces the screen), ELIZA engine, chat loop |
+| `src/moodcheck/conversation/` | Engine interface (screens input and output), ELIZA engine, optional local Ollama engine with ELIZA fallback, chat loop |
 | `src/moodcheck/research/` | Corpus loading, preprocessing, classifier, saved models |
 | `src/moodcheck/research/data/` | The two corpora and their [data card](src/moodcheck/research/data/README.md) |
 | `src/moodcheck/storage.py` | Opt-in transcript saving |
@@ -268,11 +306,14 @@ Full details, sources, licensing and known biases:
 
 `moodcheck chat`:
 
-| Option      | Description                                                             | Default  |
-| ----------- | ----------------------------------------------------------------------- | -------- |
-| `--save`    | Save your messages to this new file when you finish (never overwrites)  | *(none)* |
+| Option   | Description                                                             | Default  |
+| -------- | ----------------------------------------------------------------------- | -------- |
+| `--save` | Save your messages to this new file when you finish (never overwrites)  | *(none)* |
 | `--country` | Country code (`US`, `CA`, `GB`, `IE`, `AU`, `IN`) for local helplines in the crisis message | *(US and findahelpline.com)* |
-
+| `--engine` | `eliza` (built-in) or `ollama` (a model on this computer; see below)  | `eliza`  |
+| `--llm-model` | Ollama model name, with `--engine ollama`                           | `llama3.2` |
+| `--ollama-url` | Ollama server address; anything not on this computer is refused    | `http://localhost:11434` |
+| `--allow-remote-llm` | Allow a server on another computer (https only). Your messages leave this computer | off |
 `moodcheck checkin`:
 
 | Option      | Choices / description                                             | Default  |

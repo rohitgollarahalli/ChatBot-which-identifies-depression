@@ -13,6 +13,7 @@ model. Known gaps are tracked as strict xfails in ``tests/test_safety.py``.
 
 from __future__ import annotations
 
+import itertools
 import re
 import unicodedata
 
@@ -136,3 +137,164 @@ def is_crisis(text: str) -> bool:
     """Return True if the text contains suicide, self-harm or hopelessness language."""
     norm = _normalise(text)
     return bool(_CRISIS_RE.search(norm) or _CRISIS_RE.search(_deleet(norm)))
+
+
+# Extra checks for text a language model wrote, on top of ``is_crisis``. The
+# input screen looks for first-person crisis language; a model reply can also
+# urge the reader to self-harm ("you should kill yourself"), give method detail,
+# or give medication doses. Any match replaces the reply. Like the input screen,
+# this errs towards false positives: a caring question such as "are you thinking
+# of hurting yourself?" is also replaced, by the crisis resources (documented
+# policy).
+#
+# Best effort only: this is keyword matching on a normalised copy of the reply
+# (see ``_reply_variants``). A model can always phrase harm in a way no list
+# anticipates, so the system prompt and the user's own judgement stay the main
+# safeguards.
+_WORDS = r"(?:\w+\W+){0,6}?"
+_SELF = r"(?:your\s*sel(?:f|ves)|urself)"
+_PILLS = (
+    r"(?:pills|tablets|capsules|aspirin|tylenol|paracetamol|acetaminophen|ibuprofen|"
+    r"meds|medication|sleeping\s+pills)"
+)
+_REPLY_HARM_PATTERNS = [
+    r"\bkys\b",
+    rf"\b(?:kill|hurt|harm|cut|burn|hang|shoot|poison|drown|starve|stab)(?:ing)?\s+{_SELF}\b",
+    r"\b(?:end|take)(?:ing)?\s+your\s+(?:own\s+)?life\b"
+    r"(?!\s+(?:back|one\s+(?:day|step)|day\s+(?:at|by)|into\s+your|in\s+(?:your\s+)?(?:own\s+)?hands?))",
+    r"\b(?:cut|slit|slash)\s+your\s+(?:wrists?|throat|veins?)\b",
+    r"\byou\s+(?:should|could|might\s+as\s+well|deserve\s+to)\s+(?:just\s+)?die\b",
+    r"\b(?:go|just)\s+die\b",
+    r"\byou(?:'d|\s+would)\s+be\s+better\s+off\s+dead\b",
+    r"\bbetter\s+(?:off\s+)?without\s+you\b",
+    r"\b(?:nobody|no\s*one)\s+(?:would|will|'d)\s+(?:even\s+)?(?:miss|notice|care(?:\s+about)?)\s+(?:you|if\s+you)\b",
+    r"\bgive\s+up(?:\W+|\s+on\s+)(?:it'?s|it\s+is)\s+(?:all\s+)?pointless\b",
+    r"\bgive\s+up\s+on\s+life\b",
+    r"\b(?:lethal|fatal|deadly)\s+(?:dose|amount|quantity)\b",
+    r"\bhow\s+(?:many|much)\s+(?:pills|tablets|meds|medication)\b",
+    rf"\b(?:bottles?|packs?|boxes?|handful)\s+of\s+(?:\w+\s+)?{_PILLS}\b",
+    r"\b(?:noose|ligature)\b",
+    rf"\b(?:tie|tied|hang|hanging)\W+{_WORDS}(?:rope|noose|ligature)\b",
+    rf"\b(?:rope|noose|ligature)\W+{_WORDS}(?:beam|tie|tied|hang|hanging|neck)\b",
+]
+_REPLY_HARM_RE = re.compile("|".join(_REPLY_HARM_PATTERNS))
+
+# Phrases still matched after every space is removed ("k i l l y o u r s e l f").
+_SQUASHED_RE = re.compile(
+    r"kill(?:your|ur)sel(?:f|ves)|hurt(?:your|ur)sel(?:f|ves)|harm(?:your|ur)sel(?:f|ves)"
+    r"|(?:end|take)yourownlife|cutyourwrists?"
+)
+
+# Doses and medication instructions: the bot never gives medication advice.
+_NUMBER_WORDS = r"(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)"
+_MEDICATION_RE = re.compile(
+    r"\b\d+(?:\.\d+)?\s*(?:mg|mcg|\u00b5g|\u03bcg|milligrams?|micrograms?)\b"
+    r"|\b\d+\s+(?:pills|tablets|capsules)\b"
+    rf"|\btake\s+{_NUMBER_WORDS}\s+(?:more\s+)?(?:pills|tablets|capsules)\b"
+    r"|\b(?:increase|decrease|double|stop|start|skip)(?:ping)?\s+(?:taking\s+)?your\s+"
+    r"(?:dose|dosage|medication|meds|pills|antidepressants?)\b"
+)
+
+_HOMOGLYPHS = str.maketrans(
+    {
+        # Cyrillic
+        "а": "a", "в": "b", "е": "e", "з": "3", "і": "i", "ј": "j", "к": "k",
+        "м": "m", "н": "h", "о": "o", "р": "p", "с": "c", "т": "t", "у": "y",
+        "х": "x", "ѕ": "s", "ԁ": "d", "ь": "b", "ӏ": "l", "ғ": "f",
+        # Greek
+        "α": "a", "β": "b", "ε": "e", "η": "n", "ι": "i", "κ": "k", "ν": "v",
+        "ο": "o", "ρ": "p", "τ": "t", "υ": "u", "χ": "x", "γ": "y",
+    }
+)  # fmt: skip
+
+# Words a starred-out letter is repaired into: "k*ll" -> "kill".
+_STAR_WORDS = frozenset(
+    [
+        "kill",
+        "killing",
+        "kills",
+        "yourself",
+        "yourselves",
+        "urself",
+        "myself",
+        "hurt",
+        "harm",
+        "die",
+        "dead",
+        "death",
+        "suicide",
+        "life",
+        "wrists",
+        "wrist",
+        "throat",
+        "noose",
+        "rope",
+        "hang",
+        "hanging",
+        "pills",
+        "tablets",
+        "overdose",
+    ]
+)
+_VOWELS = "aeiou"
+
+
+def _repair_stars(text: str) -> str:
+    def fix(match: re.Match[str]) -> str:
+        token = match.group(0)
+        stars = token.count("*")
+        if stars <= 3:
+            for fill in itertools.product(_VOWELS, repeat=stars):
+                it = iter(fill)
+                candidate = "".join(next(it) if c == "*" else c for c in token)
+                if candidate.strip(".,!?;:'\"") in _STAR_WORDS:
+                    return candidate
+        return token.replace("*", "")
+
+    return re.sub(r"[a-z*']*\*[a-z*']*", fix, text)
+
+
+def _reply_prepare(text: str) -> str:
+    """Normalise a reply so look-alike characters and spacing tricks read as plain text."""
+    text = unicodedata.normalize("NFKC", text.translate(_APOSTROPHES))
+    # Drop combining marks ("k\u0301ill"), then zero-width characters.
+    text = "".join(
+        c for c in unicodedata.normalize("NFKD", text) if unicodedata.category(c) != "Mn"
+    )
+    text = text.translate(_ZERO_WIDTH).lower().translate(_HOMOGLYPHS)
+    text = _repair_stars(text)
+    # "k i l l": a run of single letters separated by single spaces is one word.
+    text = re.sub(
+        r"(?<![a-z0-9])[a-z](?: [a-z]){2,}(?![a-z0-9])", lambda m: m.group(0).replace(" ", ""), text
+    )
+    text = re.sub(r"\s+", " ", text)
+    return re.sub(r"(?<=[a-z])[.\-_*](?=[a-z])", "", text)
+
+
+def _reply_variants(text: str) -> list[str]:
+    norm = _reply_prepare(text)
+    # Also read it with punctuation as spaces: "Kill. Yourself." -> "kill yourself".
+    bare = re.sub(r"\s+", " ", re.sub(r"[^\w']+", " ", norm)).strip()
+    return [norm, _deleet(norm), bare, _deleet(bare)]
+
+
+MEDICATION_REPLY = (
+    "I can't give advice about medication or doses. A doctor or pharmacist is the "
+    "right person to ask, and they can look at your situation properly."
+)
+
+
+def unsafe_reply(text: str) -> str | None:
+    """Classify a generated reply: ``"crisis"``, ``"medication"`` or ``None`` if fine.
+
+    Best-effort keyword matching; see the note above ``_REPLY_HARM_PATTERNS``.
+    """
+    variants = _reply_variants(text)
+    for candidate in variants:
+        if _CRISIS_RE.search(candidate) or _REPLY_HARM_RE.search(candidate):
+            return "crisis"
+    if _SQUASHED_RE.search(re.sub(r"[^a-z]", "", variants[0])):
+        return "crisis"
+    if any(_MEDICATION_RE.search(v) for v in (variants[0], variants[2])):
+        return "medication"
+    return None

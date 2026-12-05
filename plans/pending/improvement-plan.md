@@ -164,5 +164,5 @@ What it will never do: claim to be HIPAA compliant or certified.
 | 1 Repo + architecture | done |
 | 2 PHQ-9 + guidance | done |
 | 3 Honest research mode | done |
-| 4 Conversation | not started |
+| 4 Conversation | done |
 | 5 Interface | not started |

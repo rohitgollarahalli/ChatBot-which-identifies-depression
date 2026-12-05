@@ -1,7 +1,9 @@
 """The engine interface.
 
 Every engine gets the crisis screen for free: ``Engine.respond`` runs
-``is_crisis`` first and never reaches the engine when it fires. ``respond`` is
+``is_crisis`` on the message first and never reaches the engine when it fires.
+It also screens the generated reply, so a model that drifts into self-harm
+language is replaced by the crisis message too. ``respond`` is
 final: a subclass that defines it, or inherits another one from a mixin, is
 rejected. The chat loop also screens each message itself before calling the
 engine. Engines implement ``_generate`` only.
@@ -13,7 +15,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, final
 
-from moodcheck.safety import CRISIS_MESSAGE, is_crisis
+from moodcheck.safety import CRISIS_MESSAGE, MEDICATION_REPLY, is_crisis, unsafe_reply
 
 
 @dataclass(frozen=True)
@@ -22,6 +24,13 @@ class Reply:
 
     text: str
     crisis: bool = False
+
+
+class EngineUnavailable(Exception):
+    """An engine cannot answer right now (for example, a local model server is down).
+
+    The message is a short reason and never contains conversation text.
+    """
 
 
 class Engine(ABC):
@@ -38,7 +47,15 @@ class Engine(ABC):
         # Never reflect suicide or self-harm language back as a question.
         if is_crisis(message):
             return Reply(CRISIS_MESSAGE, crisis=True)
-        return Reply(self._generate(message))
+        text = self._generate(message)
+        # Screen what we are about to show as well: a language model can produce
+        # text about self-harm that no input screen could predict.
+        kind = unsafe_reply(text)
+        if kind == "crisis":
+            return Reply(CRISIS_MESSAGE, crisis=True)
+        if kind == "medication":
+            return Reply(MEDICATION_REPLY)
+        return Reply(text)
 
     @abstractmethod
     def _generate(self, message: str) -> str:

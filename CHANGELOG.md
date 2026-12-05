@@ -36,6 +36,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   or "recheck in 2 weeks" and ask you to talk to someone today; leaving after item 9
   shows the country-aware reminder; the PHQ-2 result is kept if you leave during the
   follow-up PHQ-9; self-care tips are labelled as general wellbeing tips.
+- Generated replies get a second screen (`safety.unsafe_reply`), best effort: text urging
+  self-harm, method or lethal-dose detail (also written with look-alike letters, spaced-out
+  letters, stars or no punctuation) is replaced by the crisis resources, and medication
+  doses or instructions by a "please ask a doctor or pharmacist" line. `Engine.respond`
+  applies it to every engine, and it also replaces replies that trip the crisis-language
+  screen.
+- `moodcheck chat --engine ollama`: an optional engine backed by a local Ollama server
+  (`--llm-model`, `--ollama-url`, `--allow-remote-llm`), standard library only. It uses a
+  supportive-listener system prompt, keeps the last six exchanges in memory only, refuses
+  any server that is not on this computer unless `--allow-remote-llm` is given (https
+  only), ignores proxy environment variables, never follows redirects, caps response
+  size, and strips terminal escape and control characters from replies. If the server is
+  unavailable it falls back to ELIZA, says why, does not retry for 30 seconds, and tells
+  you when the model answers again. Any transport or parsing failure, and a server that
+  sends its reply slowly, ends in that fallback after the timeout instead of an error.
 - `moodcheck research evaluate`: grouped, stratified k-fold cross-validation
   (`--folds`, default 5; fewer folds are used and reported when the data cannot
   support that many), with per-fold and mean±std accuracy, precision, recall and F1 of

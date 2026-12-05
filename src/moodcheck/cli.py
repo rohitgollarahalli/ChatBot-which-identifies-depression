@@ -79,6 +79,32 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     chat.add_argument(
+        "--engine",
+        choices=("eliza", "ollama"),
+        default="eliza",
+        help="eliza: simple built-in reflection (default). ollama: a language model "
+        "running on this computer through Ollama (see the README).",
+    )
+    chat.add_argument(
+        "--llm-model",
+        default="llama3.2",
+        metavar="NAME",
+        help="Ollama model to use with --engine ollama (default llama3.2).",
+    )
+    chat.add_argument(
+        "--ollama-url",
+        default="http://localhost:11434",
+        metavar="URL",
+        help="Ollama server address (default http://localhost:11434). Anything not on this "
+        "computer is refused unless --allow-remote-llm is given.",
+    )
+    chat.add_argument(
+        "--allow-remote-llm",
+        action="store_true",
+        help="Allow an Ollama server on another computer (https only). Your messages "
+        "will leave this computer.",
+    )
+    chat.add_argument(
         "--country",
         metavar="CC",
         help="Two-letter country code (US, CA, GB, IE, AU, IN) for local helplines in the "
@@ -177,12 +203,15 @@ def _country_arg(raw: str | None) -> str | None:
     return code
 
 
-def _chat(save: Path | None, country: str | None = None) -> int:
+def _chat(args: argparse.Namespace) -> int:
+    save: Path | None = args.save
+    country = _country_arg(args.country)
     if sys.stdin is None:
         _err(f"there is no input to read from. {crisis_reminder(country)}")
         return 2
 
     from moodcheck.conversation.eliza import ElizaEngine
+    from moodcheck.conversation.engine import Engine
     from moodcheck.conversation.session import run
     from moodcheck.storage import TranscriptSaveError
 
@@ -195,8 +224,32 @@ def _chat(save: Path | None, country: str | None = None) -> int:
     for stream in (sys.stdin, sys.stdout):
         if isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(errors="replace")
+    engine: Engine = ElizaEngine()
+    if args.engine == "ollama":
+        from moodcheck.conversation.fallback import FallbackEngine
+        from moodcheck.conversation.ollama import EndpointError, OllamaEngine
+
+        try:
+            ollama = OllamaEngine(
+                args.llm_model, args.ollama_url, allow_remote=args.allow_remote_llm
+            )
+        except (EndpointError, ValueError) as exc:
+            _err(str(exc))
+            return 2
+        if ollama.is_local:
+            print(
+                f"Using the local model {ollama.model!r}. Your messages go only to the "
+                f"Ollama server on this computer ({args.ollama_url}). The model can still "
+                "say wrong or unhelpful things.\n"
+            )
+        else:
+            print(
+                f"WARNING: your messages will be sent to {args.ollama_url}, which is not "
+                "this computer.\n"
+            )
+        engine = FallbackEngine(ollama, engine)
     try:
-        run(ElizaEngine(), save_path=save, country=country)
+        run(engine, save_path=save, country=country)
     except TranscriptSaveError as exc:
         _err(f"could not save to {save}: {exc}. Nothing was saved.")
         return 1
@@ -333,7 +386,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command == "chat":
-        return _chat(args.save, _country_arg(args.country))
+        return _chat(args)
     if args.command == "checkin":
         return _checkin(args.measure, _country_arg(args.country))
     if (
