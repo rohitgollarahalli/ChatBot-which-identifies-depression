@@ -6,6 +6,7 @@ Nothing is written to disk here. Quitting, Ctrl-C and end of input all leave wit
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from moodcheck.helplines import crisis_message, crisis_reminder, helpline_lines
 from moodcheck.safety import DISCLAIMER
@@ -27,6 +28,15 @@ NOTHING_SAVED = "Nothing was saved."
 # The crisis message's last line differs here: the chat's "keep typing" does not fit.
 ITEM_CLOSING = "You can keep going with the questions, or stop at any time by typing q."
 RESULT_CLOSING = "Please reach out to one of them first."
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """What a check-in produced. ``quit`` is true if the user left (q, Ctrl-C or end of
+    input) at any point, even after a result was shown; the caller must not offer to save."""
+
+    result: Result | None
+    quit: bool
 
 
 class _Quit(Exception):
@@ -140,14 +150,26 @@ def run_checkin(
     write: Callable[[str], None] = print,
     will_offer_save: bool = False,
 ) -> Result | None:
-    """Run a check-in and show the result; return it, or ``None`` if the user left early.
+    """Like ``run_checkin_outcome`` but returns only the result (``None`` if none)."""
+    return run_checkin_outcome(measure, country, read, write, will_offer_save).result
+
+
+def run_checkin_outcome(
+    measure: str = "phq9",
+    country: str | None = None,
+    read: Callable[[str], str] = input,
+    write: Callable[[str], None] = print,
+    will_offer_save: bool = False,
+) -> Outcome:
+    """Run a check-in and show the result; return it with a flag for "the user left".
 
     This function never saves the result. After a PHQ-2 at or above its cut-point the full PHQ-9 is
     offered (``q`` at that prompt means no), and the PHQ-9 result is returned if it is taken.
     If the user quits during that PHQ-9, the PHQ-2 result already shown is returned. If a
     non-zero answer to the self-harm item was given and the user then quits, the crisis
     reminder is shown before "Nothing was saved."
-    Saving, when the user wants it, is done by the caller (``moodcheck.history``).
+    Saving, when the user wants it, is done by the caller (``moodcheck.history``), and only
+    when ``quit`` is false.
     """
     q = MEASURES[measure]
     write(DISCLAIMER)
@@ -168,7 +190,7 @@ def run_checkin(
                 result = _ask_questionnaire(full, country, read, write)
                 for line in format_results(full, result, country):
                     write(line)
-        return result
+        return Outcome(result, quit=False)
     except _Quit as quit_:
         if result is not None and result.offer_full is not None:
             full_name = MEASURES[result.offer_full].name
@@ -176,4 +198,4 @@ def run_checkin(
         if quit_.self_harm_answered or (result is not None and result.self_harm):
             write(crisis_reminder(country))
         write(NOTHING_SAVED)
-        return result
+        return Outcome(result, quit=True)

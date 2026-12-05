@@ -27,7 +27,7 @@ def _result(total_each=1, difficulty=1):
 
 @pytest.fixture
 def vdir(tmp_path):
-    return tmp_path / "vault-dir"
+    return tmp_path / "moodcheck"
 
 
 @pytest.fixture
@@ -142,14 +142,7 @@ def test_nonce_differs_between_writes(vdir, fast_kdf):
 def test_permissions(made, vdir):
     assert stat.S_IMODE(vdir.stat().st_mode) == 0o700
     assert stat.S_IMODE((vdir / "history.mcv").stat().st_mode) == 0o600
-    assert [p.name for p in vdir.iterdir()] == ["history.mcv"]  # no temp files left
-
-
-@posix_only
-def test_loose_directory_is_tightened(vdir, fast_kdf):
-    vdir.mkdir(mode=0o755)
-    Vault.create(PASS, vdir)
-    assert stat.S_IMODE(vdir.stat().st_mode) == 0o700
+    assert sorted(p.name for p in vdir.iterdir()) == [".lock", "history.mcv"]  # no temp files
 
 
 def test_symlink_directory_refused(tmp_path, fast_kdf):
@@ -193,10 +186,10 @@ def test_atomic_write_keeps_old_file_on_failure(made, vdir, monkeypatch):
         raise OSError("disk exploded")
 
     monkeypatch.setattr(os, "replace", boom)
-    with pytest.raises(OSError):
+    with pytest.raises(VaultError):
         made.add(_result(2))
     assert path.read_bytes() == before
-    assert [p.name for p in vdir.iterdir()] == ["history.mcv"]
+    assert not [p for p in vdir.iterdir() if p.name.endswith(".tmp")]
     assert len(made.records()) == 1  # in-memory state rolled back too
 
 
@@ -316,3 +309,159 @@ def test_real_argon2id_params_round_trip(vdir):
         pytest.skip("not enough memory for the real parameters")
     assert Vault.open(PASS, vdir).records() == v.records()
     assert time.monotonic() - start < 10
+
+
+# --- review fixes ---------------------------------------------------------------------
+
+
+def test_two_vaults_adding_keep_both_records(vdir, fast_kdf):
+    Vault.create(PASS, vdir)
+    a, b = Vault.open(PASS, vdir), Vault.open(PASS, vdir)
+    a.add(_result(1))
+    b.add(_result(2))
+    assert [r["total"] for r in Vault.open(PASS, vdir).records()] == [9, 18]
+    assert len(b.records()) == 2  # the second writer saw the first one's record
+
+
+def test_create_never_replaces_a_file_that_appears_concurrently(made, vdir, monkeypatch):
+    before = (vdir / "history.mcv").read_bytes()
+    monkeypatch.setattr(Vault, "exists", classmethod(lambda cls, directory=None: False))
+    with pytest.raises(VaultExistsError):
+        Vault.create("another passphrase", vdir)
+    assert (vdir / "history.mcv").read_bytes() == before
+    assert [p.name for p in vdir.iterdir() if p.name.endswith(".tmp")] == []
+
+
+def test_encryption_and_key_check_use_different_keys(made, vdir):
+    from cryptography.exceptions import InvalidTag
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    header_bytes, _, ct = (vdir / "history.mcv").read_bytes().partition(b"\n")
+    header = json.loads(header_bytes)
+    import base64
+
+    salt = base64.b64decode(header["salt"])
+    master = vault.Kdf(header["kdf"], header["kdf_params"]).derive(PASS, salt)
+    with pytest.raises(InvalidTag):
+        AESGCM(master).decrypt(base64.b64decode(header["nonce"]), ct, header_bytes)
+    enc, check = vault._subkeys(master)
+    assert enc != check and master not in (enc, check)
+    assert header["key_check"] == vault._key_check(check)
+
+
+@pytest.mark.parametrize(
+    ("kdf", "params"),
+    [
+        ("argon2id", {"iterations": 11, "lanes": 4, "memory_cost": 2**16}),
+        ("argon2id", {"iterations": 3, "lanes": 9, "memory_cost": 2**16}),
+        ("argon2id", {"iterations": 3, "lanes": 4, "memory_cost": 2**20}),
+        ("scrypt", {"n": 2**19, "r": 8, "p": 1}),
+        ("scrypt", {"n": 2**17, "r": 9, "p": 1}),
+        ("scrypt", {"n": 2**17, "r": 8, "p": 5}),
+    ],
+)
+def test_kdf_caps_reject_quickly(made, vdir, kdf, params):
+    path = vdir / "history.mcv"
+    header_bytes, _, ct = path.read_bytes().partition(b"\n")
+    header = json.loads(header_bytes)
+    header["kdf"], header["kdf_params"] = kdf, params
+    path.write_bytes(json.dumps(header).encode() + b"\n" + ct)
+    start = time.monotonic()
+    with pytest.raises(VaultCorruptError):
+        Vault.open(PASS, vdir)
+    assert time.monotonic() - start < 1
+
+
+def test_default_kdf_params_are_within_caps():
+    for kdf in (
+        vault.Kdf("argon2id", dict(vault.ARGON2ID_PARAMS)),
+        vault.Kdf("scrypt", dict(vault.SCRYPT_PARAMS)),
+    ):
+        kdf.check_limits()
+
+
+def test_wrong_passphrase_message_admits_settings_edits(made, vdir):
+    with pytest.raises(WrongPassphraseError, match="key settings were changed"):
+        Vault.open("x" * 12, vdir)
+
+
+def test_whitespace_only_passphrase_refused(vdir, fast_kdf):
+    for bad in ("        ", "a b c d e f g", " \t\n   x    y "):
+        with pytest.raises(WeakPassphraseError):
+            Vault.create(bad, vdir)
+
+
+def test_relative_data_dir_refused(monkeypatch, tmp_path):
+    monkeypatch.setenv("MOODCHECK_DATA_DIR", "relative/dir")
+    with pytest.raises(VaultLocationError, match="absolute"):
+        vault.default_data_dir()
+
+
+@posix_only
+def test_existing_loose_directory_is_refused_not_chmodded(vdir, fast_kdf):
+    vdir.mkdir(mode=0o755)
+    vdir.chmod(0o755)
+    with pytest.raises(VaultLocationError, match="chmod 700"):
+        Vault.create(PASS, vdir)
+    assert stat.S_IMODE(vdir.stat().st_mode) == 0o755
+    assert list(vdir.iterdir()) == []
+
+
+@posix_only
+def test_new_directory_is_private(vdir, fast_kdf):
+    Vault.create(PASS, vdir)
+    assert stat.S_IMODE(vdir.stat().st_mode) == 0o700
+
+
+def test_delete_removes_stale_temp_and_lock_files(tmp_path, fast_kdf):
+    d = tmp_path / "moodcheck"
+    Vault.create(PASS, d).add(_result())
+    (d / ".history.mcv.abc123.tmp").write_bytes(b"old ciphertext")
+    assert vault.delete_vault(d) is True
+    assert not d.exists()
+
+
+def test_delete_keeps_directory_not_named_moodcheck(tmp_path, fast_kdf):
+    other = tmp_path / "Documents"
+    Vault.create(PASS, other)
+    assert vault.delete_vault(other) is True
+    assert other.exists() and list(other.iterdir()) == []
+
+
+def test_delete_fails_loudly_if_file_is_still_there(made, vdir, monkeypatch):
+    monkeypatch.setattr(vault.Path, "unlink", lambda self, missing_ok=False: None)
+    with pytest.raises(VaultError):
+        vault.delete_vault(vdir)
+
+
+def test_write_failures_become_vault_errors_without_temp_paths(made, vdir, monkeypatch):
+    def boom(*_a, **_k):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(os, "replace", boom)
+    with pytest.raises(VaultError) as info:
+        made.add(_result(2))
+    assert ".tmp" not in str(info.value) and str(vdir) not in str(info.value)
+    assert len(made.records()) == 1
+
+
+def test_exists_oserror_becomes_vault_error(vdir, monkeypatch):
+    def boom(self, *a, **k):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(vault.Path, "exists", boom)
+    with pytest.raises(VaultError):
+        Vault.exists(vdir)
+
+
+def test_no_home_directory_is_a_vault_error(monkeypatch):
+    monkeypatch.delenv("MOODCHECK_DATA_DIR")
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    monkeypatch.setattr(vault.sys, "platform", "linux")
+
+    def no_home():
+        raise RuntimeError("Could not determine home directory.")
+
+    monkeypatch.setattr(vault.Path, "home", staticmethod(no_home))
+    with pytest.raises(VaultError):
+        vault.default_data_dir()

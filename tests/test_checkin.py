@@ -7,7 +7,7 @@ import pytest
 from moodcheck import cli
 from moodcheck.helplines import crisis_message, crisis_reminder
 from moodcheck.safety import CRISIS_MESSAGE, CRISIS_REMINDER, DISCLAIMER
-from moodcheck.screening.flow import ITEM_CLOSING, RESULT_CLOSING, run_checkin
+from moodcheck.screening.flow import ITEM_CLOSING, RESULT_CLOSING, run_checkin, run_checkin_outcome
 from moodcheck.screening.model import CREDIT
 
 
@@ -296,3 +296,25 @@ def test_cli_unknown_country_notes_supported_codes_on_stderr(monkeypatch, capsys
     captured = capsys.readouterr()
     assert "ZZ" in captured.err and "US" in captured.err and "GB" in captured.err
     assert "findahelpline" in captured.out
+
+
+def _outcome(lines):
+    answers = iter(lines)
+
+    def read(_prompt):
+        try:
+            return next(answers)
+        except StopIteration:
+            raise EOFError from None
+
+    return run_checkin_outcome("phq2", read=read, write=lambda _t: None)
+
+
+def test_outcome_flags_a_quit_anywhere():
+    assert _outcome(["q"]).quit is True and _outcome(["q"]).result is None
+    assert _outcome(["3", "3"]).quit is True  # input ended at the PHQ-9 offer
+    after_phq2 = _outcome(["3", "3", "y", "1", "q"])
+    assert after_phq2.quit is True and after_phq2.result is not None  # PHQ-2 result kept
+    assert _outcome(["1", "1"]).quit is False and _outcome(["1", "1"]).result is not None
+    declined = _outcome(["3", "3", "n"])
+    assert declined.quit is False and declined.result is not None

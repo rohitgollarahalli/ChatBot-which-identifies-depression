@@ -1,6 +1,9 @@
 """The ``checkin --save`` and ``history`` commands. Input and output are injected for tests.
 
-Passphrases are read with ``getpass`` (no echo), never from argv or the environment.
+Passphrases are read with ``getpass`` (no echo), never from argv or the environment, and
+only when standard input is an interactive terminal: otherwise ``getpass`` could echo them
+or read them from a pipe, so the commands refuse instead. Ctrl-C and end of input leave
+cleanly and change nothing.
 """
 
 from __future__ import annotations
@@ -29,8 +32,22 @@ def _err(message: str) -> None:
     print(f"moodcheck: {message}", file=sys.stderr)
 
 
+def _stdin_is_tty() -> bool:
+    """Whether a passphrase can be typed. Replaced in tests."""
+    try:
+        return sys.stdin is not None and sys.stdin.isatty()
+    except (ValueError, OSError):
+        return False
+
+
 def _default_getpass(prompt: str) -> str:
+    if not _stdin_is_tty():
+        raise vault.NoTerminalError("A passphrase can only be typed in an interactive terminal.")
     return _getpass.getpass(prompt)
+
+
+def _interrupted(write: Write) -> None:
+    write("")  # finish the half-typed prompt line
 
 
 def _new_passphrase(getpass: ReadPass, write: Write) -> str | None:
@@ -93,6 +110,10 @@ def save_result(
             opened = created
     except VaultError as exc:
         _err(str(exc))
+        write("Nothing was saved.")
+        return False
+    except (EOFError, KeyboardInterrupt):
+        _interrupted(write)
         write("Nothing was saved.")
         return False
     write(f"Saved to {opened.path} (encrypted). Show it with: moodcheck history show")
@@ -171,10 +192,17 @@ def cmd_show(
     directory: Path | None = None,
 ) -> int:
     getpass = getpass or _default_getpass
-    if not Vault.exists(directory):
-        write("No saved history yet. Use `moodcheck checkin --save` to start one.")
-        return 0
-    opened = _unlock(getpass, write, directory)
+    try:
+        if not Vault.exists(directory):
+            write("No saved history yet. Use `moodcheck checkin --save` to start one.")
+            return 0
+        opened = _unlock(getpass, write, directory)
+    except VaultError as exc:
+        _err(str(exc))
+        return 1
+    except (EOFError, KeyboardInterrupt):
+        _interrupted(write)
+        return 1
     if opened is None:
         return 1
     for line in format_history(opened.records(), measure, country):
@@ -189,16 +217,19 @@ def cmd_export(
     directory: Path | None = None,
 ) -> int:
     getpass = getpass or _default_getpass
-    if not Vault.exists(directory):
-        write("No saved history yet.")
-        return 1
-    opened = _unlock(getpass, write, directory)
-    if opened is None:
-        return 1
     try:
+        if not Vault.exists(directory):
+            write("No saved history yet.")
+            return 1
+        opened = _unlock(getpass, write, directory)
+        if opened is None:
+            return 1
         opened.export(out)
     except VaultError as exc:
         _err(str(exc))
+        return 1
+    except (EOFError, KeyboardInterrupt):
+        _interrupted(write)
         return 1
     write(f"Exported to {out}.")
     write(vault.EXPORT_WARNING)
@@ -212,23 +243,30 @@ def cmd_passphrase(
     kdf: vault.Kdf | None = None,
 ) -> int:
     getpass = getpass or _default_getpass
-    if not Vault.exists(directory):
-        write("No saved history yet.")
-        return 1
-    opened = _unlock(getpass, write, directory)
-    if opened is None:
-        return 1
-    new = _new_passphrase(getpass, write)
-    if new is None:
-        write("The passphrase was not changed.")
-        return 1
     try:
+        if not Vault.exists(directory):
+            write("No saved history yet.")
+            return 1
+        opened = _unlock(getpass, write, directory)
+        if opened is None:
+            return 1
+        new = _new_passphrase(getpass, write)
+        if new is None:
+            write("Not changed.")
+            return 1
         opened.change_passphrase(new, kdf)
     except VaultError as exc:
         _err(str(exc))
-        write("The passphrase was not changed.")
+        write("Not changed.")
         return 1
-    write("Passphrase changed. The old one no longer works.")
+    except (EOFError, KeyboardInterrupt):
+        _interrupted(write)
+        write("Not changed.")
+        return 1
+    write(
+        "Passphrase changed for this file. Older copies and backups of the file still open "
+        "with the old passphrase."
+    )
     return 0
 
 
@@ -238,10 +276,14 @@ def cmd_delete(
     write: Write = print,
     directory: Path | None = None,
 ) -> int:
-    path = (directory or vault.default_data_dir()) / vault.FILE_NAME
-    if not path.exists() and not path.is_symlink():
-        write("No saved history to delete.")
-        return 0
+    try:
+        path = (directory or vault.default_data_dir()) / vault.FILE_NAME
+        if not Vault.exists(directory or path.parent):
+            write("No saved history to delete.")
+            return 0
+    except VaultError as exc:
+        _err(str(exc))
+        return 1
     if not yes:
         write(f"This permanently deletes your saved history ({path}).")
         try:

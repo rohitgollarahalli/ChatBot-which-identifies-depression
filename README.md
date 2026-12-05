@@ -119,7 +119,8 @@ NLTK's small `stopwords` list; if that fails, a built-in shorter list is used.
 
 `moodcheck checkin --save` asks, after your results, whether to keep them. The first time
 it creates an encrypted history file on your computer, protected by a passphrase you
-choose (at least 8 characters, typed twice, never echoed). **There is no recovery: if you
+choose (at least 8 characters that are not spaces, typed twice at a hidden prompt, and only in an
+interactive terminal: moodcheck refuses when input is piped, so the passphrase is never shown). **There is no recovery: if you
 forget the passphrase, the history cannot be read.** Only results are stored (measure,
 time, answers, total, band, the self-harm flag, the difficulty answer), never chat text.
 
@@ -356,8 +357,9 @@ Full details, sources, licensing and known biases:
 | `--country` | `show` only: country code for helplines, shown if any result reported self-harm | *(US and findahelpline.com)* |
 | `--yes`     | `delete` only: skip typing `DELETE` | off |
 
-Set `MOODCHECK_DATA_DIR` to keep the history somewhere else. Passphrases are only ever
-typed at the prompt.
+Set `MOODCHECK_DATA_DIR` (an absolute path) to keep the history somewhere else. An
+existing directory must already be private (`chmod 700`); moodcheck does not change it.
+Passphrases are only ever typed at the hidden prompt in an interactive terminal.
 
 `moodcheck research train`, `moodcheck research predict FILE` and
 `moodcheck research evaluate`:

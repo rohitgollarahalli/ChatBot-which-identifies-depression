@@ -28,8 +28,12 @@ encrypted file: a small JSON header (format version, key-derivation method and s
 salt, nonce) followed by AES-256-GCM ciphertext, with the header authenticated. The key
 comes from the passphrase with Argon2id (scrypt if Argon2id is unavailable), using the
 `cryptography` package. Please report any weakness in that format, key handling, file
-permissions or deletion the same way, privately. The vault protects a copied file; it does
-not defend against malware on an unlocked computer or a weak passphrase. moodcheck is not
+permissions or deletion the same way, privately. The vault protects a copied file and detects edits to it. It does not
+detect rollback to an older copy, deletion, or substitution of another vault with the same
+passphrase; it does not defend against malware on an unlocked computer or a weak passphrase;
+and because every save writes a new file, earlier versions' blocks and backups can remain on
+disk (`delete` and a passphrase change cannot remove them; use full-disk encryption). On
+Windows the directory mode and ownership checks are not done. moodcheck is not
 HIPAA compliant or certified (see [docs/clinical-deployment.md](docs/clinical-deployment.md)).
 
 Of particular interest: ways to make the crisis screen miss clearly worded crisis

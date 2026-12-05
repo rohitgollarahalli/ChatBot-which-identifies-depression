@@ -32,8 +32,12 @@ input also leave nothing behind.
 - Data directory (check-in history): `$MOODCHECK_DATA_DIR` if set; otherwise
   `$XDG_DATA_HOME/moodcheck` or `~/.local/share/moodcheck` on Linux,
   `~/Library/Application Support/moodcheck` on macOS, `%APPDATA%\moodcheck` on Windows.
-  The directory is created readable only by you (0700). moodcheck refuses to use it if it
-  is a symbolic link or belongs to another user.
+  `MOODCHECK_DATA_DIR` must be an absolute path. A directory moodcheck creates is readable
+  only by you (0700). An existing one is never changed: moodcheck refuses to use it if it is
+  a symbolic link, belongs to another user, or other users can read it (it tells you to run
+  `chmod 700`). These mode and ownership checks exist on Linux and macOS only. On Windows
+  they are not done: protection relies on the default permissions of your user profile
+  folder (`%APPDATA%`), so keep the directory inside your profile.
 - Cache directory (research models): `$XDG_CACHE_HOME/moodcheck` or `~/.cache/moodcheck`
   (`%LOCALAPPDATA%\moodcheck` on Windows).
 - Transcripts: wherever you told `chat --save` to put them.
@@ -50,13 +54,16 @@ using the second recommended setting of
 OpenSSL lacks Argon2id, scrypt is used (n=2^17, r=8, p=1) and the header says so. The
 data is encrypted with AES-256-GCM
 ([docs](https://cryptography.io/en/latest/hazmat/primitives/aead/)); the header is
-authenticated, so changing any part of the file is detected. Each write uses a fresh
-random nonce and replaces the file atomically. A file that cannot be decrypted is never
-overwritten.
+authenticated, so editing the file is detected. A second key, split from the first with
+HKDF-SHA256, is used for the quick wrong-passphrase check, so a header edit and a wrong
+passphrase give the same message. Each write uses a fresh random nonce and replaces the
+file atomically; writes take a lock so two moodcheck commands do not lose each other's
+results. A file that cannot be decrypted is never overwritten.
 
-- Passphrases are typed at a prompt that does not echo. They are never accepted on the
-  command line or from environment variables, so they do not end up in shell history or
-  process lists.
+- Passphrases (at least 8 characters that are not spaces) are typed at a prompt that does
+  not echo, and only when input is an interactive terminal; otherwise moodcheck refuses.
+  They are never accepted on the command line or from environment variables, so they do not
+  end up in shell history or process lists.
 - **There is no recovery.** If you forget the passphrase, nobody can read the history.
 
 ## Threat model, in plain words
@@ -66,6 +73,9 @@ or cloud-sync folder, a shared computer's disk) and does not know your passphras
 
 It does not protect against:
 
+- Rollback, deletion or substitution. Tamper detection covers edits to the file. It does
+  not notice someone putting back an older copy of the file, deleting it, or swapping in a
+  different history made with the same passphrase.
 - Malware, or another person, on your computer while it is unlocked or while you are
   typing the passphrase.
 - A weak or reused passphrase. Argon2id slows guessing; it cannot save a guessable
@@ -85,8 +95,10 @@ rm ~/talk.txt                         # any transcript you saved, and any histor
 
 `history delete` overwrites the file once with random bytes, flushes it to disk, removes
 it, and removes the directory if it is empty. That does not guarantee the old bytes are
-gone: SSDs, journaling and snapshot file systems, and backups can keep copies. Full-disk
-encryption is the dependable protection. To remove the program itself, run
+gone: every save writes a new file, so blocks of earlier versions can stay on disk until the
+file system reuses them, and SSDs, journaling and snapshot file systems, and backups can keep
+copies. `history delete` and a passphrase change cannot remove those. Full-disk encryption is
+the dependable protection. To remove the program itself, run
 `pip uninstall moodcheck`.
 
 moodcheck is not a medical device, and a saved score is a screening result, not a diagnosis.

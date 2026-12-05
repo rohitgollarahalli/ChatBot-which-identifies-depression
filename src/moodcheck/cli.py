@@ -14,7 +14,7 @@ from moodcheck.helplines import COUNTRIES, crisis_reminder, normalize_country
 from moodcheck.research.config import MODEL_NAMES, NGRAM_NAMES, VECTORIZER_NAMES, ModelConfig
 from moodcheck.research.corpus import UserDataError, UserFile, read_user_file
 from moodcheck.safety import CRISIS_MESSAGE, CRISIS_REMINDER, is_crisis
-from moodcheck.screening.flow import run_checkin
+from moodcheck.screening.flow import run_checkin_outcome
 from moodcheck.screening.measures import MEASURES
 
 MAX_FOLDS = 20
@@ -291,11 +291,11 @@ def _checkin(measure: str, country: str | None, save: bool = False) -> int:
     for stream in (sys.stdin, sys.stdout):
         if isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(errors="replace")
-    result = run_checkin(measure, country, will_offer_save=save)
-    if save and result is not None:
+    outcome = run_checkin_outcome(measure, country, will_offer_save=save)
+    if save and outcome.result is not None and not outcome.quit:
         from moodcheck.history import offer_save
 
-        offer_save(result)
+        offer_save(outcome.result)
     return 0
 
 

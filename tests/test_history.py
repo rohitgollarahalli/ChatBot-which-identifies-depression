@@ -2,6 +2,7 @@ import io
 import json
 import os
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -235,6 +236,7 @@ def test_no_passphrase_option_in_argv_or_env():
 
 def test_real_getpass_is_used_without_echo(monkeypatch):
     calls = []
+    monkeypatch.setattr(history, "_stdin_is_tty", lambda: True)
     monkeypatch.setattr(history._getpass, "getpass", lambda prompt: calls.append(prompt) or "pw")
     assert history._default_getpass("Prompt: ") == "pw" and calls == ["Prompt: "]
 
@@ -255,3 +257,121 @@ def test_history_help_does_not_load_sklearn():
         "assert 'sklearn' not in sys.modules\n"
     )
     subprocess.run([sys.executable, "-c", code], check=True, capture_output=True)
+
+
+# --- review fixes ---------------------------------------------------------------------
+
+
+class Interrupt:
+    """A getpass that gives some answers, then raises (EOFError or KeyboardInterrupt)."""
+
+    def __init__(self, exc, *answers):
+        self.exc, self.answers = exc, list(answers)
+
+    def __call__(self, prompt):
+        if self.answers:
+            return self.answers.pop(0)
+        raise self.exc
+
+
+@pytest.mark.parametrize("exc", [EOFError, KeyboardInterrupt])
+def test_interrupted_passphrase_prompts_exit_cleanly(monkeypatch, capsys, fast_kdf, exc):
+    out = []
+    # first save: new passphrase prompt interrupted
+    assert history.save_result(_res(), Interrupt(exc), out.append) is False
+    assert "Nothing was saved." in out and not Vault.exists()
+    # second prompt ("Type it again") interrupted
+    out.clear()
+    assert history.save_result(_res(), Interrupt(exc, PASS), out.append) is False
+    assert "Nothing was saved." in out and not Vault.exists()
+    Vault.create(PASS)
+    # unlock interrupted: save, show, export, passphrase
+    out.clear()
+    assert history.save_result(_res(), Interrupt(exc), out.append) is False
+    assert "Nothing was saved." in out
+    assert history.cmd_show(None, None, Interrupt(exc), out.append) == 1
+    assert history.cmd_export(Path("x.json"), Interrupt(exc), out.append) == 1
+    assert history.cmd_passphrase(Interrupt(exc), out.append) == 1
+    out.clear()
+    assert history.cmd_passphrase(Interrupt(exc, PASS), out.append) == 1
+    assert "Not changed." in out
+    assert history.cmd_passphrase(Interrupt(exc, PASS, "new passphrase 1"), out.append) == 1
+    assert len(Vault.open(PASS).records()) == 0
+    capsys.readouterr()
+
+
+def _res():
+    from moodcheck.screening.measures import PHQ9
+
+    return PHQ9.score([1] * 9, 1)
+
+
+def test_no_terminal_refuses_to_ask_for_a_passphrase(monkeypatch, capsys, fast_kdf):
+    monkeypatch.setattr(history, "_stdin_is_tty", lambda: False)
+    monkeypatch.setattr(
+        history._getpass, "getpass", lambda prompt: pytest.fail("must not read a passphrase")
+    )
+    _stdin(monkeypatch, [*PHQ9_MILD, "y"])
+    assert cli.main(["checkin", "--save"]) == 0
+    cap = capsys.readouterr()
+    assert "only be typed in an interactive terminal" in cap.err
+    assert "Nothing was saved." in cap.out and not Vault.exists()
+    Vault.create(PASS)
+    assert cli.main(["history", "show"]) == 1
+    assert "only be typed in an interactive terminal" in capsys.readouterr().err
+
+
+def test_vault_errors_are_reported_not_raised(monkeypatch, capsys, fast_kdf, tmp_path):
+    def boom(cls, directory=None):
+        raise vault.VaultError("cannot check for the history file: Permission denied")
+
+    monkeypatch.setattr(Vault, "exists", classmethod(boom))
+    _fake_getpass(monkeypatch)
+    out = []
+    assert history.save_result(_res(), None, out.append) is False
+    assert "Nothing was saved." in out
+    assert history.cmd_show(None, None, None, out.append) == 1
+    assert history.cmd_export(tmp_path / "e.json", None, out.append) == 1
+    assert history.cmd_passphrase(None, out.append) == 1
+    assert history.cmd_delete(True, write=out.append) == 1
+    assert "Permission denied" in capsys.readouterr().err
+
+
+def test_delete_says_deleted_only_when_gone(monkeypatch, capsys, fast_kdf):
+    _seed(monkeypatch, ("phq9", PHQ9_MILD))
+    capsys.readouterr()
+    monkeypatch.setattr(vault.Path, "unlink", lambda self, missing_ok=False: None)
+    assert cli.main(["history", "delete", "--yes"]) == 1
+    assert "Deleted." not in capsys.readouterr().out
+
+
+def test_passphrase_change_message_is_honest(monkeypatch, capsys, fast_kdf):
+    _seed(monkeypatch, ("phq9", PHQ9_MILD))
+    capsys.readouterr()
+    _fake_getpass(monkeypatch, PASS, "another long passphrase", "another long passphrase")
+    assert cli.main(["history", "passphrase"]) == 0
+    out = capsys.readouterr().out
+    assert "Older copies and backups of the file still open with the old passphrase" in out
+
+
+# the check-in flow does not offer to save after a quit
+
+
+def test_quit_during_phq9_after_phq2_does_not_offer_save(monkeypatch, capsys, isolated_data_dir):
+    _stdin(monkeypatch, ["3", "3", "y", "1", "q"])
+    assert cli.main(["checkin", "--measure", "phq2", "--save"]) == 0
+    out = capsys.readouterr().out
+    assert "Nothing was saved." in out and "Save this result" not in out
+    assert not isolated_data_dir.exists()
+
+
+def test_eof_at_phq9_offer_does_not_offer_save(monkeypatch, capsys):
+    _stdin(monkeypatch, ["3", "3"])
+    assert cli.main(["checkin", "--measure", "phq2", "--save"]) == 0
+    assert "Save this result" not in capsys.readouterr().out
+
+
+def test_declining_the_phq9_still_offers_to_save_the_phq2(monkeypatch, capsys):
+    _stdin(monkeypatch, ["3", "3", "n", "n"])
+    assert cli.main(["checkin", "--measure", "phq2", "--save"]) == 0
+    assert "Save this result" in capsys.readouterr().out
