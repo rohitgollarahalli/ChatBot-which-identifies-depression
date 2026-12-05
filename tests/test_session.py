@@ -239,3 +239,17 @@ def test_checkin_hint_on_normal_exit_but_not_when_saving_fails(tmp_path, monkeyp
             save_path=tmp_path / "t.txt",
         )
     assert CHECKIN_HINT not in out
+
+
+class _Interrupted(ElizaEngine):
+    def _generate(self, message):
+        raise KeyboardInterrupt
+
+
+@pytest.mark.parametrize("saving", [False, True])
+def test_ctrl_c_while_waiting_for_a_reply_ends_the_chat_cleanly(tmp_path, saving):
+    out = []
+    path = tmp_path / "t.txt" if saving else None
+    run(_Interrupted(), read=lambda _p: "hello there", write=out.append, save_path=path)
+    assert ("Nothing was saved." in out) is saving
+    assert not (path and path.exists())

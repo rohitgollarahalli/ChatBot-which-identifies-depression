@@ -102,11 +102,18 @@ def run(
             transcript.append(message)
             # Screen here too, before the engine sees the message, so the screen
             # does not depend on how an engine is written.
-            reply = (
-                Reply(crisis_text, crisis=True)
-                if _needs_crisis_reply(message)
-                else engine.respond(message)
-            )
+            try:
+                reply = (
+                    Reply(crisis_text, crisis=True)
+                    if _needs_crisis_reply(message)
+                    else engine.respond(message)
+                )
+            except KeyboardInterrupt:
+                # Ctrl-C while waiting for a reply ends the chat like Ctrl-C at the prompt.
+                write("")
+                if save_path is not None:
+                    write("Nothing was saved.")
+                break
             text = reply.text
             if reply.crisis:
                 # Full message once; a short reminder after, so reassurances

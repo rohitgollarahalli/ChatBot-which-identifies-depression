@@ -466,3 +466,45 @@ def test_evaluate_fold_failure_is_a_clean_error_for_bundled_data(capsys, monkeyp
     assert cli.main(["research", "evaluate", "--model", "multinomial_nb"]) == 2
     err = capsys.readouterr().err
     assert "fold 1" in err.lower() and "Traceback" not in err
+
+
+def test_chat_ollama_flags_parse_and_defaults():
+    args = cli.build_parser().parse_args(["chat"])
+    assert (args.engine, args.llm_model, args.ollama_url, args.allow_remote_llm) == (
+        "eliza",
+        "llama3.2",
+        "http://localhost:11434",
+        False,
+    )
+
+
+def test_chat_ollama_end_to_end(fake_ollama, monkeypatch, capsys):
+    _feed(monkeypatch, ["hello there", "I want to die", "good-bye"])
+    argv = ["chat", "--engine", "ollama", "--llm-model", "tiny", "--ollama-url", fake_ollama.url]
+    assert cli.main(argv) == 0
+    out = capsys.readouterr().out
+    assert "'tiny'" in out and "only to the Ollama server on this computer" in out
+    assert fake_ollama.reply in out
+    assert CRISIS_MESSAGE in out
+    assert len([r for r in fake_ollama.requests if r[1] == "/api/chat"]) == 1
+
+
+def test_chat_ollama_remote_refused(monkeypatch, capsys):
+    _feed(monkeypatch, [])
+    assert cli.main(["chat", "--engine", "ollama", "--ollama-url", "http://example.com"]) == 2
+    captured = capsys.readouterr()
+    assert "allow-remote-llm" in captured.err
+    assert DISCLAIMER not in captured.out
+
+
+def test_chat_ollama_unreachable_falls_back(monkeypatch, capsys):
+    import socket
+
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    sock.close()
+    _feed(monkeypatch, ["I am tired", "I am sad", "good-bye"])
+    assert cli.main(["chat", "--engine", "ollama", "--ollama-url", f"http://127.0.0.1:{port}"]) == 0
+    out = capsys.readouterr().out
+    assert out.count("The local model isn't available (connection refused)") == 1
