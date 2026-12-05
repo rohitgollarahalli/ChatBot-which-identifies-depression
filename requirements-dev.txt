@@ -1,4 +1,4 @@
--e .
+-e .[web]
 pytest>=8
 pytest-cov
 ruff==0.17.6  # keep in sync with .pre-commit-config.yaml

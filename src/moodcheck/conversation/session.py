@@ -19,7 +19,7 @@ EXIT_COMMAND = "good-bye"
 CHECKIN_HINT = "If you would like a short, validated questionnaire, run: moodcheck checkin"
 
 
-def _needs_crisis_reply(message: str) -> bool:
+def needs_crisis_reply(message: str) -> bool:
     """Screen a message, also trying the likely readings of undecodable characters."""
     readings = {message, message.replace(_UNREADABLE, ""), message.replace(_UNREADABLE, "'")}
     return any(is_crisis(reading) for reading in readings)
@@ -105,7 +105,7 @@ def run(
             try:
                 reply = (
                     Reply(crisis_text, crisis=True)
-                    if _needs_crisis_reply(message)
+                    if needs_crisis_reply(message)
                     else engine.respond(message)
                 )
             except KeyboardInterrupt:

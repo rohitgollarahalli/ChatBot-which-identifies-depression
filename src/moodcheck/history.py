@@ -148,7 +148,7 @@ def offer_save(
 # --- history commands -------------------------------------------------------------------
 
 
-def _trend(records: list[dict[str, Any]]) -> list[str]:
+def trend_lines(records: list[dict[str, Any]]) -> list[str]:
     lines = []
     for measure_id, measure in MEASURES.items():
         totals = [r["total"] for r in records if r["measure"] == measure_id]
@@ -174,7 +174,7 @@ def format_history(
             when = r["timestamp"].replace("T", " ").replace("+00:00", " UTC")
             flag = "  (thoughts of self-harm reported)" if r["self_harm"] else ""
             out.append(f"{when}  {name:<6} {r['total']}{top}  {r['band']}{flag}")
-        trend = _trend(shown)
+        trend = trend_lines(shown)
         if trend:
             out.append("")
             out.append("Trend (oldest to newest):")

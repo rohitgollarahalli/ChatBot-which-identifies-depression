@@ -115,6 +115,7 @@ Verified when: a first-time user can complete chat → check-in → results with
 - Local Streamlit web app: chat pane, check-in form, results page with guidance and
   helplines always visible, "your data stays on this device" notice. Accessible (WCAG AA).
 - Blocked by: 2.3, 4
+- Progress: done (`moodcheck web`, `moodcheck.web`; Streamlit app with sidebar help on every page).
 
 ## Privacy and HIPAA
 
@@ -166,5 +167,5 @@ What it will never do: claim to be HIPAA compliant or certified.
 | 2 PHQ-9 + guidance | done |
 | 3 Honest research mode | done |
 | 4 Conversation | done |
-| 5 Interface | not started |
+| 5 Interface | done |
 | Privacy & encrypted history | done |
