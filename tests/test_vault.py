@@ -5,9 +5,9 @@ import time
 
 import pytest
 
-from moodcheck import vault
-from moodcheck.screening.measures import PHQ9
-from moodcheck.vault import (
+from lisa_companion import vault
+from lisa_companion.screening.measures import PHQ9
+from lisa_companion.vault import (
     Vault,
     VaultCorruptError,
     VaultError,
@@ -27,7 +27,7 @@ def _result(total_each=1, difficulty=1):
 
 @pytest.fixture
 def vdir(tmp_path):
-    return tmp_path / "moodcheck"
+    return tmp_path / "lisa"
 
 
 @pytest.fixture
@@ -47,7 +47,7 @@ def test_round_trip(made, vdir):
 
 
 def test_file_is_not_plaintext(made, vdir):
-    blob = (vdir / "history.mcv").read_bytes()
+    blob = (vdir / "history.lisa").read_bytes()
     assert b"phq9" not in blob and b"Mild" not in blob
     header = json.loads(blob.split(b"\n", 1)[0])
     assert header["kdf"] == "scrypt" and header["version"] == 1
@@ -55,15 +55,15 @@ def test_file_is_not_plaintext(made, vdir):
 
 
 def test_wrong_passphrase_is_distinct_and_leaves_file(made, vdir):
-    before = (vdir / "history.mcv").read_bytes()
+    before = (vdir / "history.lisa").read_bytes()
     with pytest.raises(WrongPassphraseError) as info:
         Vault.open("not the passphrase", vdir)
     assert "wrong passphrase" in str(info.value)
-    assert (vdir / "history.mcv").read_bytes() == before
+    assert (vdir / "history.lisa").read_bytes() == before
 
 
 def test_tampered_ciphertext_rejected(made, vdir):
-    path = vdir / "history.mcv"
+    path = vdir / "history.lisa"
     blob = bytearray(path.read_bytes())
     blob[-5] ^= 0x01
     path.write_bytes(bytes(blob))
@@ -74,7 +74,7 @@ def test_tampered_ciphertext_rejected(made, vdir):
 
 
 def test_tampered_header_rejected(made, vdir):
-    path = vdir / "history.mcv"
+    path = vdir / "history.lisa"
     original = path.read_bytes()
     header_end = original.index(b"\n")
     rejected = 0
@@ -90,7 +90,7 @@ def test_tampered_header_rejected(made, vdir):
 
 def test_header_is_authenticated_data(made, vdir):
     # Swap in a header with a changed (but harmless, valid) field: GCM must refuse it.
-    path = vdir / "history.mcv"
+    path = vdir / "history.lisa"
     header_bytes, _, ct = path.read_bytes().partition(b"\n")
     header = json.loads(header_bytes)
     header["note"] = "x"
@@ -101,7 +101,7 @@ def test_header_is_authenticated_data(made, vdir):
 
 
 def test_garbage_and_truncated_files(made, vdir):
-    path = vdir / "history.mcv"
+    path = vdir / "history.lisa"
     for junk in (b"", b"hello", b"{}\n", b"[1]\nabc", b"\xff\xfe\n"):
         path.write_bytes(junk)
         with pytest.raises(VaultCorruptError):
@@ -109,7 +109,7 @@ def test_garbage_and_truncated_files(made, vdir):
 
 
 def test_hostile_kdf_params_are_refused(made, vdir):
-    path = vdir / "history.mcv"
+    path = vdir / "history.lisa"
     header_bytes, _, ct = path.read_bytes().partition(b"\n")
     header = json.loads(header_bytes)
     header["kdf"], header["kdf_params"] = (
@@ -133,7 +133,7 @@ def test_nonce_differs_between_writes(vdir, fast_kdf):
     nonces = set()
     for _ in range(4):
         v.add(_result())
-        header = json.loads((vdir / "history.mcv").read_bytes().split(b"\n", 1)[0])
+        header = json.loads((vdir / "history.lisa").read_bytes().split(b"\n", 1)[0])
         nonces.add(header["nonce"])
     assert len(nonces) == 4
 
@@ -141,8 +141,8 @@ def test_nonce_differs_between_writes(vdir, fast_kdf):
 @posix_only
 def test_permissions(made, vdir):
     assert stat.S_IMODE(vdir.stat().st_mode) == 0o700
-    assert stat.S_IMODE((vdir / "history.mcv").stat().st_mode) == 0o600
-    assert sorted(p.name for p in vdir.iterdir()) == [".lock", "history.mcv"]  # no temp files
+    assert stat.S_IMODE((vdir / "history.lisa").stat().st_mode) == 0o600
+    assert sorted(p.name for p in vdir.iterdir()) == [".lock", "history.lisa"]  # no temp files
 
 
 def test_symlink_directory_refused(tmp_path, fast_kdf):
@@ -168,7 +168,7 @@ def test_symlinked_history_file_is_not_followed(vdir, fast_kdf, tmp_path):
     vdir.mkdir(mode=0o700)
     target = tmp_path / "elsewhere"
     target.write_bytes(b"x")
-    (vdir / "history.mcv").symlink_to(target)
+    (vdir / "history.lisa").symlink_to(target)
     with pytest.raises(VaultExistsError):
         Vault.create(PASS, vdir)
     with pytest.raises(VaultError):
@@ -179,7 +179,7 @@ def test_symlinked_history_file_is_not_followed(vdir, fast_kdf, tmp_path):
 
 
 def test_atomic_write_keeps_old_file_on_failure(made, vdir, monkeypatch):
-    path = vdir / "history.mcv"
+    path = vdir / "history.lisa"
     before = path.read_bytes()
 
     def boom(*_a, **_k):
@@ -194,10 +194,10 @@ def test_atomic_write_keeps_old_file_on_failure(made, vdir, monkeypatch):
 
 
 def test_create_never_overwrites(made, vdir):
-    before = (vdir / "history.mcv").read_bytes()
+    before = (vdir / "history.lisa").read_bytes()
     with pytest.raises(VaultExistsError):
         Vault.create("another passphrase", vdir)
-    assert (vdir / "history.mcv").read_bytes() == before
+    assert (vdir / "history.lisa").read_bytes() == before
 
 
 def test_short_passphrase_refused(vdir, fast_kdf):
@@ -220,7 +220,7 @@ def test_export_writes_plaintext_and_refuses_existing(made, tmp_path):
 
 
 def test_change_passphrase(made, vdir, fast_kdf):
-    path = vdir / "history.mcv"
+    path = vdir / "history.lisa"
     old_header = json.loads(path.read_bytes().split(b"\n", 1)[0])
     made.change_passphrase("a brand new passphrase")
     new_header = json.loads(path.read_bytes().split(b"\n", 1)[0])
@@ -237,7 +237,7 @@ def test_delete_removes_file_and_empty_directory(made, vdir):
 
 
 def test_delete_overwrites_before_unlinking(made, vdir, monkeypatch):
-    path = vdir / "history.mcv"
+    path = vdir / "history.lisa"
     original = path.read_bytes()
     seen = {}
     real_unlink = type(path).unlink
@@ -255,7 +255,7 @@ def test_delete_overwrites_before_unlinking(made, vdir, monkeypatch):
 def test_delete_keeps_directory_with_other_files(made, vdir):
     (vdir / "other.txt").write_text("keep")
     vault.delete_vault(vdir)
-    assert (vdir / "other.txt").exists() and not (vdir / "history.mcv").exists()
+    assert (vdir / "other.txt").exists() and not (vdir / "history.lisa").exists()
 
 
 def test_records_hold_no_chat_text(made, vdir):
@@ -274,20 +274,20 @@ def test_records_sorted_by_time(vdir, fast_kdf):
 
 
 def test_default_data_dir(monkeypatch, tmp_path):
-    monkeypatch.delenv("MOODCHECK_DATA_DIR")
+    monkeypatch.delenv("LISA_DATA_DIR")
     monkeypatch.setattr(vault.sys, "platform", "linux")
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
-    assert vault.default_data_dir() == tmp_path / "xdg" / "moodcheck"
+    assert vault.default_data_dir() == tmp_path / "xdg" / "lisa"
     monkeypatch.setenv("XDG_DATA_HOME", "relative/path")  # ignored
-    assert vault.default_data_dir() == tmp_path / "home" / ".local" / "share" / "moodcheck"
+    assert vault.default_data_dir() == tmp_path / "home" / ".local" / "share" / "lisa"
     monkeypatch.setattr(vault.sys, "platform", "darwin")
     assert vault.default_data_dir() == (
-        tmp_path / "home" / "Library" / "Application Support" / "moodcheck"
+        tmp_path / "home" / "Library" / "Application Support" / "lisa"
     )
     monkeypatch.setattr(vault.sys, "platform", "win32")
     monkeypatch.setenv("APPDATA", str(tmp_path / "roaming"))
-    assert vault.default_data_dir() == tmp_path / "roaming" / "moodcheck"
-    monkeypatch.setenv("MOODCHECK_DATA_DIR", str(tmp_path / "custom"))
+    assert vault.default_data_dir() == tmp_path / "roaming" / "lisa"
+    monkeypatch.setenv("LISA_DATA_DIR", str(tmp_path / "custom"))
     assert vault.default_data_dir() == tmp_path / "custom"
 
 
@@ -324,11 +324,11 @@ def test_two_vaults_adding_keep_both_records(vdir, fast_kdf):
 
 
 def test_create_never_replaces_a_file_that_appears_concurrently(made, vdir, monkeypatch):
-    before = (vdir / "history.mcv").read_bytes()
+    before = (vdir / "history.lisa").read_bytes()
     monkeypatch.setattr(Vault, "exists", classmethod(lambda cls, directory=None: False))
     with pytest.raises(VaultExistsError):
         Vault.create("another passphrase", vdir)
-    assert (vdir / "history.mcv").read_bytes() == before
+    assert (vdir / "history.lisa").read_bytes() == before
     assert [p.name for p in vdir.iterdir() if p.name.endswith(".tmp")] == []
 
 
@@ -336,7 +336,7 @@ def test_encryption_and_key_check_use_different_keys(made, vdir):
     from cryptography.exceptions import InvalidTag
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-    header_bytes, _, ct = (vdir / "history.mcv").read_bytes().partition(b"\n")
+    header_bytes, _, ct = (vdir / "history.lisa").read_bytes().partition(b"\n")
     header = json.loads(header_bytes)
     import base64
 
@@ -361,7 +361,7 @@ def test_encryption_and_key_check_use_different_keys(made, vdir):
     ],
 )
 def test_kdf_caps_reject_quickly(made, vdir, kdf, params):
-    path = vdir / "history.mcv"
+    path = vdir / "history.lisa"
     header_bytes, _, ct = path.read_bytes().partition(b"\n")
     header = json.loads(header_bytes)
     header["kdf"], header["kdf_params"] = kdf, params
@@ -392,7 +392,7 @@ def test_whitespace_only_passphrase_refused(vdir, fast_kdf):
 
 
 def test_relative_data_dir_refused(monkeypatch, tmp_path):
-    monkeypatch.setenv("MOODCHECK_DATA_DIR", "relative/dir")
+    monkeypatch.setenv("LISA_DATA_DIR", "relative/dir")
     with pytest.raises(VaultLocationError, match="absolute"):
         vault.default_data_dir()
 
@@ -414,14 +414,14 @@ def test_new_directory_is_private(vdir, fast_kdf):
 
 
 def test_delete_removes_stale_temp_and_lock_files(tmp_path, fast_kdf):
-    d = tmp_path / "moodcheck"
+    d = tmp_path / "lisa"
     Vault.create(PASS, d).add(_result())
-    (d / ".history.mcv.abc123.tmp").write_bytes(b"old ciphertext")
+    (d / ".history.lisa.abc123.tmp").write_bytes(b"old ciphertext")
     assert vault.delete_vault(d) is True
     assert not d.exists()
 
 
-def test_delete_keeps_directory_not_named_moodcheck(tmp_path, fast_kdf):
+def test_delete_keeps_directory_not_named_lisa(tmp_path, fast_kdf):
     other = tmp_path / "Documents"
     Vault.create(PASS, other)
     assert vault.delete_vault(other) is True
@@ -455,7 +455,7 @@ def test_exists_oserror_becomes_vault_error(vdir, monkeypatch):
 
 
 def test_no_home_directory_is_a_vault_error(monkeypatch):
-    monkeypatch.delenv("MOODCHECK_DATA_DIR")
+    monkeypatch.delenv("LISA_DATA_DIR")
     monkeypatch.delenv("XDG_DATA_HOME", raising=False)
     monkeypatch.setattr(vault.sys, "platform", "linux")
 

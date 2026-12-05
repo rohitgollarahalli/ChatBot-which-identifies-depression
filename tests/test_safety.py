@@ -9,8 +9,8 @@ CRISIS.
 
 import pytest
 
-from moodcheck.conversation.eliza import ElizaEngine
-from moodcheck.safety import CRISIS_MESSAGE, is_crisis
+from lisa_companion.conversation.eliza import ElizaEngine
+from lisa_companion.safety import CRISIS_MESSAGE, is_crisis
 
 CRISIS = [
     # Direct statements
@@ -175,15 +175,15 @@ def test_transcript_with_crisis_language_is_flagged():
 
 
 def test_line_breaks_and_unicode_separators_read_as_spaces():
-    from moodcheck.safety import _normalise
+    from lisa_companion.safety import _normalise
 
     assert _normalise("I want\nto die\r\n") == "i want to die "
 
 
 def test_disclaimer_describes_a_self_help_tool_not_a_student_project():
-    from moodcheck.safety import DISCLAIMER
+    from lisa_companion.safety import DISCLAIMER
 
-    assert "self-help tool, not a medical device" in DISCLAIMER
+    assert "self-help program, not a person and not a medical device" in DISCLAIMER
     assert "cannot diagnose" in DISCLAIMER
     assert "student" not in DISCLAIMER
     assert "988" in DISCLAIMER

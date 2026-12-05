@@ -7,15 +7,15 @@ pytest.importorskip("pandas", reason="installed with streamlit")
 
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
-from moodcheck import vault  # noqa: E402
-from moodcheck.conversation.engine import Engine  # noqa: E402
-from moodcheck.helplines import crisis_message  # noqa: E402
-from moodcheck.safety import DISCLAIMER  # noqa: E402
-from moodcheck.screening.flow import ITEM_CLOSING, format_results  # noqa: E402
-from moodcheck.screening.guidance import guidance_for  # noqa: E402
-from moodcheck.screening.measures import MEASURES  # noqa: E402
-from moodcheck.web import guard  # noqa: E402
-from moodcheck.web.launch import app_path  # noqa: E402
+from lisa_companion import vault  # noqa: E402
+from lisa_companion.conversation.engine import Engine  # noqa: E402
+from lisa_companion.helplines import crisis_message  # noqa: E402
+from lisa_companion.safety import DISCLAIMER  # noqa: E402
+from lisa_companion.screening.flow import ITEM_CLOSING, format_results  # noqa: E402
+from lisa_companion.screening.guidance import guidance_for  # noqa: E402
+from lisa_companion.screening.measures import MEASURES  # noqa: E402
+from lisa_companion.web import guard  # noqa: E402
+from lisa_companion.web.launch import app_path  # noqa: E402
 
 PASSPHRASE = "correct horse battery"
 GOOD_HOST = "127.0.0.1:8501"
@@ -90,7 +90,7 @@ class Spy(Engine):
 @pytest.fixture
 def spy(monkeypatch):
     engine = Spy()
-    monkeypatch.setattr("moodcheck.web.engine.build_engine", lambda s, n: (engine, None))
+    monkeypatch.setattr("lisa_companion.web.engine.build_engine", lambda s, n: (engine, None))
     return engine
 
 
@@ -109,6 +109,13 @@ def test_sidebar_help_is_on_every_page(page):
     assert "privacy.md" in text
 
 
+def test_page_title_and_greeting_say_lisa_is_a_program():
+    at = start("Chat")
+    assert at.title[0].value == "Lisa"
+    shown = " ".join(t.value for t in at.text)
+    assert "I'm Lisa. I'm a computer program, not a person" in shown
+
+
 def test_country_selector_changes_helplines():
     at = start("Check-in")
     at.sidebar.selectbox(key="country").set_value("GB").run()
@@ -119,7 +126,7 @@ def test_country_selector_changes_helplines():
 
 
 def test_country_setting_from_launch(monkeypatch):
-    monkeypatch.setenv("MOODCHECK_WEB_COUNTRY", "AU")
+    monkeypatch.setenv("LISA_WEB_COUNTRY", "AU")
     assert "Lifeline: call 13 11 14" in sidebar_text(start())
 
 
@@ -161,7 +168,7 @@ def test_chat_screens_the_engine_reply_too(monkeypatch):
         def _generate(self, message):
             return "You should kill yourself."
 
-    monkeypatch.setattr("moodcheck.web.engine.build_engine", lambda s, n: (Drifting(), None))
+    monkeypatch.setattr("lisa_companion.web.engine.build_engine", lambda s, n: (Drifting(), None))
     at = start()
     at.chat_input[0].set_value("Hello there").run()
     assert "kill yourself" not in main_text(at)
@@ -173,7 +180,7 @@ def test_chat_does_not_render_model_markdown(spy, monkeypatch):
         def _generate(self, message):
             return "![x](https://example.com/p.png?q=1)"
 
-    monkeypatch.setattr("moodcheck.web.engine.build_engine", lambda s, n: (Image(), None))
+    monkeypatch.setattr("lisa_companion.web.engine.build_engine", lambda s, n: (Image(), None))
     at = start()
     at.chat_input[0].set_value("Hello there").run()
     assert "![x](https://example.com/p.png?q=1)" in [t.value for t in at.text]
@@ -181,8 +188,8 @@ def test_chat_does_not_render_model_markdown(spy, monkeypatch):
 
 
 def test_chat_falls_back_to_eliza_when_the_ollama_address_is_refused(monkeypatch):
-    monkeypatch.setenv("MOODCHECK_WEB_ENGINE", "ollama")
-    monkeypatch.setenv("MOODCHECK_WEB_OLLAMA_URL", "http://example.com:11434")
+    monkeypatch.setenv("LISA_WEB_ENGINE", "ollama")
+    monkeypatch.setenv("LISA_WEB_OLLAMA_URL", "http://example.com:11434")
     at = start()
     assert at.warning and "built-in engine" in unescape(at.warning[0].value)
     at.chat_input[0].set_value("I am tired today.").run()
@@ -191,8 +198,8 @@ def test_chat_falls_back_to_eliza_when_the_ollama_address_is_refused(monkeypatch
 
 
 def test_chat_with_local_ollama_uses_it_and_says_so(monkeypatch, fake_ollama):
-    monkeypatch.setenv("MOODCHECK_WEB_ENGINE", "ollama")
-    monkeypatch.setenv("MOODCHECK_WEB_OLLAMA_URL", fake_ollama.url)
+    monkeypatch.setenv("LISA_WEB_ENGINE", "ollama")
+    monkeypatch.setenv("LISA_WEB_OLLAMA_URL", fake_ollama.url)
     at = start()
     assert any("only to the Ollama server on this computer" in unescape(i.value) for i in at.info)
     at.chat_input[0].set_value("I am tired today.").run()
@@ -437,7 +444,7 @@ def test_expected_hosts_show_the_app(host):
 
 
 def test_host_check_uses_the_port_from_the_launch_settings(monkeypatch):
-    monkeypatch.setenv("MOODCHECK_WEB_PORT", "8642")
+    monkeypatch.setenv("LISA_WEB_PORT", "8642")
     assert not start().title  # the pretend browser still says 8501
     HOST[0] = "127.0.0.1:8642"
     assert start().title
@@ -518,16 +525,16 @@ def test_saved_message_does_not_survive_a_delete(fast_kdf, isolated_data_dir):
 
 
 def test_fallback_notice_appears_on_the_same_turn(monkeypatch):
-    from moodcheck.conversation.eliza import ElizaEngine
-    from moodcheck.conversation.engine import EngineUnavailable
-    from moodcheck.conversation.fallback import FallbackEngine
+    from lisa_companion.conversation.eliza import ElizaEngine
+    from lisa_companion.conversation.engine import EngineUnavailable
+    from lisa_companion.conversation.fallback import FallbackEngine
 
     class Down(Engine):
         def _generate(self, message):
             raise EngineUnavailable("connection refused")
 
     monkeypatch.setattr(
-        "moodcheck.web.engine.build_engine",
+        "lisa_companion.web.engine.build_engine",
         lambda s, notify: (FallbackEngine(Down(), ElizaEngine(), notify), None),
     )
     at = start()

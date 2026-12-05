@@ -2,7 +2,7 @@ import dataclasses
 
 import pytest
 
-from moodcheck.research.classifier import (
+from lisa_companion.research.classifier import (
     Prediction,
     TrainedModel,
     build_pipeline,
@@ -10,10 +10,10 @@ from moodcheck.research.classifier import (
     predict_text,
     train,
 )
-from moodcheck.research.config import DEPRESSED_LABEL, NOT_DEPRESSED_LABEL, ModelConfig
-from moodcheck.research.corpus import UserDataError
-from moodcheck.research.units import split_units
-from moodcheck.storage import TRANSCRIPT_HEADER
+from lisa_companion.research.config import DEPRESSED_LABEL, NOT_DEPRESSED_LABEL, ModelConfig
+from lisa_companion.research.corpus import UserDataError
+from lisa_companion.research.units import split_units
+from lisa_companion.storage import LEGACY_TRANSCRIPT_HEADER, TRANSCRIPT_HEADER
 
 NB = ModelConfig("multinomial_nb", "tfidf", "unigram")
 
@@ -140,6 +140,13 @@ def test_wrapped_prose_is_split_on_sentences_not_lines():
 def test_transcript_lines_split_only_on_real_newlines():
     text = f"{TRANSCRIPT_HEADER}\nfine\u2028really\nok\rnext\r\nlast\n"
     assert split_units(text) == ["fine really", "ok", "next", "last"]
+
+
+def test_legacy_moodcheck_header_is_still_recognised():
+    assert LEGACY_TRANSCRIPT_HEADER == "# moodcheck transcript: one message per line"
+    text = f"{LEGACY_TRANSCRIPT_HEADER}\nfine\u2028really\nok\n"
+    assert split_units(text) == ["fine really", "ok"]
+    assert split_units(f"{LEGACY_TRANSCRIPT_HEADER}\n") == []
 
 
 def test_header_line_is_not_a_unit():

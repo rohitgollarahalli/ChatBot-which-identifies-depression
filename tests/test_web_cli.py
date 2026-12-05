@@ -1,4 +1,4 @@
-"""``moodcheck web``: the launcher, with the subprocess mocked. Needs no browser."""
+"""``lisa web``: the launcher, with the subprocess mocked. Needs no browser."""
 
 import subprocess
 import sys
@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from moodcheck import cli
-from moodcheck.web import launch
-from moodcheck.web.settings import Settings
+from lisa_companion import cli
+from lisa_companion.web import launch
+from lisa_companion.web.settings import Settings
 
 
 @pytest.fixture
@@ -50,14 +50,14 @@ def test_launch_command_is_a_safe_args_list(launched, capsys):
 
 
 def test_settings_travel_in_the_environment_not_in_files(launched, monkeypatch):
-    monkeypatch.setenv("MOODCHECK_WEB_COUNTRY", "stale")
+    monkeypatch.setenv("LISA_WEB_COUNTRY", "stale")
     assert cli.main(["web", "--country", "uk"]) == 0
     [(command, kwargs)] = launched
     env = kwargs["env"]
-    assert env["MOODCHECK_WEB_COUNTRY"] == "GB"
-    assert env["MOODCHECK_WEB_ENGINE"] == "eliza"
+    assert env["LISA_WEB_COUNTRY"] == "GB"
+    assert env["LISA_WEB_ENGINE"] == "eliza"
     assert Settings.from_env(env) == Settings(country="GB")
-    assert env["MOODCHECK_WEB_PORT"] == "8501"
+    assert env["LISA_WEB_PORT"] == "8501"
     assert option(command, "--server.port") == "8501"
 
 
@@ -72,7 +72,7 @@ def test_ollama_options_reach_the_app(launched, fake_ollama, capsys):
 def test_remote_ollama_is_refused_before_launch(launched, capsys):
     assert cli.main(["web", "--engine", "ollama", "--ollama-url", "http://example.com"]) == 2
     assert launched == []
-    assert capsys.readouterr().err.startswith("moodcheck:")
+    assert capsys.readouterr().err.startswith("lisa:")
 
 
 def test_there_is_no_way_to_listen_on_other_addresses(launched):
@@ -94,7 +94,7 @@ def test_bad_port_is_a_usage_error(launched, port):
 def test_unknown_country_says_so(launched, capsys):
     assert cli.main(["web", "--country", "ZZ"]) == 0
     assert "no verified helplines for country 'ZZ'" in capsys.readouterr().err
-    assert launched[0][1]["env"]["MOODCHECK_WEB_COUNTRY"] == "ZZ"
+    assert launched[0][1]["env"]["LISA_WEB_COUNTRY"] == "ZZ"
 
 
 def test_without_streamlit_it_says_how_to_install_and_exits_2(monkeypatch, capsys):
@@ -103,7 +103,7 @@ def test_without_streamlit_it_says_how_to_install_and_exits_2(monkeypatch, capsy
     monkeypatch.setattr(launch.subprocess, "run", lambda *a, **k: ran.append(a))
     assert cli.main(["web"]) == 2
     err = capsys.readouterr().err
-    assert "pip install 'moodcheck[web]'" in err
+    assert "pip install 'lisa-companion[web]'" in err
     assert ran == []
 
 
@@ -117,7 +117,10 @@ def test_ctrl_c_stops_quietly(monkeypatch):
 
 
 def test_core_cli_does_not_import_streamlit():
-    code = "import sys, moodcheck.cli as c; c.build_parser(); assert 'streamlit' not in sys.modules"
+    code = (
+        "import sys, lisa_companion.cli as c; c.build_parser(); "
+        "assert 'streamlit' not in sys.modules"
+    )
     assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
 
 
@@ -157,16 +160,16 @@ def test_child_runs_in_a_neutral_empty_directory(launched, tmp_path, monkeypatch
     assert not cwd.exists()  # removed again afterwards
 
 
-def test_streamlit_and_stale_moodcheck_variables_are_not_inherited(launched, monkeypatch):
+def test_streamlit_and_stale_lisa_variables_are_not_inherited(launched, monkeypatch):
     monkeypatch.setenv("STREAMLIT_SERVER_ADDRESS", "0.0.0.0")
     monkeypatch.setenv("STREAMLIT_BROWSER_GATHER_USAGE_STATS", "true")
-    monkeypatch.setenv("MOODCHECK_WEB_OLLAMA_URL", "http://stale:1")
-    monkeypatch.setenv("MOODCHECK_WEB_COUNTRY", "stale")
+    monkeypatch.setenv("LISA_WEB_OLLAMA_URL", "http://stale:1")
+    monkeypatch.setenv("LISA_WEB_COUNTRY", "stale")
     assert cli.main(["web"]) == 0
     env = launched[0][1]["env"]
     assert not [k for k in env if k.startswith("STREAMLIT_")]
-    assert env["MOODCHECK_WEB_OLLAMA_URL"] == "http://localhost:11434"
-    assert "MOODCHECK_WEB_COUNTRY" not in env
+    assert env["LISA_WEB_OLLAMA_URL"] == "http://localhost:11434"
+    assert "LISA_WEB_COUNTRY" not in env
 
 
 def test_the_port_reaches_the_app_for_the_host_check(launched):
@@ -194,13 +197,13 @@ def test_the_port_reaches_the_app_for_the_host_check(launched):
     ],
 )
 def test_host_header_check(host, port, allowed):
-    from moodcheck.web import guard
+    from lisa_companion.web import guard
 
     assert guard.host_allowed(host, port) is allowed
 
 
 def test_idle_check():
-    from moodcheck.web import guard
+    from lisa_companion.web import guard
 
     assert not guard.is_idle(1000.0, 1000.0 + guard.IDLE_LOCK_SECONDS - 1)
     assert guard.is_idle(1000.0, 1000.0 + guard.IDLE_LOCK_SECONDS + 1)
@@ -219,14 +222,14 @@ def test_idle_check():
     ],
 )
 def test_display_url_hides_credentials_and_paths(url, shown):
-    from moodcheck.conversation.ollama import display_url
+    from lisa_companion.conversation.ollama import display_url
 
     assert display_url(url) == shown
     assert "secret" not in display_url(url)
 
 
 def test_remote_note_shows_only_scheme_host_and_port():
-    from moodcheck.web.engine import build_engine
+    from lisa_companion.web.engine import build_engine
 
     settings = Settings("ollama", "m", "https://example.com:8443/some/path", True)
     _, note = build_engine(settings, lambda _t: None)

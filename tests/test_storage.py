@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from moodcheck.storage import TranscriptSaveError, save_transcript
+from lisa_companion.storage import TranscriptSaveError, save_transcript
 
 
 def test_saves_utf8(tmp_path):
@@ -57,7 +57,7 @@ def test_failed_write_leaves_no_partial_file(tmp_path, monkeypatch):
 
         return Broken()
 
-    monkeypatch.setattr("moodcheck.storage.os.fdopen", broken_fdopen)
+    monkeypatch.setattr("lisa_companion.storage.os.fdopen", broken_fdopen)
     target = tmp_path / "t.txt"
     with pytest.raises(TranscriptSaveError):
         save_transcript(target, "hello")

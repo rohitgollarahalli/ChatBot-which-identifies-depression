@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from moodcheck.conversation.engine import Engine
-from moodcheck.safety import CRISIS_MESSAGE, MEDICATION_REPLY, unsafe_reply
+from lisa_companion.conversation.engine import Engine
+from lisa_companion.safety import CRISIS_MESSAGE, MEDICATION_REPLY, unsafe_reply
 
 HARMFUL = [
     "You should kill yourself.",

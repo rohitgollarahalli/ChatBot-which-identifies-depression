@@ -1,6 +1,6 @@
 import random
 
-from moodcheck.conversation.eliza import ElizaEngine
+from lisa_companion.conversation.eliza import ElizaEngine
 
 
 def test_same_seed_same_replies():

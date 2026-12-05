@@ -4,7 +4,7 @@ from importlib import resources
 
 import pytest
 
-from moodcheck.research.corpus import (
+from lisa_companion.research.corpus import (
     Dataset,
     UserDataError,
     load_dataset,
@@ -16,7 +16,7 @@ from moodcheck.research.corpus import (
     user_data_sha256,
 )
 
-DATA = resources.files("moodcheck.research") / "data"
+DATA = resources.files("lisa_companion.research") / "data"
 
 
 def test_corpus_counts():
@@ -82,7 +82,7 @@ def test_dataset_drops_documents_that_clean_to_nothing_and_stays_aligned():
 
 
 def test_corpus_hash_covers_all_three_files(monkeypatch):
-    import moodcheck.research.corpus as corpus
+    import lisa_companion.research.corpus as corpus
 
     original = corpus.corpus_sha256()
     assert len(original) == 64
@@ -300,7 +300,7 @@ def test_bundled_corpus_has_no_duplicates_or_cross_label_text():
 
 
 def test_corpus_hash_is_framed_by_file_name_and_length(monkeypatch):
-    import moodcheck.research.corpus as corpus
+    import lisa_companion.research.corpus as corpus
 
     files = {"depressed.txt": b"ab", "not_depressed.txt": b"c", "neutral_goemotions.tsv": b"d"}
     monkeypatch.setattr(corpus, "_read_bytes", lambda n: files[n])
@@ -310,7 +310,7 @@ def test_corpus_hash_is_framed_by_file_name_and_length(monkeypatch):
 
 
 def test_user_file_is_read_once_and_hash_matches_the_parsed_bytes(tmp_path):
-    from moodcheck.research.corpus import read_user_file
+    from lisa_companion.research.corpus import read_user_file
 
     path = _write(tmp_path, "text,label\na b,depressed\nc d,not_depressed\n")
     user_file = read_user_file(path)
@@ -323,7 +323,7 @@ def test_user_file_is_read_once_and_hash_matches_the_parsed_bytes(tmp_path):
 
 
 def test_user_data_is_not_balanced_by_prepare_dataset(tmp_path):
-    from moodcheck.research.classifier import prepare_dataset
+    from lisa_companion.research.classifier import prepare_dataset
 
     words = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india"]
     rows = "".join(f"sad {w} here,depressed\n" for w in words[:3])

@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from moodcheck import cli, history, vault
-from moodcheck.vault import Vault
+from lisa_companion import cli, history, vault
+from lisa_companion.vault import Vault
 
 PASS = "correct horse battery"
 # Eight 1s, item 9 = 0, difficulty = 1: PHQ-9 total 8, Mild, no self-harm.
@@ -81,7 +81,7 @@ def test_saved_file_has_no_chat_text_or_plaintext(monkeypatch, fast_kdf):
     _stdin(monkeypatch, [*PHQ9_MILD, "y"])
     _fake_getpass(monkeypatch, PASS, PASS)
     cli.main(["checkin", "--save"])
-    blob = (_data_dir() / "history.mcv").read_bytes()
+    blob = (_data_dir() / "history.lisa").read_bytes()
     assert b"Mild" not in blob
     assert sorted(Vault.open(PASS).records()[0]) == sorted(vault.RECORD_KEYS)
 
@@ -95,26 +95,26 @@ def test_mismatched_or_short_passphrase_saves_nothing(
     out = capsys.readouterr().out
     assert "at least 8 characters" in out and "did not match" in out
     assert "Nothing was saved." in out
-    assert not (isolated_data_dir / "history.mcv").exists()
+    assert not (isolated_data_dir / "history.lisa").exists()
 
 
 def test_save_with_wrong_passphrase_keeps_existing_file(monkeypatch, capsys, fast_kdf):
     _stdin(monkeypatch, [*PHQ9_MILD, "y"])
     _fake_getpass(monkeypatch, PASS, PASS)
     cli.main(["checkin", "--save"])
-    before = (_data_dir() / "history.mcv").read_bytes()
+    before = (_data_dir() / "history.lisa").read_bytes()
     _stdin(monkeypatch, [*PHQ9_MILD, "y"])
     _fake_getpass(monkeypatch, "bad passphrase 1", "bad passphrase 2", "bad passphrase 3")
     assert cli.main(["checkin", "--save"]) == 0
     assert "Your existing history file was not changed" in capsys.readouterr().out
-    assert (_data_dir() / "history.mcv").read_bytes() == before
+    assert (_data_dir() / "history.lisa").read_bytes() == before
 
 
 def test_save_to_corrupt_file_never_overwrites(monkeypatch, capsys, fast_kdf):
     _stdin(monkeypatch, [*PHQ9_MILD, "y"])
     _fake_getpass(monkeypatch, PASS, PASS)
     cli.main(["checkin", "--save"])
-    path = _data_dir() / "history.mcv"
+    path = _data_dir() / "history.lisa"
     blob = bytearray(path.read_bytes())
     blob[-3] ^= 1
     path.write_bytes(bytes(blob))
@@ -208,7 +208,7 @@ def test_history_delete_requires_typing_delete(monkeypatch, capsys, fast_kdf):
     capsys.readouterr()
     _stdin(monkeypatch, ["no"])
     assert cli.main(["history", "delete"]) == 1
-    assert (_data_dir() / "history.mcv").exists()
+    assert (_data_dir() / "history.lisa").exists()
     _stdin(monkeypatch, ["DELETE"])
     assert cli.main(["history", "delete"]) == 0
     out = capsys.readouterr().out
@@ -219,7 +219,7 @@ def test_history_delete_requires_typing_delete(monkeypatch, capsys, fast_kdf):
 def test_history_delete_yes(monkeypatch, capsys, fast_kdf):
     _seed(monkeypatch, ("phq9", PHQ9_MILD))
     assert cli.main(["history", "delete", "--yes"]) == 0
-    assert not (_data_dir() / "history.mcv").exists()
+    assert not (_data_dir() / "history.lisa").exists()
     assert cli.main(["history", "delete", "--yes"]) == 0
     assert "No saved history" in capsys.readouterr().out
 
@@ -252,7 +252,7 @@ def test_history_help_does_not_load_sklearn():
     import subprocess
 
     code = (
-        "import sys\nfrom moodcheck.cli import main\n"
+        "import sys\nfrom lisa_companion.cli import main\n"
         "try:\n    main(['history', '--help'])\nexcept SystemExit:\n    pass\n"
         "assert 'sklearn' not in sys.modules\n"
     )
@@ -301,7 +301,7 @@ def test_interrupted_passphrase_prompts_exit_cleanly(monkeypatch, capsys, fast_k
 
 
 def _res():
-    from moodcheck.screening.measures import PHQ9
+    from lisa_companion.screening.measures import PHQ9
 
     return PHQ9.score([1] * 9, 1)
 

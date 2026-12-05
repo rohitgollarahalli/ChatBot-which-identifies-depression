@@ -1,5 +1,5 @@
-from moodcheck.research.probe import load_probe_sentences
-from moodcheck.safety import is_crisis
+from lisa_companion.research.probe import load_probe_sentences
+from lisa_companion.safety import is_crisis
 
 
 def test_probe_has_sixty_unique_sentences():

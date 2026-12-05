@@ -1,13 +1,13 @@
 import pytest
 
-from moodcheck.helplines import (
+from lisa_companion.helplines import (
     COUNTRIES,
     crisis_message,
     crisis_reminder,
     helpline_lines,
     normalize_country,
 )
-from moodcheck.safety import CRISIS_MESSAGE, CRISIS_REMINDER
+from lisa_companion.safety import CRISIS_MESSAGE, CRISIS_REMINDER
 
 
 def test_none_is_exactly_the_existing_message():

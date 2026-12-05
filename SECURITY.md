@@ -23,7 +23,7 @@ volunteer-maintained project, so responses are best effort.
 
 ## Scope
 
-The saved check-in history (`history.mcv`, see [docs/privacy.md](docs/privacy.md)) is an
+The saved check-in history (`history.lisa`, see [docs/privacy.md](docs/privacy.md)) is an
 encrypted file: a small JSON header (format version, key-derivation method and settings,
 salt, nonce) followed by AES-256-GCM ciphertext, with the header authenticated. The key
 comes from the passphrase with Argon2id (scrypt if Argon2id is unavailable), using the
@@ -33,7 +33,7 @@ detect rollback to an older copy, deletion, or substitution of another vault wit
 passphrase; it does not defend against malware on an unlocked computer or a weak passphrase;
 and because every save writes a new file, earlier versions' blocks and backups can remain on
 disk (`delete` and a passphrase change cannot remove them; use full-disk encryption). On
-Windows the directory mode and ownership checks are not done. moodcheck is not
+Windows the directory mode and ownership checks are not done. Lisa is not
 HIPAA compliant or certified (see [docs/clinical-deployment.md](docs/clinical-deployment.md)).
 
 Of particular interest: ways to make the crisis screen miss clearly worded crisis
