@@ -405,6 +405,8 @@ Full details, sources, licensing and known biases:
 
 Set `LISA_DATA_DIR` (an absolute path) to keep the history somewhere else. An
 existing directory must already be private (`chmod 700`); Lisa does not change it.
+Coming from moodcheck: `MOODCHECK_DATA_DIR` still works (with a deprecation warning), and an
+existing `moodcheck` directory with a `history.mcv` file keeps being used, so your history stays.
 Passphrases are only ever typed at the hidden prompt in an interactive terminal.
 
 `lisa web` (needs `pip install '.[web]'`; always listens on `127.0.0.1` only):

@@ -45,6 +45,7 @@ import secrets
 import sys
 import time
 import unicodedata
+import warnings
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -65,10 +66,17 @@ MIN_PASSPHRASE_LENGTH = 8  # characters other than whitespace
 LOCK_NAME = ".lock"
 LOCK_WAIT_SECONDS = 10.0
 DIRECTORY_NAME = "lisa"
+# Names used before the project was renamed from moodcheck. Existing histories keep working.
+LEGACY_FILE_NAME = "history.mcv"
+LEGACY_DIRECTORY_NAME = "moodcheck"
+LEGACY_DATA_DIR_VARIABLE = "MOODCHECK_DATA_DIR"
+_FORMATS = ("lisa-vault", "moodcheck-vault")  # the first is written; both are read
 MAX_FILE_BYTES = 64 * 1024 * 1024
-_KEY_CHECK_LABEL = b"lisa-vault-key-check"
-_ENC_INFO = b"lisa vault enc v1"
-_CHECK_INFO = b"lisa vault check v1"
+# Key-derivation labels are part of the file format, not branding. They keep their original
+# values so a history saved before the rename still decrypts. Do not "fix" the names.
+_KEY_CHECK_LABEL = b"moodcheck-vault-key-check"
+_ENC_INFO = b"moodcheck vault enc v1"
+_CHECK_INFO = b"moodcheck vault check v1"
 
 NO_RECOVERY_WARNING = (
     "There is NO recovery: if you forget this passphrase, your saved history cannot be "
@@ -202,12 +210,25 @@ def check_new_passphrase(passphrase: str) -> None:
 
 
 def default_data_dir() -> Path:
-    """``$LISA_DATA_DIR``, else the platform's per-user data directory plus ``lisa``."""
-    override = os.environ.get("LISA_DATA_DIR")
+    """``$LISA_DATA_DIR``, else the platform's per-user data directory plus ``lisa``.
+
+    Two fallbacks keep an upgrade from losing history: ``$MOODCHECK_DATA_DIR`` is read (with
+    a deprecation warning) when ``LISA_DATA_DIR`` is unset, and an existing ``moodcheck``
+    directory is used while no ``lisa`` directory exists yet.
+    """
+    name = "LISA_DATA_DIR"
+    override = os.environ.get(name)
+    if not override and os.environ.get(LEGACY_DATA_DIR_VARIABLE):
+        name, override = LEGACY_DATA_DIR_VARIABLE, os.environ[LEGACY_DATA_DIR_VARIABLE]
+        warnings.warn(
+            f"{LEGACY_DATA_DIR_VARIABLE} is deprecated; set LISA_DATA_DIR instead",
+            FutureWarning,
+            stacklevel=2,
+        )
     if override:
         path = Path(override)
         if not path.is_absolute():
-            raise VaultLocationError("LISA_DATA_DIR must be an absolute path")
+            raise VaultLocationError(f"{name} must be an absolute path")
         return path
     if sys.platform == "win32":
         base = Path(os.environ.get("APPDATA", ""))
@@ -224,7 +245,19 @@ def default_data_dir() -> Path:
             base = Path.home().joinpath(*fallback)
         except (RuntimeError, KeyError, OSError) as exc:
             raise VaultLocationError("cannot find your home directory") from exc
-    return base / "lisa"
+    current, legacy = base / DIRECTORY_NAME, base / LEGACY_DIRECTORY_NAME
+    if not current.exists() and not current.is_symlink() and legacy.is_dir():
+        return legacy
+    return current
+
+
+def _history_name(directory: Path) -> str:
+    """``history.lisa``, or ``history.mcv`` if only that older file is in ``directory``."""
+    current = directory / FILE_NAME
+    legacy = directory / LEGACY_FILE_NAME
+    if not current.exists() and not current.is_symlink() and legacy.exists():
+        return LEGACY_FILE_NAME
+    return FILE_NAME
 
 
 def _secure_directory(directory: Path, create: bool) -> None:
@@ -364,7 +397,7 @@ def _parse(blob: bytes) -> tuple[bytes, dict[str, Any], bytes]:
         header = json.loads(header_bytes)
     except (ValueError, RecursionError):
         raise VaultCorruptError("this is not a lisa history file") from None
-    if not isinstance(header, dict) or header.get("format") != "lisa-vault":
+    if not isinstance(header, dict) or header.get("format") not in _FORMATS:
         raise VaultCorruptError("this is not a lisa history file")
     if header.get("version") != FORMAT_VERSION or header.get("cipher") != "aes-256-gcm":
         raise VaultCorruptError("this history file was written by a different version of Lisa")
@@ -468,8 +501,9 @@ def _publish(directory: Path, blob: bytes, replace: bool) -> None:
     taken); on file systems without hard links it falls back to ``O_EXCL`` on the final
     name, which is not atomic.
     """
-    final = directory / FILE_NAME
-    tmp = directory / f".{FILE_NAME}.{secrets.token_hex(8)}.tmp"
+    name = _history_name(directory)
+    final = directory / name
+    tmp = directory / f".{name}.{secrets.token_hex(8)}.tmp"
     try:
         _write_new_file(tmp, blob)
         if replace:
@@ -552,7 +586,7 @@ class Vault:
 
     @property
     def path(self) -> Path:
-        return self.directory / FILE_NAME
+        return self.directory / _history_name(self.directory)
 
     # construction
 
@@ -560,7 +594,8 @@ class Vault:
     def exists(cls, directory: Path | None = None) -> bool:
         directory = directory or default_data_dir()
         try:
-            return (directory / FILE_NAME).exists() or (directory / FILE_NAME).is_symlink()
+            path = directory / _history_name(directory)
+            return path.exists() or path.is_symlink()
         except OSError as exc:
             raise VaultError(f"cannot check for the history file: {_why(exc)}") from None
 
@@ -577,7 +612,9 @@ class Vault:
         keys = _subkeys(kdf.derive(passphrase, salt))
         with _locked(directory):
             if cls.exists(directory):
-                raise VaultExistsError(f"a history file already exists at {directory / FILE_NAME}")
+                raise VaultExistsError(
+                    f"a history file already exists at {directory / _history_name(directory)}"
+                )
             _publish(directory, _encode(kdf, salt, *keys, []), replace=False)
         return cls(directory, keys, kdf, salt, [])
 
@@ -586,7 +623,7 @@ class Vault:
         """Unlock the history. Raises ``WrongPassphraseError`` or ``VaultCorruptError``."""
         directory = directory or default_data_dir()
         _secure_directory(directory, create=False)
-        blob = _read_file(directory / FILE_NAME)
+        blob = _read_file(directory / _history_name(directory))
         header_bytes, header, ciphertext = _parse(blob)
         kdf, salt, nonce = _header_fields(header)
         keys = _subkeys(kdf.derive(passphrase, salt))
@@ -690,14 +727,15 @@ def delete_vault(directory: Path | None = None) -> bool:
     cannot guarantee.
     """
     directory = directory or default_data_dir()
-    path = directory / FILE_NAME
+    name = _history_name(directory)
+    path = directory / name
     try:
         if directory.is_symlink():
             raise VaultLocationError(f"{directory} is a symbolic link; refusing to use it")
         if path.is_symlink():
             raise VaultLocationError(f"{path} is a symbolic link; refusing to use it")
         present = path.exists()
-        stale = sorted(directory.glob(f".{FILE_NAME}.*.tmp")) if directory.is_dir() else []
+        stale = sorted(directory.glob(f".{name}.*.tmp")) if directory.is_dir() else []
         if not present and not stale:
             return False
         with _locked(directory):
@@ -706,7 +744,7 @@ def delete_vault(directory: Path | None = None) -> bool:
         (directory / LOCK_NAME).unlink(missing_ok=True)
         if path.exists():
             raise VaultError("the history file is still there after deleting it")
-        if directory.name == DIRECTORY_NAME:
+        if directory.name in (DIRECTORY_NAME, LEGACY_DIRECTORY_NAME):
             with contextlib.suppress(OSError):  # not empty, or not ours to remove
                 directory.rmdir()
     except OSError as exc:

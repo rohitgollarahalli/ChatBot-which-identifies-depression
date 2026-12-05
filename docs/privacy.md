@@ -49,6 +49,10 @@ input also leave nothing behind.
   `chmod 700`). These mode and ownership checks exist on Linux and macOS only. On Windows
   they are not done: protection relies on the default permissions of your user profile
   folder (`%APPDATA%`), so keep the directory inside your profile.
+  Coming from moodcheck (the earlier name): `MOODCHECK_DATA_DIR` is still read, with a
+  deprecation warning, when `LISA_DATA_DIR` is not set. If no `lisa` data directory exists but
+  a `moodcheck` one does, Lisa keeps using it, and a `history.mcv` file in it is opened as
+  before. Nothing is moved or deleted for you; to switch, move the file to `lisa/history.lisa`.
 - Cache directory (research models): `$XDG_CACHE_HOME/lisa` or `~/.cache/lisa`
   (`%LOCALAPPDATA%\lisa` on Windows).
 - Transcripts: wherever you told `chat --save` to put them.

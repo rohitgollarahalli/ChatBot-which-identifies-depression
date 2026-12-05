@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping out. This project is an academic NLP chatbot, not a medical
+Thanks for helping out. Lisa is a small local check-in companion, not a medical
 tool, so changes that touch crisis handling get extra care (see below).
 
 ## Development setup
