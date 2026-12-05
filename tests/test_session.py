@@ -4,7 +4,8 @@ import pytest
 
 from moodcheck.conversation.eliza import ElizaEngine
 from moodcheck.conversation.engine import Reply
-from moodcheck.conversation.session import EXIT_COMMAND, MIN_WORDS, run
+from moodcheck.conversation.session import CHECKIN_HINT, EXIT_COMMAND, MIN_WORDS, run
+from moodcheck.helplines import crisis_reminder
 from moodcheck.research.classifier import Prediction, verdict_message
 from moodcheck.research.config import DEPRESSED_LABEL, NOT_DEPRESSED_LABEL
 from moodcheck.safety import CRISIS_MESSAGE, CRISIS_REMINDER, DISCLAIMER, RESEARCH_NOTE
@@ -204,3 +205,37 @@ def test_verdict_for_not_depressed_and_singular():
 def test_verdict_without_votes_omits_the_count():
     msg = verdict_message(Prediction(NOT_DEPRESSED_LABEL, 0, 0), "the of and")
     assert msg.startswith("The model's guess: the transcript does not show signs of depression.")
+
+
+def test_chat_country_reminder_and_final_reminder_are_country_aware():
+    out = []
+    feed = iter(["I want to die", "I'm not suicidal, just tired", EXIT_COMMAND])
+    run(
+        ElizaEngine(random.Random(0)),
+        read=lambda _p: next(feed),
+        write=out.append,
+        country="AU",
+    )
+    assert out.count(crisis_reminder("AU")) == 2
+    assert CRISIS_REMINDER not in out
+    assert out[-1] == crisis_reminder("AU")
+
+
+def test_checkin_hint_on_normal_exit_but_not_when_saving_fails(tmp_path, monkeypatch):
+    out = _session([EXIT_COMMAND])
+    assert CHECKIN_HINT in out
+
+    def boom(*_args, **_kwargs):
+        raise TranscriptSaveError("disk full")
+
+    monkeypatch.setattr("moodcheck.conversation.session.save_transcript", boom)
+    out = []
+    feed = iter([LONG, EXIT_COMMAND])
+    with pytest.raises(TranscriptSaveError):
+        run(
+            ElizaEngine(random.Random(0)),
+            read=lambda _p: next(feed),
+            write=out.append,
+            save_path=tmp_path / "t.txt",
+        )
+    assert CHECKIN_HINT not in out

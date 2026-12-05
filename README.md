@@ -49,6 +49,7 @@ pip install .
 
 moodcheck chat                      # talk; type good-bye to finish. Saves nothing.
 moodcheck chat --save ~/talk.txt    # also save what you typed to a new file
+moodcheck checkin                   # a validated questionnaire (PHQ-9). Saves nothing.
 ```
 
 With `--save`, the chat keeps going until you have typed at least 31 words, and
@@ -56,6 +57,46 @@ then `good-bye` (or Ctrl-D) saves and finishes. Ctrl-C leaves without saving. Th
 file must not exist yet. It starts with a header line, then has one message per
 line, and `research predict` votes on each message (and each sentence within it).
 Any other text file is read as ordinary prose and split into sentences.
+
+## Check-in
+
+`moodcheck checkin` asks the nine questions of the PHQ-9, a published depression
+questionnaire, then shows your score, what that band means, what to do next, and a
+few self-care points with their sources (NHS and NIMH pages). `--measure gad7` asks the
+seven GAD-7 anxiety questions; `--measure phq2` asks the first two PHQ-9 questions and
+offers the full PHQ-9 if you score 3 or more. `--country CC` (US, CA, GB, IE, AU or IN)
+adds helplines for your country.
+
+```bash
+moodcheck checkin --measure gad7 --country GB
+```
+
+- **It is a screening score, not a diagnosis.** Only a doctor or mental-health
+  professional can tell you what is going on. The result suggests what to do next, such
+  as talking to your doctor from the "moderate" band up.
+- **Question 9 asks about thoughts of being better off dead or of hurting yourself.**
+  Any answer other than "Not at all" shows crisis resources right away and again with
+  your results, whatever the total, and the results then ask you to talk to someone
+  today instead of giving the usual band advice. If you leave after such an answer, a
+  short helpline reminder is shown before the exit.
+- **Nothing is saved.** Type `q`, press Ctrl-C or Ctrl-D while answering questions to
+  leave; there is no score and no file. After a PHQ-2 at 3 or more, `q` at the "Take the
+  PHQ-9 now?" prompt means no; leaving during the PHQ-9 itself keeps the PHQ-2 result
+  already shown on screen and says the PHQ-9 was not completed.
+- The self-care tips come from NHS and NIMH pages on depression; for the GAD-7 they are
+  labelled as general wellbeing tips, many of which apply to anxiety too.
+- `--country` accepts `UK` as `GB`; an empty value is ignored, and an unsupported code
+  prints a note on stderr and falls back to the generic message.
+- The questionnaires are public-domain instruments, shown with their original wording
+  and credit: developed by Drs. Robert L. Spitzer, Janet B.W. Williams, Kurt Kroenke and
+  colleagues, with an educational grant from Pfizer Inc. No permission required to
+  reproduce, translate, display or distribute. Sources: Kroenke, Spitzer & Williams 2001
+  (PHQ-9, [PMC1495268](https://pmc.ncbi.nlm.nih.gov/articles/PMC1495268/)); Spitzer,
+  Kroenke, Williams & Loewe 2006 (GAD-7, Arch Intern Med 166:1092-1097,
+  [JAMA](https://jamanetwork.com/journals/jamainternalmedicine/fullarticle/410326));
+  Kroenke et al. 2003 (PHQ-2, [PubMed](https://pubmed.ncbi.nlm.nih.gov/14583691/)).
+- Helplines were checked on 2026-12-05 and can change. The India number could only be
+  confirmed through government press material, not the official site.
 
 Research mode:
 
@@ -116,6 +157,8 @@ see [SECURITY.md](SECURITY.md).
 | Module | Job |
 | --- | --- |
 | `src/moodcheck/safety.py` | Crisis-language screen and help resources |
+| `src/moodcheck/screening/` | PHQ-9, GAD-7 and PHQ-2: wording, scoring, bands, guidance, the check-in flow |
+| `src/moodcheck/helplines.py` | Verified helplines per country and the country-aware crisis message |
 | `src/moodcheck/conversation/` | Engine interface (enforces the screen), ELIZA engine, chat loop |
 | `src/moodcheck/research/` | Corpus loading, preprocessing, classifier, saved models |
 | `src/moodcheck/research/data/` | The two corpora and their [data card](src/moodcheck/research/data/README.md) |
@@ -225,9 +268,17 @@ Full details, sources, licensing and known biases:
 
 `moodcheck chat`:
 
-| Option   | Description                                                             | Default  |
-| -------- | ----------------------------------------------------------------------- | -------- |
-| `--save` | Save your messages to this new file when you finish (never overwrites)  | *(none)* |
+| Option      | Description                                                             | Default  |
+| ----------- | ----------------------------------------------------------------------- | -------- |
+| `--save`    | Save your messages to this new file when you finish (never overwrites)  | *(none)* |
+| `--country` | Country code (`US`, `CA`, `GB`, `IE`, `AU`, `IN`) for local helplines in the crisis message | *(US and findahelpline.com)* |
+
+`moodcheck checkin`:
+
+| Option      | Choices / description                                             | Default  |
+| ----------- | ----------------------------------------------------------------- | -------- |
+| `--measure` | `phq9`, `gad7`, `phq2`                                            | `phq9`   |
+| `--country` | Country code for helplines; an unknown code gives the generic message | *(US and findahelpline.com)* |
 
 `moodcheck research train`, `moodcheck research predict FILE` and
 `moodcheck research evaluate`:
@@ -251,8 +302,9 @@ Full details, sources, licensing and known biases:
 The project is moving towards a safe check-in companion. See the
 [improvement plan](plans/pending/improvement-plan.md) for details.
 
-1. A validated questionnaire (PHQ-9) for the actual check-in result, with
-   plain-language guidance and crisis resources.
+1. ~~A validated questionnaire (PHQ-9) for the actual check-in result, with
+   plain-language guidance and crisis resources.~~ Done: `moodcheck checkin`.
+   Saving results (opt-in) is still to do.
 2. An honest research mode, as described above.
 3. Optional better conversation through a self-hosted LLM (Ollama on
    `localhost`). No cloud APIs.

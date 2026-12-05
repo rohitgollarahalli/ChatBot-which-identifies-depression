@@ -17,6 +17,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   removes the older `-user-` models for the same settings and says how many; a fold
   that cannot be fitted is a clean exit-2 error naming the fold; unknown-label errors
   echo only near-miss labels (within two edits of a real label).
+- `moodcheck checkin [--measure phq9|gad7|phq2] [--country CC]`: the PHQ-9 (default),
+  GAD-7 or PHQ-2 with the published wording, scoring and severity bands, a plain-language
+  meaning and next step per band, self-care points paraphrased from NHS and NIMH pages
+  (each with its URL), helplines, and the original credit line. Any non-zero answer to
+  PHQ-9 item 9 shows crisis resources immediately and again at the top and bottom of the
+  results, whatever the total. The PHQ-9/GAD-7 difficulty question is recorded but never
+  scored. The PHQ-2 offers the full PHQ-9 at 3 or more. It is a screening score, not a
+  diagnosis, and nothing is saved.
+- `moodcheck.helplines`: verified helplines for US, CA, GB, IE, AU and IN
+  (checked 2026-12-05) and `crisis_message(country)`. `crisis_message(None)` is the
+  existing `CRISIS_MESSAGE`; an unknown code gives a generic message.
+- `moodcheck chat --country CC` uses the country's helplines in the crisis message, and
+  the chat ends with a line suggesting `moodcheck checkin` (not shown if saving fails).
+  `helplines.crisis_reminder(country)` gives the short reminder for a country, used for
+  later crisis replies and the final reminder; `--country UK` means GB.
+- Check-in safety: with a non-zero item 9 the results no longer say "few or no problems"
+  or "recheck in 2 weeks" and ask you to talk to someone today; leaving after item 9
+  shows the country-aware reminder; the PHQ-2 result is kept if you leave during the
+  follow-up PHQ-9; self-care tips are labelled as general wellbeing tips.
 - `moodcheck research evaluate`: grouped, stratified k-fold cross-validation
   (`--folds`, default 5; fewer folds are used and reported when the data cannot
   support that many), with per-fold and mean±std accuracy, precision, recall and F1 of
