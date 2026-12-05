@@ -10,6 +10,7 @@ disagree: ``screening.flow.describe_results``, ``screening.guidance``, ``helplin
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import streamlit as st
@@ -30,6 +31,7 @@ from moodcheck.screening.flow import ITEM_CLOSING, describe_results
 from moodcheck.screening.guidance import NOT_A_DIAGNOSIS
 from moodcheck.screening.measures import MEASURES
 from moodcheck.screening.model import Questionnaire, Result
+from moodcheck.web import guard
 from moodcheck.web.engine import EngineSetupError, build_engine
 from moodcheck.web.settings import Settings
 
@@ -63,6 +65,12 @@ def to_markdown(text: str) -> str:
         out.append(line.strip() if bullet else line)
         previous_bullet = bullet
     return "\n".join(out)
+
+
+def plain(text: str) -> str:
+    """``text`` with every ASCII punctuation mark backslash-escaped, so Markdown shows it as
+    it is (notes can hold a model name or an address from the command line)."""
+    return re.sub(r"([!-/:-@\[-`{-~])", r"\\\1", text)
 
 
 def crisis_box(text: str) -> None:
@@ -162,16 +170,17 @@ def chat_page(settings: Settings, country: str) -> None:
         "Nothing you type here is saved: the conversation is kept in this browser session "
         "only, and is gone when you clear it or close the page."
     )
-    if state.get("engine_error"):
-        st.warning(f"{state.engine_error}. Using the simple built-in engine instead.")
-    if state.get("engine_note"):
-        st.info(state.engine_note)
-    for notice in state.notices:
-        st.info(notice)
-
+    # The new message is handled before the notices are drawn, so a notice caused by this
+    # turn (the local model stopped answering) shows now, above the reply it explains.
     prompt = st.chat_input("Type a message", max_chars=MAX_MESSAGE_CHARS)
     if prompt and prompt.strip():
         _answer(prompt.strip(), country)
+    if state.get("engine_error"):
+        st.warning(plain(f"{state.engine_error}. Using the simple built-in engine instead."))
+    if state.get("engine_note"):
+        st.info(plain(state.engine_note))
+    for notice in state.notices:
+        st.info(plain(notice))
 
     with st.chat_message("assistant"):
         st.text(GREETING)
@@ -189,20 +198,40 @@ def chat_page(settings: Settings, country: str) -> None:
 # --- check-in -----------------------------------------------------------------------------
 
 
+def _forget_answers(prefix: str = "") -> None:
+    """Drop the kept answers (and their widget values) whose key starts with ``prefix``."""
+    state = st.session_state
+    kept = state.get("answers", {})
+    for key in [k for k in (*kept, *state) if k.startswith(("item-", "difficulty-"))]:
+        if key.startswith(("item-" + prefix, "difficulty-" + prefix)) or not prefix:
+            kept.pop(key, None)
+            state.pop(key, None)
+
+
 def _start_checkin(measure_id: str) -> None:
     st.session_state.checkin_result = None
     st.session_state.measure = measure_id
+    st.session_state.measure_choice = measure_id
+    _forget_answers(measure_id)
 
 
 def _new_checkin() -> None:
-    _start_checkin(st.session_state.get("measure", "phq9"))
-    st.session_state.pop("saved", None)
+    state = st.session_state
+    _forget_answers()
+    _start_checkin(state.get("measure_choice", "phq9"))
+    state.pop("saved", None)
 
 
 def _choice(
     label: str, options: tuple[str, ...], key: str, *, horizontal: bool = True
 ) -> int | None:
-    return st.radio(
+    """A radio whose answer is also kept outside the widget. Streamlit forgets a widget's
+    value when its page is not drawn; the kept copy puts it back when you return."""
+    state = st.session_state
+    kept = state.setdefault("answers", {})
+    if key not in state and kept.get(key) is not None:
+        state[key] = kept[key]
+    value = st.radio(
         label,
         range(len(options)),
         index=None,  # no answer is pre-selected
@@ -210,6 +239,8 @@ def _choice(
         key=key,
         horizontal=horizontal,
     )
+    kept[key] = value
+    return value  # type: ignore[no-any-return]
 
 
 def checkin_page(country: str) -> None:
@@ -224,12 +255,15 @@ def checkin_page(country: str) -> None:
         f"{NOT_A_DIAGNOSIS} Nothing you answer is saved unless you choose to save the result "
         "at the end."
     )
+    if "measure" not in state and "measure_choice" in state:
+        state.measure = state.measure_choice
     measure = st.radio(
         "Questionnaire",
         list(MEASURES),
         format_func=lambda m: f"{MEASURES[m].name} ({len(MEASURES[m].items)} questions)",
         key="measure",
     )
+    state.measure_choice = measure
     q = MEASURES[str(measure)]
     st.subheader(q.name)
     st.write(q.stem)
@@ -295,8 +329,18 @@ def _passphrase_problem(passphrase: str, again: str | None) -> str | None:
     return None
 
 
+RELOCK = "The history was locked for safety. Enter your passphrase again."
+
+
+def _relock(exc: vault.VaultError) -> str:
+    """The unlocked history in this session no longer matches the file: forget it."""
+    st.session_state.pop("vault", None)
+    return f"{exc}. {RELOCK}"
+
+
 def _save(result: Result, passphrase: str, again: str | None) -> tuple[bool, str]:
     """Add ``result`` to the history, creating it if needed. ``(saved, message)``."""
+    was_unlocked = st.session_state.get("vault") is not None
     try:
         opened = st.session_state.get("vault")
         if opened is None and vault.Vault.exists():
@@ -310,6 +354,8 @@ def _save(result: Result, passphrase: str, again: str | None) -> tuple[bool, str
     except vault.WrongPassphraseError as exc:
         return False, f"{exc}. Nothing was saved. Your existing history was not changed."
     except vault.VaultError as exc:
+        if was_unlocked:
+            return False, f"{_relock(exc)} Nothing was saved."
         return False, f"{exc}. Nothing was saved."
     return True, "Saved to your encrypted history on this computer."
 
@@ -319,6 +365,9 @@ def save_section(result: Result) -> None:
         st.success(st.session_state.saved)
         return
     with st.expander("Save to my encrypted history"):
+        problem = st.session_state.pop("save_problem", None)
+        if problem:
+            st.error(plain(problem))
         try:
             exists = vault.Vault.exists()
         except vault.VaultError as exc:
@@ -346,7 +395,10 @@ def save_section(result: Result) -> None:
             if saved:
                 st.session_state.saved = message
                 st.rerun()
-            st.error(message)
+            if st.session_state.get("vault") is None and unlocked:
+                st.session_state.save_problem = message  # redraw with the passphrase fields
+                st.rerun()
+            st.error(plain(message))
 
 
 # --- history ------------------------------------------------------------------------------
@@ -357,19 +409,42 @@ def _lock() -> None:
 
 
 def _delete_history() -> None:
+    """Delete the file, but only for someone who has the passphrase: the unlocked history of
+    this session (checked against the file once more) or a passphrase typed here."""
     state = st.session_state
     typed = str(state.get("delete-confirm", "")).strip()
     if typed != DELETE_WORD:
         state.delete_message = ("error", f"Not deleted. Type {DELETE_WORD} exactly to confirm.")
         return
     try:
-        vault.delete_vault()
+        opened = state.get("vault")
+        if opened is not None:
+            opened.refresh()
+        elif not state.get("delete-pass"):
+            state.delete_message = (
+                "error",
+                "Not deleted. Enter your history passphrase too: deleting needs it.",
+            )
+            return
+        else:
+            vault.Vault.open(str(state["delete-pass"]))
+        deleted = vault.delete_vault()
+    except vault.WrongPassphraseError as exc:
+        state.delete_message = ("error", f"{exc}. Not deleted. Your history was not changed.")
+        return
     except vault.VaultError as exc:
         state.delete_message = ("error", f"{exc}. Not deleted.")
+        if state.get("vault") is not None:
+            state.delete_message = ("error", f"{_relock(exc)} Not deleted.")
         return
-    state.pop("vault", None)
+    for key in ("vault", "saved", "save_problem"):
+        state.pop(key, None)
     state["delete-confirm"] = ""
-    state.delete_message = ("success", "Deleted. " + vault.DELETE_NOTE)
+    state["delete-pass"] = ""
+    if deleted:
+        state.delete_message = ("success", "Deleted. " + vault.DELETE_NOTE)
+    else:
+        state.delete_message = ("info", "There was no saved history to delete.")
 
 
 def _show_records(records: list[dict[str, Any]], country: str) -> None:
@@ -416,20 +491,37 @@ def history_page(country: str) -> None:
     state = st.session_state
     message = state.pop("delete_message", None)
     if message is not None:
-        (st.success if message[0] == "success" else st.error)(message[1])
+        show = {"success": st.success, "info": st.info}.get(message[0], st.error)
+        show(plain(message[1]))
+    notice = state.pop("lock_notice", None)
+    if notice:
+        st.info(notice)
     try:
         exists = vault.Vault.exists()
     except vault.VaultError as exc:
         st.error(f"{exc}.")
         return
     if not exists:
+        state.pop("vault", None)
         st.info(
             "No saved history yet. After a check-in you can choose to save the result "
             "here, encrypted with a passphrase of your choice."
         )
         return
 
+    st.write(
+        f"For your safety the history locks itself after {guard.IDLE_LOCK_SECONDS // 60} "
+        "minutes without activity. Locking only forgets the passphrase-derived key held in "
+        "this browser session; your saved file is not changed."
+    )
     opened = state.get("vault")
+    records: list[dict[str, Any]] = []
+    if opened is not None:
+        try:  # other programs may have added records, or replaced the file
+            records = opened.refresh()
+        except vault.VaultError as exc:
+            st.error(plain(_relock(exc)))
+            opened = None
     if opened is None:
         st.write("Your history is encrypted. Enter your passphrase to open it.")
         with st.form("unlock-form", clear_on_submit=True):
@@ -446,17 +538,48 @@ def history_page(country: str) -> None:
                 st.rerun()
     else:
         st.button("Lock", on_click=_lock)
-        _show_records(opened.records(), country)
+        _show_records(records, country)
 
     st.subheader("Delete my history")
-    st.write("This permanently deletes your saved history from this computer.")
+    st.write(
+        "This permanently deletes your saved history from this computer. "
+        "It needs your passphrase: unlock the history first, or type it here."
+    )
+    if opened is None:
+        st.text_input("History passphrase (needed to delete)", type="password", key="delete-pass")
     st.text_input(f"Type {DELETE_WORD} to confirm", key="delete-confirm")
     st.button("Delete my history", on_click=_delete_history)
+
+
+def _refuse(settings: Settings) -> None:
+    """Shown instead of the app when the page was not reached through this computer's own
+    address. Plain text only, and the helplines, so nobody is left without them."""
+    st.text(f"This page must be opened at http://127.0.0.1:{settings.port}")
+    st.text("\n".join(helpline_lines(_initial_country(settings))))
+
+
+def _auto_lock() -> None:
+    """Forget the unlocked history after ``guard.IDLE_LOCK_SECONDS`` without interaction.
+    Every script run is an interaction."""
+    state = st.session_state
+    current = guard.now()
+    last = state.get("last_active")
+    if state.get("vault") is not None and last is not None and guard.is_idle(last, current):
+        state.pop("vault")
+        state.lock_notice = (
+            f"Your history was locked after {guard.IDLE_LOCK_SECONDS // 60} minutes "
+            "without activity. Enter your passphrase to open it again."
+        )
+    state.last_active = current
 
 
 def main() -> None:
     st.set_page_config(page_title="moodcheck", initial_sidebar_state="expanded")
     settings = Settings.from_env()
+    if not guard.host_allowed(guard.request_host(), settings.port):
+        _refuse(settings)
+        return
+    _auto_lock()
     page, country = sidebar(settings)
     st.title("moodcheck")
     if page == "Chat":

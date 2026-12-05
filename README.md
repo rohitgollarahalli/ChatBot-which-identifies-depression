@@ -152,17 +152,26 @@ moodcheck web --port 8600 --country GB --engine ollama
   computer" notice, on every page.
 - **Chat:** every message goes through the same crisis screen as `moodcheck chat`; the
   conversation lives only in the open browser session ("Clear conversation" empties it).
-- **Check-in:** PHQ-9, GAD-7 or PHQ-2, one question at a time with nothing pre-selected. If
+- **Check-in:** PHQ-9, GAD-7 or PHQ-2, all questions on one page with nothing pre-selected, kept if you visit another page and come back. If
   you answer the self-harm question (PHQ-9 item 9) above "Not at all", help is shown right
   below it, before you submit, and again at the top and bottom of the results. The results
   use the same wording as `moodcheck checkin`.
 - **Save and History:** "Save to my encrypted history" asks for a passphrase and uses the
   same encrypted file as `moodcheck checkin --save`. History unlocks with that passphrase for
-  the open session only ("Lock" forgets it), shows a table, a chart per measure and the
-  trend, and deletes the file after you type `DELETE`.
+  the open session only ("Lock" forgets it, and it locks itself after 10 minutes without
+  activity), shows a table, a chart per measure and the trend, and deletes the file after you
+  type `DELETE` and prove you have the passphrase (unlocked history, or type it).
+- **Only reachable as this computer:** besides listening on `127.0.0.1` only, the app checks
+  the request's Host header and shows nothing but a short "open it at
+  http://127.0.0.1:PORT" note (and the helplines) unless the page was opened as
+  `127.0.0.1:PORT`, `localhost:PORT` or `[::1]:PORT`. This blocks DNS-rebinding attacks from
+  other websites ([details](docs/privacy.md)). The launcher also runs Streamlit from an empty
+  directory and ignores `STREAMLIT_*` environment variables, so stray configuration files do
+  not change these settings.
 
-Labels are visible on every input and nothing relies on colour alone, but the app has not
-been audited with assistive technology: please report problems.
+Every input has a visible label, except the chat box, which Streamlit's `st.chat_input` only
+lets carry placeholder text ("Type a message"). Nothing relies on colour alone, but the app
+has not been audited with assistive technology: please report problems.
 
 ## Safety
 
@@ -224,7 +233,7 @@ moodcheck chat --engine ollama --llm-model qwen3:4b   # another model
 
 `moodcheck web` is a second front end to the same chat engines, safety screen, check-in
 scoring and encrypted history (127.0.0.1 only, in-memory session):
-browser ──► `web/app.py` ──► the modules in the table below.
+browser ──► `web/streamlit_app/app.py` ──► the modules in the table below.
 
 ```
                        every message
@@ -262,7 +271,7 @@ browser ──► `web/app.py` ──► the modules in the table below.
 | `src/moodcheck/storage.py` | Opt-in transcript saving |
 | `src/moodcheck/vault.py` | Encrypted, passphrase-protected check-in history |
 | `src/moodcheck/history.py` | `checkin --save` and the `history` commands |
-| `src/moodcheck/web/` | `moodcheck web`: launcher (127.0.0.1 only, telemetry off), settings, engine setup and the Streamlit app (`app.py`, the only file that needs Streamlit) |
+| `src/moodcheck/web/` | `moodcheck web`: launcher (127.0.0.1 only, telemetry off), settings, engine setup, the Host and idle-lock checks and the Streamlit app (`streamlit_app/app.py`, alone in its folder and the only file that needs Streamlit) |
 | `src/moodcheck/cli.py` | The `moodcheck` command |
 
 ## What the classifier actually learns

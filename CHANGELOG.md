@@ -21,6 +21,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as it is answered, and uses the same results wording as `moodcheck checkin`. Saving
   to, unlocking, charting and deleting the encrypted history work from the browser; the
   passphrase is never stored, only a Lock-able key in the session.
+- `moodcheck web` hardening (review of the first version): the app refuses to render unless
+  the Host header is `127.0.0.1`, `localhost` or `[::1]` on the launch port (DNS rebinding);
+  deleting the history needs the passphrase (unlocked history or typed) and reports when
+  there was nothing to delete; the unlocked history locks after 10 idle minutes and when
+  the file changed behind its back (`Vault.refresh` re-reads it each time History is
+  drawn); check-in answers and the chosen questionnaire survive visits to other pages;
+  the "local model isn't available" notice shows on the turn that caused it; the launcher
+  runs Streamlit from an empty directory, drops inherited `STREAMLIT_*` and stale
+  `MOODCHECK_WEB_*` variables and sets `server.enableCORS=true` and
+  `client.showErrorDetails=none`; Ollama addresses are shown as scheme://host:port only
+  (also in `moodcheck chat`); notes are shown as plain text; the app file moved to
+  `web/streamlit_app/app.py`, alone in its folder so Streamlit's `sys.path` entry cannot
+  shadow other modules.
 - `screening.flow.describe_results` returns the results screen as structured data; the
   command-line output is unchanged.
 - Review fixes for the evaluation work: `--folds` accepts 2 to 20 and the fold search

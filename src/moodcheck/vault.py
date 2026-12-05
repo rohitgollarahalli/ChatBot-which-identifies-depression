@@ -610,6 +610,15 @@ class Vault:
             )
         return _decrypt(self._enc, nonce, ciphertext, header_bytes)
 
+    def refresh(self) -> list[dict[str, Any]]:
+        """Re-read the file (other programs may have added records) and return all records.
+
+        Raises ``VaultError`` if the file is gone or was replaced by another history.
+        """
+        with _locked(self.directory):
+            self._records = self._reload()
+        return self.records()
+
     def add(self, result: Any, now: datetime | None = None) -> dict[str, Any]:
         """Append a record. Re-reads the file under a lock so other writers' records stay."""
         record = make_record(result, now)

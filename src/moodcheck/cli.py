@@ -285,7 +285,7 @@ def _chat(args: argparse.Namespace) -> int:
     engine: Engine = ElizaEngine()
     if args.engine == "ollama":
         from moodcheck.conversation.fallback import FallbackEngine
-        from moodcheck.conversation.ollama import EndpointError, OllamaEngine
+        from moodcheck.conversation.ollama import EndpointError, OllamaEngine, display_url
 
         try:
             ollama = OllamaEngine(
@@ -294,17 +294,15 @@ def _chat(args: argparse.Namespace) -> int:
         except (EndpointError, ValueError) as exc:
             _err(str(exc))
             return 2
+        shown = display_url(args.ollama_url)
         if ollama.is_local:
             print(
                 f"Using the local model {ollama.model!r}. Your messages go only to the "
-                f"Ollama server on this computer ({args.ollama_url}). The model can still "
+                f"Ollama server on this computer ({shown}). The model can still "
                 "say wrong or unhelpful things.\n"
             )
         else:
-            print(
-                f"WARNING: your messages will be sent to {args.ollama_url}, which is not "
-                "this computer.\n"
-            )
+            print(f"WARNING: your messages will be sent to {shown}, which is not this computer.\n")
         engine = FallbackEngine(ollama, engine)
     try:
         run(engine, save_path=save, country=country)
@@ -322,6 +320,7 @@ def _web(args: argparse.Namespace) -> int:
         _err(launch.INSTALL_HINT)
         return 2
     settings = Settings(
+        port=args.port,
         engine=args.engine,
         llm_model=args.llm_model,
         ollama_url=args.ollama_url,

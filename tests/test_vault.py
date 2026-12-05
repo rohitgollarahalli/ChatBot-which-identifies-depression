@@ -465,3 +465,18 @@ def test_no_home_directory_is_a_vault_error(monkeypatch):
     monkeypatch.setattr(vault.Path, "home", staticmethod(no_home))
     with pytest.raises(VaultError):
         vault.default_data_dir()
+
+
+def test_refresh_picks_up_records_added_by_another_writer(made, vdir):
+    other = Vault.open(PASS, vdir)
+    other.add(_result(2))
+    assert len(made.records()) == 1
+    assert len(made.refresh()) == 2
+    assert len(made.records()) == 2
+
+
+def test_refresh_refuses_a_replaced_file(made, vdir, fast_kdf):
+    vault.delete_vault(vdir)
+    Vault.create("another passphrase!", vdir)
+    with pytest.raises(VaultError, match="replaced"):
+        made.refresh()

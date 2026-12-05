@@ -66,6 +66,21 @@ _CONTROL_RE = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f‪-‮⁦-⁩]")
 _BLANK_LINES_RE = re.compile(r"\n{3,}")
 
 
+def display_url(url: str) -> str:
+    """``scheme://host:port`` only, for showing an address: no user name, password, path or
+    query, which could hold a secret."""
+    try:
+        parts = urlsplit(url.strip())
+        host, port = parts.hostname, parts.port
+    except ValueError:
+        return "(invalid address)"
+    if parts.scheme not in ("http", "https") or not host:
+        return "(invalid address)"
+    if ":" in host:
+        host = f"[{host}]"
+    return f"{parts.scheme}://{host}" + (f":{port}" if port else "")
+
+
 class EndpointError(ValueError):
     """The configured server address is not allowed."""
 

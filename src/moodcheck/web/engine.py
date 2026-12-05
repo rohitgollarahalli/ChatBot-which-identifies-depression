@@ -23,7 +23,7 @@ def build_engine(settings: Settings, notify: Callable[[str], None]) -> tuple[Eng
     if settings.engine != "ollama":
         return eliza, None
     from moodcheck.conversation.fallback import FallbackEngine
-    from moodcheck.conversation.ollama import EndpointError, OllamaEngine
+    from moodcheck.conversation.ollama import EndpointError, OllamaEngine, display_url
 
     try:
         ollama = OllamaEngine(
@@ -37,8 +37,6 @@ def build_engine(settings: Settings, notify: Callable[[str], None]) -> tuple[Eng
             "server on this computer. The model can still say wrong or unhelpful things."
         )
     else:
-        note = (
-            f"WARNING: your messages will be sent to {settings.ollama_url}, which is not "
-            "this computer."
-        )
+        shown = display_url(settings.ollama_url)
+        note = f"WARNING: your messages will be sent to {shown}, which is not this computer."
     return FallbackEngine(ollama, eliza, notify), note

@@ -1,1 +1,1 @@
-"""The local web app (``moodcheck web``). Only ``app.py`` needs Streamlit."""
+"""The local web app (``moodcheck web``). Only ``streamlit_app/app.py`` needs Streamlit."""

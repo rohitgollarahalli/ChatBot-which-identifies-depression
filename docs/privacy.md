@@ -13,7 +13,7 @@ connection it can make.
 | `moodcheck history ...` | Nothing new | `export OUT` writes a new plaintext JSON file | Only the file you name; it is not encrypted. |
 | `moodcheck research ...` | A trained model and a small JSON file describing it | Same, trained on `--data` if you pass your own CSV | The cache directory (below). Models hold learned word weights, not your documents, but a model trained on your own CSV can contain words and phrases from it: do not share it unless your data agreement allows it. |
 | `moodcheck chat --engine ollama` | Nothing on disk | — | Your messages and the last six exchanges are sent to the Ollama server, which must be on this computer (loopback address, checked before every request) unless you pass `--allow-remote-llm` (https only). moodcheck keeps the conversation in memory only; what the Ollama server itself logs is up to its own settings. No cloud APIs. |
-| `moodcheck web` | Nothing. The chat and your answers stay in the memory of the running server for as long as the browser session lasts | Saving a check-in result (same file as `checkin --save`); "Delete my history" removes it | `history.mcv` in the data directory, encrypted with a passphrase you choose. The server listens on `127.0.0.1` only (there is no option to change that), Streamlit's usage statistics are off (`browser.gatherUsageStats=false`) and nothing else is written. With `--engine ollama` the same rules as `chat --engine ollama` apply. |
+| `moodcheck web` | Nothing. The chat and your answers stay in the memory of the running server for as long as the browser session lasts | Saving a check-in result (same file as `checkin --save`); "Delete my history" removes it | `history.mcv` in the data directory, encrypted with a passphrase you choose. The server listens on `127.0.0.1` only (there is no option to change that) and answers only requests addressed to `127.0.0.1`, `localhost` or `[::1]` on its port (see below); the unlocked history is forgotten after 10 idle minutes; deleting needs the passphrase; Streamlit's usage statistics are off (`browser.gatherUsageStats=false`) and nothing else is written. With `--engine ollama` the same rules as `chat --engine ollama` apply. |
 
 Without `--save` (or, in the web app, without saving a result), a check-in or chat writes nothing to disk. Quitting, Ctrl-C and end of
 input also leave nothing behind.
@@ -27,6 +27,13 @@ input also leave nothing behind.
 - `moodcheck web` serves pages only to this computer (`127.0.0.1`), with Streamlit's usage
   statistics switched off, XSRF protection on and uploads limited to 1 MB (the app has no
   upload). The browser loads the app's own scripts from that local server.
+- Why the app checks the Host header: a website you visit can trick your browser into
+  treating the name of its own site as if it were your computer ("DNS rebinding"): the
+  site's name suddenly points to `127.0.0.1`, and its page can then talk to local programs
+  as if it were you, even though they listen on this computer only. Such requests still
+  carry the other site's name, so the app refuses to show anything but a short note unless
+  the name is `127.0.0.1`, `localhost` or `[::1]` with the right port. If you see that note
+  in a page you opened yourself, use the address it shows.
 - With `--engine ollama`, messages go to the Ollama server on this computer. Proxy
   settings are ignored and redirects are refused, so they cannot be sent elsewhere by
   accident. A server on another computer needs `--allow-remote-llm` and https.

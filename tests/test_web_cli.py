@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -41,6 +42,8 @@ def test_launch_command_is_a_safe_args_list(launched, capsys):
     assert option(command, "--server.maxUploadSize") == "1"
     assert option(command, "--global.developmentMode") == "false"
     assert option(command, "--client.toolbarMode") == "minimal"
+    assert option(command, "--server.enableCORS") == "true"
+    assert option(command, "--client.showErrorDetails") == "none"
     assert "0.0.0.0" not in command
     assert not kwargs.get("shell")
     assert "http://127.0.0.1:8599" in capsys.readouterr().out
@@ -54,6 +57,7 @@ def test_settings_travel_in_the_environment_not_in_files(launched, monkeypatch):
     assert env["MOODCHECK_WEB_COUNTRY"] == "GB"
     assert env["MOODCHECK_WEB_ENGINE"] == "eliza"
     assert Settings.from_env(env) == Settings(country="GB")
+    assert env["MOODCHECK_WEB_PORT"] == "8501"
     assert option(command, "--server.port") == "8501"
 
 
@@ -61,7 +65,7 @@ def test_ollama_options_reach_the_app(launched, fake_ollama, capsys):
     argv = ["web", "--engine", "ollama", "--llm-model", "m1", "--ollama-url", fake_ollama.url]
     assert cli.main(argv) == 0
     env = launched[0][1]["env"]
-    assert Settings.from_env(env) == Settings("ollama", "m1", fake_ollama.url, False, None)
+    assert Settings.from_env(env) == Settings("ollama", "m1", fake_ollama.url, False, None, 8501)
     assert "Using the local model 'm1'" in capsys.readouterr().out
 
 
@@ -121,7 +125,7 @@ def test_every_streamlit_flag_is_a_real_streamlit_option():
     config = pytest.importorskip("streamlit.config")
     command = launch.streamlit_command(8501)
     names = [a.removeprefix("--") for a in command if a.startswith("--") and "." in a]
-    assert len(names) == 8
+    assert len(names) == 10
     for name in names:
         assert name in config._config_options_template, name
     assert config.get_option("browser.gatherUsageStats") is not None
@@ -129,3 +133,102 @@ def test_every_streamlit_flag_is_a_real_streamlit_option():
 
 def test_app_file_ships_with_the_package():
     assert launch.app_path().is_file()
+    # alone in its folder: Streamlit puts that folder on sys.path, so nothing else may live there
+    assert [p.name for p in launch.app_path().parent.iterdir() if p.suffix == ".py"] == ["app.py"]
+
+
+def test_child_runs_in_a_neutral_empty_directory(launched, tmp_path, monkeypatch):
+    here = tmp_path / "project"
+    (here / ".streamlit").mkdir(parents=True)
+    (here / ".streamlit" / "config.toml").write_text("[server]\naddress = '0.0.0.0'\n")
+    monkeypatch.chdir(here)
+    seen = []
+
+    def fake_run(command, **kwargs):
+        cwd = Path(kwargs["cwd"])
+        seen.append((cwd, cwd.is_dir(), list(cwd.iterdir())))
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(launch.subprocess, "run", fake_run)
+    assert cli.main(["web"]) == 0
+    [(cwd, existed, content)] = seen
+    assert existed and content == []
+    assert cwd != here and not (cwd / ".streamlit").exists()
+    assert not cwd.exists()  # removed again afterwards
+
+
+def test_streamlit_and_stale_moodcheck_variables_are_not_inherited(launched, monkeypatch):
+    monkeypatch.setenv("STREAMLIT_SERVER_ADDRESS", "0.0.0.0")
+    monkeypatch.setenv("STREAMLIT_BROWSER_GATHER_USAGE_STATS", "true")
+    monkeypatch.setenv("MOODCHECK_WEB_OLLAMA_URL", "http://stale:1")
+    monkeypatch.setenv("MOODCHECK_WEB_COUNTRY", "stale")
+    assert cli.main(["web"]) == 0
+    env = launched[0][1]["env"]
+    assert not [k for k in env if k.startswith("STREAMLIT_")]
+    assert env["MOODCHECK_WEB_OLLAMA_URL"] == "http://localhost:11434"
+    assert "MOODCHECK_WEB_COUNTRY" not in env
+
+
+def test_the_port_reaches_the_app_for_the_host_check(launched):
+    assert cli.main(["web", "--port", "8642"]) == 0
+    assert Settings.from_env(launched[0][1]["env"]).port == 8642
+
+
+@pytest.mark.parametrize(
+    ("host", "port", "allowed"),
+    [
+        ("127.0.0.1:8501", 8501, True),
+        ("localhost:8501", 8501, True),
+        ("[::1]:8501", 8501, True),
+        ("LOCALHOST:8501", 8501, True),
+        ("evil.example:8501", 8501, False),
+        ("127.0.0.1:8502", 8501, False),
+        ("127.0.0.1", 8501, False),
+        ("localhost.evil.example:8501", 8501, False),
+        ("127.0.0.1.evil.example:8501", 8501, False),
+        ("user@127.0.0.1:8501", 8501, False),
+        ("127.0.0.1:8501@evil.example", 8501, False),
+        ("[::1]", 8501, False),
+        ("", 8501, False),
+        (None, 8501, False),
+    ],
+)
+def test_host_header_check(host, port, allowed):
+    from moodcheck.web import guard
+
+    assert guard.host_allowed(host, port) is allowed
+
+
+def test_idle_check():
+    from moodcheck.web import guard
+
+    assert not guard.is_idle(1000.0, 1000.0 + guard.IDLE_LOCK_SECONDS - 1)
+    assert guard.is_idle(1000.0, 1000.0 + guard.IDLE_LOCK_SECONDS + 1)
+    assert guard.IDLE_LOCK_SECONDS == 600
+
+
+@pytest.mark.parametrize(
+    ("url", "shown"),
+    [
+        ("http://user:secret@example.com:8080/api/chat", "http://example.com:8080"),
+        ("https://tok@example.com/x?y=1#z", "https://example.com"),
+        ("http://[::1]:11434", "http://[::1]:11434"),
+        ("http://localhost:11434/", "http://localhost:11434"),
+        ("not a url", "(invalid address)"),
+        ("http://a:b@", "(invalid address)"),
+    ],
+)
+def test_display_url_hides_credentials_and_paths(url, shown):
+    from moodcheck.conversation.ollama import display_url
+
+    assert display_url(url) == shown
+    assert "secret" not in display_url(url)
+
+
+def test_remote_note_shows_only_scheme_host_and_port():
+    from moodcheck.web.engine import build_engine
+
+    settings = Settings("ollama", "m", "https://example.com:8443/some/path", True)
+    _, note = build_engine(settings, lambda _t: None)
+    assert "https://example.com:8443 " in note or "https://example.com:8443," in note
+    assert "/some/path" not in note
