@@ -1,8 +1,8 @@
 import nltk
 import pytest
 
-from moodcheck.research import preprocessing
-from moodcheck.research.preprocessing import Preprocessor
+from lisa_companion.research import preprocessing
+from lisa_companion.research.preprocessing import Preprocessor
 
 
 @pytest.fixture(autouse=True)

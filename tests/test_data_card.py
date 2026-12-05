@@ -5,13 +5,13 @@ import re
 from importlib import resources
 from pathlib import Path
 
-from moodcheck.research.corpus import (
+from lisa_companion.research.corpus import (
     load_depressed_docs,
     load_neutral_docs,
     load_not_depressed_docs,
 )
 
-DATA = resources.files("moodcheck.research") / "data"
+DATA = resources.files("lisa_companion.research") / "data"
 CORPORA = ("depressed.txt", "not_depressed.txt", "neutral_goemotions.tsv", "probe_neutral.txt")
 
 
@@ -54,4 +54,4 @@ def test_data_card_describes_the_goemotions_subset_and_byod():
 
 def test_project_readme_links_the_data_card():
     readme = Path(__file__).resolve().parents[1] / "README.md"
-    assert "src/moodcheck/research/data/README.md" in readme.read_text(encoding="utf-8")
+    assert "src/lisa_companion/research/data/README.md" in readme.read_text(encoding="utf-8")

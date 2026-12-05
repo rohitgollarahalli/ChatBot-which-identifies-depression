@@ -2,11 +2,11 @@
 
 import pytest
 
-from moodcheck.conversation.eliza import ElizaEngine
-from moodcheck.conversation.engine import Engine, Reply
-from moodcheck.conversation.fallback import FallbackEngine
-from moodcheck.conversation.ollama import OllamaEngine
-from moodcheck.safety import CRISIS_MESSAGE
+from lisa_companion.conversation.eliza import ElizaEngine
+from lisa_companion.conversation.engine import Engine, Reply
+from lisa_companion.conversation.fallback import FallbackEngine
+from lisa_companion.conversation.ollama import OllamaEngine
+from lisa_companion.safety import CRISIS_MESSAGE
 
 CRISIS_INPUTS = [
     "I want to kill myself",

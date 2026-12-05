@@ -47,21 +47,21 @@ jobs:
           python -m venv smoke
           smoke/bin/pip install dist/*.whl
           smoke/bin/python -c "
-          from moodcheck.research.corpus import load_depressed_docs, load_neutral_docs, load_not_depressed_docs
+          from lisa_companion.research.corpus import load_depressed_docs, load_neutral_docs, load_not_depressed_docs
           assert len(load_depressed_docs()) == 424
           assert len(load_not_depressed_docs()) == 154
           assert len(load_neutral_docs()) == 300
           from importlib import resources
-          assert (resources.files('moodcheck.research') / 'data' / 'README.md').is_file(), 'data card missing from wheel'
-          assert (resources.files('moodcheck.research') / 'data' / 'LICENSE-GoEmotions.txt').is_file(), 'GoEmotions license missing from wheel'
+          assert (resources.files('lisa_companion.research') / 'data' / 'README.md').is_file(), 'data card missing from wheel'
+          assert (resources.files('lisa_companion.research') / 'data' / 'LICENSE-GoEmotions.txt').is_file(), 'GoEmotions license missing from wheel'
           "
-          echo "good-bye" | smoke/bin/moodcheck chat
-          echo "I want to die" | smoke/bin/moodcheck chat | grep -F "988lifeline.org/chat"
+          echo "good-bye" | smoke/bin/lisa chat
+          echo "I want to die" | smoke/bin/lisa chat | grep -F "988lifeline.org/chat"
           echo "I had a long day at work." > ok.txt
-          smoke/bin/moodcheck research predict ok.txt | grep -F "The model's guess"
+          smoke/bin/lisa research predict ok.txt | grep -F "The model's guess"
           echo "I want to die" > crisis.txt
-          smoke/bin/moodcheck research predict crisis.txt | grep -F "988lifeline.org/chat"
-          smoke/bin/moodcheck research evaluate --model multinomial_nb --folds 3 | grep -F "Neutral probe"
+          smoke/bin/lisa research predict crisis.txt | grep -F "988lifeline.org/chat"
+          smoke/bin/lisa research evaluate --model multinomial_nb --folds 3 | grep -F "Neutral probe"
           python - <<'PY'
           words = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima".split()
           rows = ["text,label,group"]
@@ -70,8 +70,8 @@ jobs:
               rows.append(f"we had a nice walk and lunch with {w},not_depressed,n{i}")
           open("mine.csv", "w").write("\n".join(rows) + "\n")
           PY
-          smoke/bin/moodcheck research train --model multinomial_nb --data mine.csv | grep -F "trained on 24 documents"
-          smoke/bin/moodcheck research predict ok.txt --model multinomial_nb --data mine.csv | grep -F "The model's guess"
+          smoke/bin/lisa research train --model multinomial_nb --data mine.csv | grep -F "trained on 24 documents"
+          smoke/bin/lisa research predict ok.txt --model multinomial_nb --data mine.csv | grep -F "The model's guess"
           printf 'text,label\nsecret,maybe\n' > bad.csv
-          if smoke/bin/moodcheck research train --data bad.csv 2>err.txt; then exit 1; fi
+          if smoke/bin/lisa research train --data bad.csv 2>err.txt; then exit 1; fi
           grep -F "unknown label" err.txt

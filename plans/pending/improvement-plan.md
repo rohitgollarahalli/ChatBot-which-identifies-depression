@@ -144,6 +144,7 @@ What it will never do: claim to be HIPAA compliant or certified.
 | Conversation engine | Improved ELIZA default; optional self-hosted LLM via Ollama; no cloud APIs | User decision 2026-11-22 (replaces the earlier Claude-API answer): conversations must stay on infrastructure we control. |
 | Interface | Streamlit local web app (CLI kept) | Gate answer; fastest path to a friendly UI. |
 | Package name | `moodcheck` (GitHub repo name unchanged for now) | Renaming the repo changes public URLs; can be done later. |
+| Name | Lisa (from ELIZA), 2026-12-05; command `lisa`, distribution `lisa-companion`, import `lisa_companion`, repo renamed | The chat engine is based on ELIZA (Weizenbaum, 1966); `lisa` is taken on PyPI. Supersedes the `moodcheck` package name above. |
 | Large binaries | Removed from the tree, not from git history | A history rewrite would break existing clones; the size is a one-time clone cost. |
 
 ## Not yet specified

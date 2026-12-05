@@ -1,8 +1,8 @@
 import pytest
 
-from moodcheck.research import evaluation
-from moodcheck.research.config import ModelConfig
-from moodcheck.research.corpus import (
+from lisa_companion.research import evaluation
+from lisa_companion.research.config import ModelConfig
+from lisa_companion.research.corpus import (
     SOURCE_HAPPYDB,
     SOURCE_NEUTRAL,
     SOURCE_REDDIT,
@@ -11,14 +11,14 @@ from moodcheck.research.corpus import (
     load_dataset,
     read_user_file,
 )
-from moodcheck.research.evaluation import (
+from lisa_companion.research.evaluation import (
     EvaluationError,
     EvaluationReport,
     evaluate,
     format_report,
     format_table,
 )
-from moodcheck.research.preprocessing import Preprocessor
+from lisa_companion.research.preprocessing import Preprocessor
 
 NB = ModelConfig("multinomial_nb", "tfidf", "unigram")
 

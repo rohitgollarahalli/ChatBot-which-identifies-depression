@@ -4,11 +4,16 @@ import sys
 
 import pytest
 
-from moodcheck import cli
-from moodcheck.helplines import crisis_message, crisis_reminder
-from moodcheck.safety import CRISIS_MESSAGE, CRISIS_REMINDER, DISCLAIMER
-from moodcheck.screening.flow import ITEM_CLOSING, RESULT_CLOSING, run_checkin, run_checkin_outcome
-from moodcheck.screening.model import CREDIT
+from lisa_companion import cli
+from lisa_companion.helplines import crisis_message, crisis_reminder
+from lisa_companion.safety import CRISIS_MESSAGE, CRISIS_REMINDER, DISCLAIMER
+from lisa_companion.screening.flow import (
+    ITEM_CLOSING,
+    RESULT_CLOSING,
+    run_checkin,
+    run_checkin_outcome,
+)
+from lisa_companion.screening.model import CREDIT
 
 
 def _run(lines, measure="phq9", country=None):
@@ -266,12 +271,12 @@ def test_cli_chat_country_and_checkin_hint(monkeypatch, capsys):
     assert cli.main(["chat", "--country", "AU"]) == 0
     out = capsys.readouterr().out
     assert "13 11 14" in out
-    assert "moodcheck checkin" in out
+    assert "lisa checkin" in out
 
 
 def test_checkin_help_does_not_load_sklearn():
     code = (
-        "import sys\nfrom moodcheck.cli import main\n"
+        "import sys\nfrom lisa_companion.cli import main\n"
         "try:\n    main(['checkin', '--help'])\nexcept SystemExit:\n    pass\n"
         "assert 'sklearn' not in sys.modules\n"
     )

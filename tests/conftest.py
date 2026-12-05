@@ -88,15 +88,15 @@ def fake_ollama():
 @pytest.fixture(autouse=True)
 def isolated_data_dir(tmp_path, monkeypatch):
     """Keep tests away from the real history directory."""
-    data = tmp_path / "data-home" / "moodcheck"
-    monkeypatch.setenv("MOODCHECK_DATA_DIR", str(data))
+    data = tmp_path / "data-home" / "lisa"
+    monkeypatch.setenv("LISA_DATA_DIR", str(data))
     return data
 
 
 @pytest.fixture
 def fast_kdf(monkeypatch):
     """Cheap key derivation so vault tests run in milliseconds."""
-    from moodcheck import vault
+    from lisa_companion import vault
 
     kdf = vault.Kdf("scrypt", {"n": 16, "r": 1, "p": 1})
     monkeypatch.setattr(vault, "default_kdf", lambda: kdf)

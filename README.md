@@ -1,11 +1,13 @@
-# moodcheck
+# Lisa
+
+Named after ELIZA, the 1966 program its simple chat engine is based on. Lisa is a private, local mental-health check-in companion.
 
 A small, local, open-source chat companion with a crisis-language safety
 screen, built from a 2018 student NLP project. Its research mode includes a
 text classifier that was meant to "identify depression". **It does not**, and
 this README explains why.
 
-[![CI](https://github.com/rohitgollarahalli/ChatBot-which-identifies-depression/actions/workflows/ci.yml/badge.svg)](https://github.com/rohitgollarahalli/ChatBot-which-identifies-depression/actions/workflows/ci.yml)
+[![CI](https://github.com/rohitgollarahalli/lisa/actions/workflows/ci.yml/badge.svg)](https://github.com/rohitgollarahalli/lisa/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -16,14 +18,14 @@ this README explains why.
 
 ## What it is
 
-- A reflective, ELIZA-style chatbot (`moodcheck chat`) that runs entirely on
+- A reflective, ELIZA-style chatbot (`lisa chat`) that runs entirely on
   your computer (optionally with a [local language model](#optional-a-local-language-model)).
   It sends nothing over the network and saves nothing unless you
   ask it to. (Research mode's only network use is the one-time NLTK
   stop-word download described below.)
 - A crisis-language screen that checks every message before anything else
   happens and points you to real help.
-- A research mode (`moodcheck research`) that shows a classical NLP pipeline
+- A research mode (`lisa research`) that shows a classical NLP pipeline
   (cleaning, stemming, TF-IDF, five scikit-learn models) and, by accident, a
   textbook example of a dataset confound.
 
@@ -36,23 +38,23 @@ this README explains why.
 - **Not a crisis service.** The safety screen is a keyword check. It catches
   clearly worded crisis language and misses indirect statements.
 - **Not a dataset.** The training text is unlicensed third-party writing; see
-  [the data card](src/moodcheck/research/data/README.md).
+  [the data card](src/lisa_companion/research/data/README.md).
 
 ## Quickstart
 
 Requires Python 3.10 or newer.
 
 ```bash
-git clone https://github.com/rohitgollarahalli/ChatBot-which-identifies-depression.git
-cd ChatBot-which-identifies-depression
+git clone https://github.com/rohitgollarahalli/lisa.git
+cd lisa
 python3 -m venv .venv && . .venv/bin/activate
 pip install .
 
-moodcheck chat                      # talk; type good-bye to finish. Saves nothing.
-moodcheck chat --save ~/talk.txt    # also save what you typed to a new file
-moodcheck checkin                   # a validated questionnaire (PHQ-9). Saves nothing.
-moodcheck checkin --save            # same, then offer to save the result (encrypted)
-moodcheck history show              # your saved results and trend (asks for your passphrase)
+lisa chat                      # talk; type good-bye to finish. Saves nothing.
+lisa chat --save ~/talk.txt    # also save what you typed to a new file
+lisa checkin                   # a validated questionnaire (PHQ-9). Saves nothing.
+lisa checkin --save            # same, then offer to save the result (encrypted)
+lisa history show              # your saved results and trend (asks for your passphrase)
 ```
 
 With `--save`, the chat keeps going until you have typed at least 31 words, and
@@ -63,7 +65,7 @@ Any other text file is read as ordinary prose and split into sentences.
 
 ## Check-in
 
-`moodcheck checkin` asks the nine questions of the PHQ-9, a published depression
+`lisa checkin` asks the nine questions of the PHQ-9, a published depression
 questionnaire, then shows your score, what that band means, what to do next, and a
 few self-care points with their sources (NHS and NIMH pages). `--measure gad7` asks the
 seven GAD-7 anxiety questions; `--measure phq2` asks the first two PHQ-9 questions and
@@ -71,7 +73,7 @@ offers the full PHQ-9 if you score 3 or more. `--country CC` (US, CA, GB, IE, AU
 adds helplines for your country.
 
 ```bash
-moodcheck checkin --measure gad7 --country GB
+lisa checkin --measure gad7 --country GB
 ```
 
 - **It is a screening score, not a diagnosis.** Only a doctor or mental-health
@@ -105,9 +107,9 @@ moodcheck checkin --measure gad7 --country GB
 Research mode:
 
 ```bash
-moodcheck research train --model svm --vectorizer tfidf --ngram unigram
-moodcheck research predict ~/talk.txt   # any UTF-8 text file works
-moodcheck research evaluate --model svm # honest cross-validated estimate
+lisa research train --model svm --vectorizer tfidf --ngram unigram
+lisa research predict ~/talk.txt   # any UTF-8 text file works
+lisa research evaluate --model svm # honest cross-validated estimate
 ```
 
 `train` fits the model on all the data and saves it in your cache directory;
@@ -117,18 +119,18 @@ NLTK's small `stopwords` list; if that fails, a built-in shorter list is used.
 
 ## History
 
-`moodcheck checkin --save` asks, after your results, whether to keep them. The first time
+`lisa checkin --save` asks, after your results, whether to keep them. The first time
 it creates an encrypted history file on your computer, protected by a passphrase you
 choose (at least 8 characters that are not spaces, typed twice at a hidden prompt, and only in an
-interactive terminal: moodcheck refuses when input is piped, so the passphrase is never shown). **There is no recovery: if you
+interactive terminal: Lisa refuses when input is piped, so the passphrase is never shown). **There is no recovery: if you
 forget the passphrase, the history cannot be read.** Only results are stored (measure,
 time, answers, total, band, the self-harm flag, the difficulty answer), never chat text.
 
 ```bash
-moodcheck history show [--measure phq9] [--country GB]   # dated list and a text trend
-moodcheck history export results.json    # NEW plaintext JSON file (not encrypted)
-moodcheck history passphrase             # change the passphrase
-moodcheck history delete                 # asks you to type DELETE (or use --yes)
+lisa history show [--measure phq9] [--country GB]   # dated list and a text trend
+lisa history export results.json    # NEW plaintext JSON file (not encrypted)
+lisa history passphrase             # change the passphrase
+lisa history delete                 # asks you to type DELETE (or use --yes)
 ```
 
 The file is encrypted with AES-256-GCM using a key from Argon2id. Details, the threat model
@@ -143,21 +145,21 @@ save a check-in result.
 
 ```bash
 pip install '.[web]'     # adds Streamlit; the core install does not need it
-moodcheck web            # then open http://127.0.0.1:8501
-moodcheck web --port 8600 --country GB --engine ollama
+lisa web            # then open http://127.0.0.1:8501
+lisa web --port 8600 --country GB --engine ollama
 ```
 
 - **Always visible:** a "If you're struggling right now" box with helplines for the country
   you pick (US by default), the not-a-diagnosis note and a "your data stays on this
   computer" notice, on every page.
-- **Chat:** every message goes through the same crisis screen as `moodcheck chat`; the
+- **Chat:** every message goes through the same crisis screen as `lisa chat`; the
   conversation lives only in the open browser session ("Clear conversation" empties it).
 - **Check-in:** PHQ-9, GAD-7 or PHQ-2, all questions on one page with nothing pre-selected, kept if you visit another page and come back. If
   you answer the self-harm question (PHQ-9 item 9) above "Not at all", help is shown right
   below it, before you submit, and again at the top and bottom of the results. The results
-  use the same wording as `moodcheck checkin`.
+  use the same wording as `lisa checkin`.
 - **Save and History:** "Save to my encrypted history" asks for a passphrase and uses the
-  same encrypted file as `moodcheck checkin --save`. History unlocks with that passphrase for
+  same encrypted file as `lisa checkin --save`. History unlocks with that passphrase for
   the open session only ("Lock" forgets it, and it locks itself after 10 minutes without
   activity), shows a table, a chart per measure and the trend, and deletes the file after you
   type `DELETE` and prove you have the passphrase (unlocked history, or type it).
@@ -185,13 +187,13 @@ has not been audited with assistive technology: please report problems.
 - **Known gaps.** Indirect statements ("nobody would notice if I was gone") need a
   semantic model. They are tracked as strict expected failures in
   `tests/test_safety.py`, so closing a gap is a visible change.
-- **Privacy.** `moodcheck chat` writes nothing to disk without `--save`, and saves
+- **Privacy.** `lisa chat` writes nothing to disk without `--save`, and saves
   nothing if you typed fewer than 31 words. A saved file is never overwritten and
   is created readable only by you. Research mode stores trained models (not your
   text) in your cache directory. Saved check-in results are encrypted. There is no
   telemetry. See [docs/privacy.md](docs/privacy.md) for exactly what is stored, and
   [docs/clinical-deployment.md](docs/clinical-deployment.md) before using it in a
-  HIPAA-regulated setting: moodcheck is not HIPAA compliant or certified.
+  HIPAA-regulated setting: Lisa is not HIPAA compliant or certified.
 
 Found a way to make the screen miss clear crisis language? Report it privately;
 see [SECURITY.md](SECURITY.md).
@@ -207,8 +209,8 @@ Nothing is installed or sent anywhere unless you do this yourself.
 # 2. Download a model (a few GB; llama3.2 is the default here)
 ollama pull llama3.2
 # 3. Chat with it
-moodcheck chat --engine ollama
-moodcheck chat --engine ollama --llm-model qwen3:4b   # another model
+lisa chat --engine ollama
+lisa chat --engine ollama --llm-model qwen3:4b   # another model
 ```
 
 - **Privacy.** Your messages go only to the Ollama server on this computer
@@ -231,13 +233,13 @@ moodcheck chat --engine ollama --llm-model qwen3:4b   # another model
 
 ## How it works
 
-`moodcheck web` is a second front end to the same chat engines, safety screen, check-in
+`lisa web` is a second front end to the same chat engines, safety screen, check-in
 scoring and encrypted history (127.0.0.1 only, in-memory session):
 browser ──► `web/streamlit_app/app.py` ──► the modules in the table below.
 
 ```
                        every message
- you ──► moodcheck chat ─────────────► safety screen ──crisis──► help resources
+ you ──► lisa chat ─────────────► safety screen ──crisis──► help resources
             │                               │
             │                            no match
             │                               ▼
@@ -249,7 +251,7 @@ browser ──► `web/streamlit_app/app.py` ──► the modules in the table 
             │
             └─ --save PATH (opt-in) ──► transcript file
                                               │
- moodcheck research predict FILE ◄────────────┘
+ lisa research predict FILE ◄────────────┘
             │
             ▼
    safety screen ──crisis──► help resources (no verdict)
@@ -262,17 +264,17 @@ browser ──► `web/streamlit_app/app.py` ──► the modules in the table 
 
 | Module | Job |
 | --- | --- |
-| `src/moodcheck/safety.py` | Crisis-language screen and help resources |
-| `src/moodcheck/screening/` | PHQ-9, GAD-7 and PHQ-2: wording, scoring, bands, guidance, the check-in flow |
-| `src/moodcheck/helplines.py` | Verified helplines per country and the country-aware crisis message |
-| `src/moodcheck/conversation/` | Engine interface (screens input and output), ELIZA engine, optional local Ollama engine with ELIZA fallback, chat loop |
-| `src/moodcheck/research/` | Corpus loading, preprocessing, classifier, saved models |
-| `src/moodcheck/research/data/` | The two corpora and their [data card](src/moodcheck/research/data/README.md) |
-| `src/moodcheck/storage.py` | Opt-in transcript saving |
-| `src/moodcheck/vault.py` | Encrypted, passphrase-protected check-in history |
-| `src/moodcheck/history.py` | `checkin --save` and the `history` commands |
-| `src/moodcheck/web/` | `moodcheck web`: launcher (127.0.0.1 only, telemetry off), settings, engine setup, the Host and idle-lock checks and the Streamlit app (`streamlit_app/app.py`, alone in its folder and the only file that needs Streamlit) |
-| `src/moodcheck/cli.py` | The `moodcheck` command |
+| `src/lisa_companion/safety.py` | Crisis-language screen and help resources |
+| `src/lisa_companion/screening/` | PHQ-9, GAD-7 and PHQ-2: wording, scoring, bands, guidance, the check-in flow |
+| `src/lisa_companion/helplines.py` | Verified helplines per country and the country-aware crisis message |
+| `src/lisa_companion/conversation/` | Engine interface (screens input and output), ELIZA engine, optional local Ollama engine with ELIZA fallback, chat loop |
+| `src/lisa_companion/research/` | Corpus loading, preprocessing, classifier, saved models |
+| `src/lisa_companion/research/data/` | The two corpora and their [data card](src/lisa_companion/research/data/README.md) |
+| `src/lisa_companion/storage.py` | Opt-in transcript saving |
+| `src/lisa_companion/vault.py` | Encrypted, passphrase-protected check-in history |
+| `src/lisa_companion/history.py` | `checkin --save` and the `history` commands |
+| `src/lisa_companion/web/` | `lisa web`: launcher (127.0.0.1 only, telemetry off), settings, engine setup, the Host and idle-lock checks and the Streamlit app (`streamlit_app/app.py`, alone in its folder and the only file that needs Streamlit) |
+| `src/lisa_companion/cli.py` | The `lisa` command |
 
 ## What the classifier actually learns
 
@@ -282,13 +284,13 @@ neutral Reddit comments from GoEmotions. Labels come from the *source* of the
 text, not from any assessment of the writer, so a model can score well by telling
 the sources apart (topic, length, style) without learning anything about mood.
 
-`moodcheck research evaluate` measures this honestly: grouped, stratified 5-fold
+`lisa research evaluate` measures this honestly: grouped, stratified 5-fold
 cross-validation where the vectorizer is refitted on each fold's training part,
 and sentences from the same Reddit paragraph (or the same moment or comment)
 never sit on both sides of a split. It also trains on all data and counts how
 many of 60 everyday sentences that say nothing about mood
 (`probe_neutral.txt`) get called depressed ("probe FP"; the ideal is 0). Results
-of `moodcheck research evaluate --all-models` on 2026-11-28 (840 balanced
+of `lisa research evaluate --all-models` on 2026-11-28 (840 balanced
 documents; depressed-class metrics, mean±std over the folds; `rec:` columns are
 the share of each source's documents classified as that source's own label):
 
@@ -348,7 +350,7 @@ You can check a single neutral sentence yourself:
 
 ```bash
 echo "My manager scheduled a meeting about the quarterly budget on Tuesday." > neutral.txt
-moodcheck research predict neutral.txt
+lisa research predict neutral.txt
 ```
 
 Earlier versions of this README showed an accuracy table (about 0.8 to 0.87)
@@ -368,14 +370,14 @@ finds some of them still has low precision) and accuracy can look high just from
 predicting the bigger class. Training again on a changed file removes the older
 cached model for the same settings. **Do not share that model** if your data is restricted: its
 vocabulary can contain words from your text. See the
-[data card](src/moodcheck/research/data/README.md#bring-your-own-data).
+[data card](src/lisa_companion/research/data/README.md#bring-your-own-data).
 
 Full details, sources, licensing and known biases:
-[`src/moodcheck/research/data/README.md`](src/moodcheck/research/data/README.md).
+[`src/lisa_companion/research/data/README.md`](src/lisa_companion/research/data/README.md).
 
 ### Command-line options
 
-`moodcheck chat`:
+`lisa chat`:
 
 | Option   | Description                                                             | Default  |
 | -------- | ----------------------------------------------------------------------- | -------- |
@@ -385,7 +387,7 @@ Full details, sources, licensing and known biases:
 | `--llm-model` | Ollama model name, with `--engine ollama`                           | `llama3.2` |
 | `--ollama-url` | Ollama server address; anything not on this computer is refused    | `http://localhost:11434` |
 | `--allow-remote-llm` | Allow a server on another computer (https only). Your messages leave this computer | off |
-`moodcheck checkin`:
+`lisa checkin`:
 
 | Option      | Choices / description                                             | Default  |
 | ----------- | ----------------------------------------------------------------- | -------- |
@@ -393,7 +395,7 @@ Full details, sources, licensing and known biases:
 | `--country` | Country code for helplines; an unknown code gives the generic message | *(US and findahelpline.com)* |
 | `--save`    | After the results, offer to save them to the encrypted history | off |
 
-`moodcheck history show`, `export OUT`, `passphrase` and `delete`:
+`lisa history show`, `export OUT`, `passphrase` and `delete`:
 
 | Option      | Description                                                            | Default |
 | ----------- | ---------------------------------------------------------------------- | ------- |
@@ -401,20 +403,20 @@ Full details, sources, licensing and known biases:
 | `--country` | `show` only: country code for helplines, shown if any result reported self-harm | *(US and findahelpline.com)* |
 | `--yes`     | `delete` only: skip typing `DELETE` | off |
 
-Set `MOODCHECK_DATA_DIR` (an absolute path) to keep the history somewhere else. An
-existing directory must already be private (`chmod 700`); moodcheck does not change it.
+Set `LISA_DATA_DIR` (an absolute path) to keep the history somewhere else. An
+existing directory must already be private (`chmod 700`); Lisa does not change it.
 Passphrases are only ever typed at the hidden prompt in an interactive terminal.
 
-`moodcheck web` (needs `pip install '.[web]'`; always listens on `127.0.0.1` only):
+`lisa web` (needs `pip install '.[web]'`; always listens on `127.0.0.1` only):
 
 | Option      | Description                                                            | Default |
 | ----------- | ---------------------------------------------------------------------- | ------- |
 | `--port`    | Port to listen on (1 to 65535)                                         | `8501`  |
 | `--country` | Country code to start with; it can be changed in the app              | *(US)* |
-| `--engine`, `--llm-model`, `--ollama-url`, `--allow-remote-llm` | Same as `moodcheck chat` | `eliza` |
+| `--engine`, `--llm-model`, `--ollama-url`, `--allow-remote-llm` | Same as `lisa chat` | `eliza` |
 
-`moodcheck research train`, `moodcheck research predict FILE` and
-`moodcheck research evaluate`:
+`lisa research train`, `lisa research predict FILE` and
+`lisa research evaluate`:
 
 | Option         | Choices                                                          | Default   |
 | -------------- | ---------------------------------------------------------------- | --------- |
@@ -423,7 +425,7 @@ Passphrases are only ever typed at the hidden prompt in an interactive terminal.
 | `--ngram`      | `unigram`, `bigram`                                              | `unigram` |
 | `--data`       | Path to your own CSV (`text`, `label`[, `group`]); `train`, `predict` and `evaluate` | *(bundled corpora)* |
 
-`moodcheck research evaluate` only:
+`lisa research evaluate` only:
 
 | Option         | Description                                                                 | Default |
 | -------------- | --------------------------------------------------------------------------- | ------- |
@@ -436,26 +438,26 @@ The project is moving towards a safe check-in companion. See the
 [improvement plan](plans/pending/improvement-plan.md) for details.
 
 1. ~~A validated questionnaire (PHQ-9) for the actual check-in result, with
-   plain-language guidance and crisis resources.~~ Done: `moodcheck checkin`.
-   Saving results is opt-in: `moodcheck checkin --save` (encrypted history).
+   plain-language guidance and crisis resources.~~ Done: `lisa checkin`.
+   Saving results is opt-in: `lisa checkin --save` (encrypted history).
 2. An honest research mode, as described above.
 3. Optional better conversation through a self-hosted LLM (Ollama on
    `localhost`). No cloud APIs.
-4. ~~A local web interface (Streamlit).~~ Done: `moodcheck web`.
+4. ~~A local web interface (Streamlit).~~ Done: `lisa web`.
 
 ## Data and licensing
 
 The code is released under the [MIT License](LICENSE). **The corpora in
-`src/moodcheck/research/data/` are not**: one is verbatim Reddit posts used
+`src/lisa_companion/research/data/` are not**: one is verbatim Reddit posts used
 without their authors' consent, and the other is a slice of HappyDB, which states
 no license. For this reason the package is marked `Private :: Do Not Upload` and
-is not published to PyPI. See the [data card](src/moodcheck/research/data/README.md).
+is not published to PyPI. See the [data card](src/lisa_companion/research/data/README.md).
 
 ## Project history
 
 Started in 2018 as a university NLP project. The original report is in git
 history:
-[`report.pdf`](https://github.com/rohitgollarahalli/ChatBot-which-identifies-depression/blob/f00e128b2bf75694236be5dc146c80f27d3bbd46/report.pdf).
+[`report.pdf`](https://github.com/rohitgollarahalli/lisa/blob/f00e128b2bf75694236be5dc146c80f27d3bbd46/report.pdf).
 Its accuracy claims predate the data card and should be read with the caveats
 above.
 

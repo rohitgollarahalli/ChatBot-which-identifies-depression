@@ -8,10 +8,10 @@ import joblib
 import pytest
 import sklearn
 
-from moodcheck.research import corpus, model_store
-from moodcheck.research.classifier import TrainedModel, predict_text, train
-from moodcheck.research.config import ModelConfig
-from moodcheck.research.model_store import (
+from lisa_companion.research import corpus, model_store
+from lisa_companion.research.classifier import TrainedModel, predict_text, train
+from lisa_companion.research.config import ModelConfig
+from lisa_companion.research.model_store import (
     ModelUnavailable,
     default_cache_dir,
     load_model,
@@ -67,7 +67,7 @@ def test_sidecar_contents(saved):
     assert data["format_version"] == model_store.FORMAT_VERSION
     assert data["scikit_learn_version"] == sklearn.__version__
     assert data["config"] == {"model": "multinomial_nb", "vectorizer": "count", "ngram": "unigram"}
-    for key in ("moodcheck_version", "python_version", "preprocessing_fingerprint"):
+    for key in ("lisa_version", "python_version", "preprocessing_fingerprint"):
         assert data[key]
     assert len(data["corpus_sha256"]) == len(data["model_sha256"]) == 64
     assert data["data_source"] == "bundled"
@@ -118,7 +118,7 @@ def test_missing_model_file(saved, load_spy):
     [
         ("scikit_learn_version", "0.0.1"),
         ("python_version", "2.7"),
-        ("moodcheck_version", "0.0.0"),
+        ("lisa_version", "0.0.0"),
         ("format_version", 99),
         ("preprocessing_fingerprint", "abc"),
         ("corpus_sha256", "abc"),
@@ -154,24 +154,24 @@ def test_one_file_per_config(tmp_path):
 def test_default_cache_dir_uses_xdg(monkeypatch, tmp_path):
     monkeypatch.setattr(model_store.sys, "platform", "linux")
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "x"))
-    assert default_cache_dir() == tmp_path / "x" / "moodcheck"
+    assert default_cache_dir() == tmp_path / "x" / "lisa"
 
 
 def test_default_cache_dir_falls_back_to_home(monkeypatch, tmp_path):
     monkeypatch.setattr(model_store.sys, "platform", "linux")
     monkeypatch.delenv("XDG_CACHE_HOME")
-    assert default_cache_dir() == tmp_path / "home" / ".cache" / "moodcheck"
+    assert default_cache_dir() == tmp_path / "home" / ".cache" / "lisa"
 
 
 def test_default_cache_dir_windows(monkeypatch, tmp_path):
     monkeypatch.setattr(model_store.sys, "platform", "win32")
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
-    assert default_cache_dir() == tmp_path / "local" / "moodcheck"
+    assert default_cache_dir() == tmp_path / "local" / "lisa"
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX permissions")
 def test_cache_dir_is_private(trained, tmp_path):
-    target = tmp_path / "fresh" / "moodcheck"
+    target = tmp_path / "fresh" / "lisa"
     save_model(trained, target)
     assert stat.S_IMODE(target.stat().st_mode) & 0o077 == 0
     for path in target.iterdir():
@@ -183,7 +183,7 @@ def test_relative_xdg_cache_home_is_ignored(monkeypatch, tmp_path):
     # files from whatever directory the user happens to be in.
     monkeypatch.setattr(model_store.sys, "platform", "linux")
     monkeypatch.setenv("XDG_CACHE_HOME", "rel")
-    assert default_cache_dir() == tmp_path / "home" / ".cache" / "moodcheck"
+    assert default_cache_dir() == tmp_path / "home" / ".cache" / "lisa"
 
 
 @pytest.mark.parametrize("name", ["training_code_sha256", "nltk_version"])

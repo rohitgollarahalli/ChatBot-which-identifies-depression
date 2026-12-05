@@ -4,11 +4,11 @@ import time
 
 import pytest
 
-from moodcheck.conversation import ollama
-from moodcheck.conversation.eliza import ElizaEngine
-from moodcheck.conversation.engine import EngineUnavailable, Reply
-from moodcheck.conversation.fallback import FALLBACK_NOTICE, FallbackEngine
-from moodcheck.conversation.ollama import (
+from lisa_companion.conversation import ollama
+from lisa_companion.conversation.eliza import ElizaEngine
+from lisa_companion.conversation.engine import EngineUnavailable, Reply
+from lisa_companion.conversation.fallback import FALLBACK_NOTICE, FallbackEngine
+from lisa_companion.conversation.ollama import (
     MAX_REPLY_CHARS,
     MAX_RESPONSE_BYTES,
     SYSTEM_PROMPT,
@@ -16,7 +16,7 @@ from moodcheck.conversation.ollama import (
     OllamaEngine,
     sanitize_reply,
 )
-from moodcheck.safety import CRISIS_MESSAGE
+from lisa_companion.safety import CRISIS_MESSAGE
 
 
 def chat_requests(server):
@@ -74,7 +74,9 @@ def test_available_models(fake_ollama):
 def test_system_prompt_pins_key_rules():
     prompt = SYSTEM_PROMPT.lower()
     for phrase in (
-        "computer program",
+        "you are lisa",
+        "computer program, not a person",
+        "never claim to be human",
         "never diagnose",
         "never give medication",
         "never describe methods of self-harm",

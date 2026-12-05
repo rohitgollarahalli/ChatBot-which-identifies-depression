@@ -1,4 +1,4 @@
-"""Rebuild ``neutral_goemotions.tsv``, the neutral-text corpus bundled with moodcheck.
+"""Rebuild ``neutral_goemotions.tsv``, the neutral-text corpus bundled with Lisa.
 
 Source: GoEmotions (Demszky et al., 2020; Google Research, Apache-2.0)
 https://github.com/google-research/google-research/tree/2adf640a14f11025ae5a9d0ec493b78530d276d3/goemotions
@@ -12,7 +12,7 @@ Selection (deterministic, so anyone can regenerate the exact bundled file):
 2. Find the id of "neutral" in ``emotions.txt`` (line index = label id).
 3. Keep rows whose label list is exactly that one id, whose text has at least
    6 words (mask tokens such as ``[NAME]`` count as words), and that
-   ``moodcheck.safety.is_crisis`` does not flag. The selection therefore also
+   ``lisa_companion.safety.is_crisis`` does not flag. The selection therefore also
    depends on the current ``is_crisis`` patterns: changing them can change the sample.
 4. Sort the candidates by comment id and take 300 with ``random.Random(42)``.
 5. Write ``id<TAB>text`` with a header. GoEmotions' own ``[NAME]`` and
@@ -24,7 +24,7 @@ Usage::
 
 WORKDIR receives the downloaded files (created if missing). ``--offline``
 skips downloading and uses files already in WORKDIR. The output defaults to
-``src/moodcheck/research/data/neutral_goemotions.tsv``.
+``src/lisa_companion/research/data/neutral_goemotions.tsv``.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-from moodcheck.safety import is_crisis
+from lisa_companion.safety import is_crisis
 
 # Pinned: latest google-research commit touching goemotions/data/train.tsv at the time of writing.
 GOEMOTIONS_COMMIT = "2adf640a14f11025ae5a9d0ec493b78530d276d3"
@@ -55,7 +55,7 @@ SEED = 42
 DEFAULT_OUTPUT = (
     Path(__file__).resolve().parents[1]
     / "src"
-    / "moodcheck"
+    / "lisa"
     / "research"
     / "data"
     / "neutral_goemotions.tsv"

@@ -160,6 +160,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking:** the project is renamed from moodcheck to **Lisa** (named after ELIZA, the
+  1966 program its chat engine is based on). The console command is now `lisa`; the
+  distribution is `lisa-companion` and the import package is `lisa_companion`
+  (`python -m lisa_companion`). Environment variables are `LISA_DATA_DIR` and `LISA_WEB_*`
+  (was `MOODCHECK_*`). The data and cache directories are named `lisa`, and the saved
+  history file is `history.lisa` (was `history.mcv`), so an earlier history is not
+  picked up; the file format and key labels changed too. New transcripts start with
+  `# lisa transcript: one message per line`; transcripts saved with the old header are
+  still read by `lisa research predict`. The chat greeting and the Ollama system prompt now
+  introduce Lisa as a computer program, not a person, and the "We're happy to help" line
+  is gone. The older entries below keep the names used at the time.
+
 - `safety.DISCLAIMER` now describes the product ("a self-help tool, not a medical device")
   instead of calling it a student NLP project.
 - `conversation.session.needs_crisis_reply` and `history.trend_lines` are public (renamed

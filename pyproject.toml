@@ -6,12 +6,12 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "moodcheck"
+name = "lisa-companion"
 version = "0.2.0.dev0"
-description = "ELIZA-style reflective chatbot with a classical-ML mood classifier and a crisis-language safety screen (academic project, not a medical device)."
+description = "Lisa: a private, local mental-health check-in companion (ELIZA-style chat, PHQ-9 and GAD-7 check-ins, a crisis-language safety screen). Not a medical device."
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE", "src/moodcheck/research/data/LICENSE-GoEmotions.txt"]
+license-files = ["LICENSE", "src/lisa_companion/research/data/LICENSE-GoEmotions.txt"]
 requires-python = ">=3.10"
 dependencies = [
   "nltk>=3.8",
@@ -22,20 +22,20 @@ dependencies = [
 optional-dependencies.web = ["streamlit>=1.40"]
 classifiers = [
   # The corpora are unlicensed third-party text (verbatim Reddit posts and a
-  # HappyDB slice); see src/moodcheck/research/data/README.md. Keep this off PyPI.
+  # HappyDB slice); see src/lisa_companion/research/data/README.md. Keep this off PyPI.
   "Private :: Do Not Upload",
 ]
 
 [project.scripts]
-moodcheck = "moodcheck.cli:main"
+lisa = "lisa_companion.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/moodcheck"]
+packages = ["src/lisa_companion"]
 
 # Dev dependencies live in requirements-dev.txt (single source of truth).
 
 [project.urls]
-Repository = "https://github.com/rohitgollarahalli/ChatBot-which-identifies-depression"
+Repository = "https://github.com/rohitgollarahalli/lisa"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -49,5 +49,5 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM"]
 
 [tool.mypy]
 python_version = "3.10"
-files = ["src/moodcheck"]
+files = ["src/lisa_companion"]
 ignore_missing_imports = true

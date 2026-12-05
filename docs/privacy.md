@@ -1,6 +1,6 @@
-# Privacy: what moodcheck stores, where, and how to remove it
+# Privacy: what Lisa stores, where, and how to remove it
 
-moodcheck runs on your computer. It has no accounts, no server of its own, no telemetry
+Lisa runs on your computer. It has no accounts, no server of its own, no telemetry
 and no analytics. This page lists everything it can write to disk and every network
 connection it can make.
 
@@ -8,12 +8,12 @@ connection it can make.
 
 | Feature | Stored by default | If you opt in | Where, and in what form |
 | --- | --- | --- | --- |
-| `moodcheck chat` | Nothing | `--save PATH`: what you typed, one message per line | The path you give. Plain text, not encrypted, created readable only by you (mode 0600). Never overwrites an existing file. Nothing is saved if you typed fewer than 31 words. |
-| `moodcheck checkin` | Nothing | `--save`: the result (measure, UTC time, your answers, total, band label, whether item 9 was above zero, the difficulty answer) | `history.mcv` in the data directory (below). Encrypted with a passphrase you choose. No chat text is ever put in it. |
-| `moodcheck history ...` | Nothing new | `export OUT` writes a new plaintext JSON file | Only the file you name; it is not encrypted. |
-| `moodcheck research ...` | A trained model and a small JSON file describing it | Same, trained on `--data` if you pass your own CSV | The cache directory (below). Models hold learned word weights, not your documents, but a model trained on your own CSV can contain words and phrases from it: do not share it unless your data agreement allows it. |
-| `moodcheck chat --engine ollama` | Nothing on disk | — | Your messages and the last six exchanges are sent to the Ollama server, which must be on this computer (loopback address, checked before every request) unless you pass `--allow-remote-llm` (https only). moodcheck keeps the conversation in memory only; what the Ollama server itself logs is up to its own settings. No cloud APIs. |
-| `moodcheck web` | Nothing. The chat and your answers stay in the memory of the running server for as long as the browser session lasts | Saving a check-in result (same file as `checkin --save`); "Delete my history" removes it | `history.mcv` in the data directory, encrypted with a passphrase you choose. The server listens on `127.0.0.1` only (there is no option to change that) and answers only requests addressed to `127.0.0.1`, `localhost` or `[::1]` on its port (see below); the unlocked history is forgotten after 10 idle minutes; deleting needs the passphrase; Streamlit's usage statistics are off (`browser.gatherUsageStats=false`) and nothing else is written. With `--engine ollama` the same rules as `chat --engine ollama` apply. |
+| `lisa chat` | Nothing | `--save PATH`: what you typed, one message per line | The path you give. Plain text, not encrypted, created readable only by you (mode 0600). Never overwrites an existing file. Nothing is saved if you typed fewer than 31 words. |
+| `lisa checkin` | Nothing | `--save`: the result (measure, UTC time, your answers, total, band label, whether item 9 was above zero, the difficulty answer) | `history.lisa` in the data directory (below). Encrypted with a passphrase you choose. No chat text is ever put in it. |
+| `lisa history ...` | Nothing new | `export OUT` writes a new plaintext JSON file | Only the file you name; it is not encrypted. |
+| `lisa research ...` | A trained model and a small JSON file describing it | Same, trained on `--data` if you pass your own CSV | The cache directory (below). Models hold learned word weights, not your documents, but a model trained on your own CSV can contain words and phrases from it: do not share it unless your data agreement allows it. |
+| `lisa chat --engine ollama` | Nothing on disk | — | Your messages and the last six exchanges are sent to the Ollama server, which must be on this computer (loopback address, checked before every request) unless you pass `--allow-remote-llm` (https only). Lisa keeps the conversation in memory only; what the Ollama server itself logs is up to its own settings. No cloud APIs. |
+| `lisa web` | Nothing. The chat and your answers stay in the memory of the running server for as long as the browser session lasts | Saving a check-in result (same file as `checkin --save`); "Delete my history" removes it | `history.lisa` in the data directory, encrypted with a passphrase you choose. The server listens on `127.0.0.1` only (there is no option to change that) and answers only requests addressed to `127.0.0.1`, `localhost` or `[::1]` on its port (see below); the unlocked history is forgotten after 10 idle minutes; deleting needs the passphrase; Streamlit's usage statistics are off (`browser.gatherUsageStats=false`) and nothing else is written. With `--engine ollama` the same rules as `chat --engine ollama` apply. |
 
 Without `--save` (or, in the web app, without saving a result), a check-in or chat writes nothing to disk. Quitting, Ctrl-C and end of
 input also leave nothing behind.
@@ -24,7 +24,7 @@ input also leave nothing behind.
 - The only network use is a one-time download of NLTK's small `stopwords` list the first
   time research mode runs. If it fails, a built-in shorter list is used. The download
   sends no text of yours.
-- `moodcheck web` serves pages only to this computer (`127.0.0.1`), with Streamlit's usage
+- `lisa web` serves pages only to this computer (`127.0.0.1`), with Streamlit's usage
   statistics switched off, XSRF protection on and uploads limited to 1 MB (the app has no
   upload). The browser loads the app's own scripts from that local server.
 - Why the app checks the Host header: a website you visit can trick your browser into
@@ -40,17 +40,17 @@ input also leave nothing behind.
 
 ## Where the files are
 
-- Data directory (check-in history): `$MOODCHECK_DATA_DIR` if set; otherwise
-  `$XDG_DATA_HOME/moodcheck` or `~/.local/share/moodcheck` on Linux,
-  `~/Library/Application Support/moodcheck` on macOS, `%APPDATA%\moodcheck` on Windows.
-  `MOODCHECK_DATA_DIR` must be an absolute path. A directory moodcheck creates is readable
-  only by you (0700). An existing one is never changed: moodcheck refuses to use it if it is
+- Data directory (check-in history): `$LISA_DATA_DIR` if set; otherwise
+  `$XDG_DATA_HOME/lisa` or `~/.local/share/lisa` on Linux,
+  `~/Library/Application Support/lisa` on macOS, `%APPDATA%\lisa` on Windows.
+  `LISA_DATA_DIR` must be an absolute path. A directory Lisa creates is readable
+  only by you (0700). An existing one is never changed: Lisa refuses to use it if it is
   a symbolic link, belongs to another user, or other users can read it (it tells you to run
   `chmod 700`). These mode and ownership checks exist on Linux and macOS only. On Windows
   they are not done: protection relies on the default permissions of your user profile
   folder (`%APPDATA%`), so keep the directory inside your profile.
-- Cache directory (research models): `$XDG_CACHE_HOME/moodcheck` or `~/.cache/moodcheck`
-  (`%LOCALAPPDATA%\moodcheck` on Windows).
+- Cache directory (research models): `$XDG_CACHE_HOME/lisa` or `~/.cache/lisa`
+  (`%LOCALAPPDATA%\lisa` on Windows).
 - Transcripts: wherever you told `chat --save` to put them.
 
 ## How the history is protected
@@ -68,11 +68,11 @@ data is encrypted with AES-256-GCM
 authenticated, so editing the file is detected. A second key, split from the first with
 HKDF-SHA256, is used for the quick wrong-passphrase check, so a header edit and a wrong
 passphrase give the same message. Each write uses a fresh random nonce and replaces the
-file atomically; writes take a lock so two moodcheck commands do not lose each other's
+file atomically; writes take a lock so two Lisa commands do not lose each other's
 results. A file that cannot be decrypted is never overwritten.
 
 - Passphrases (at least 8 characters that are not spaces) are typed at a prompt that does
-  not echo, and only when input is an interactive terminal; otherwise moodcheck refuses.
+  not echo, and only when input is an interactive terminal; otherwise Lisa refuses.
   They are never accepted on the command line or from environment variables, so they do not
   end up in shell history or process lists.
 - **There is no recovery.** If you forget the passphrase, nobody can read the history.
@@ -99,8 +99,8 @@ It does not protect against:
 ## Delete everything
 
 ```bash
-moodcheck history delete              # asks you to type DELETE; --yes skips the question
-rm -r ~/.cache/moodcheck              # research models (path as above for your system)
+lisa history delete              # asks you to type DELETE; --yes skips the question
+rm -r ~/.cache/lisa              # research models (path as above for your system)
 rm ~/talk.txt                         # any transcript you saved, and any history export
 ```
 
@@ -110,7 +110,7 @@ gone: every save writes a new file, so blocks of earlier versions can stay on di
 file system reuses them, and SSDs, journaling and snapshot file systems, and backups can keep
 copies. `history delete` and a passphrase change cannot remove those. Full-disk encryption is
 the dependable protection. To remove the program itself, run
-`pip uninstall moodcheck`.
+`pip uninstall lisa-companion`.
 
-moodcheck is not a medical device, and a saved score is a screening result, not a diagnosis.
+Lisa is not a medical device, and a saved score is a screening result, not a diagnosis.
 For the regulated-setting view, see [clinical-deployment.md](clinical-deployment.md).

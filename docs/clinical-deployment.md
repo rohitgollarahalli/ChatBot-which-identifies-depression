@@ -1,6 +1,6 @@
-# Using moodcheck in a HIPAA-regulated setting
+# Using Lisa in a HIPAA-regulated setting
 
-**moodcheck is not HIPAA compliant and is not certified, and no software can be compliant
+**Lisa is not HIPAA compliant and is not certified, and no software can be compliant
 by itself.** HIPAA obligations fall on organizations and the way they run their systems.
 Nothing in this project claims otherwise.
 
@@ -12,11 +12,11 @@ parties that handle protected health information for them under a written agreem
 ([CMS](https://www.cms.gov/priorities/key-initiatives/burden-reduction/administrative-simplification/hipaa/covered-entities);
 definitions in [45 CFR 160.103](https://www.law.cornell.edu/cfr/text/45/160.103)).
 
-A person using moodcheck on their own computer, not on behalf of a covered entity, is
+A person using Lisa on their own computer, not on behalf of a covered entity, is
 generally outside HIPAA. If a covered entity or business associate deploys it, the duties
 sit with that organization.
 
-## What moodcheck gives an operator, and what it does not
+## What Lisa gives an operator, and what it does not
 
 The Security Rule's technical safeguards are in
 [45 CFR 164.312](https://www.law.cornell.edu/cfr/text/45/164.312); the administrative and
@@ -24,7 +24,7 @@ physical ones are in [164.308](https://www.law.cornell.edu/cfr/text/45/164.308) 
 [164.310](https://www.law.cornell.edu/cfr/text/45/164.310). "Required" and "Addressable" are
 the labels the rule uses.
 
-| Safeguard | What moodcheck provides | What the operator must add |
+| Safeguard | What Lisa provides | What the operator must add |
 | --- | --- | --- |
 | 164.312(a) Access control: unique user ID (Required) | Nothing per person. The history is one passphrase-protected file per operating-system account; there are no user accounts. | Individual operating-system accounts, one per person, with no sharing of accounts or passphrases. |
 | 164.312(a) Emergency access procedure (Required) | Nothing. There is no passphrase recovery, by design. | A documented way to reach data in an emergency, for example an escrowed passphrase held under your policy. |
@@ -42,7 +42,7 @@ the labels the rule uses.
 
 Not covered above and left to the operator: business associate agreements, breach
 notification procedures, minimum-necessary rules, a privacy officer, and clinical
-governance of how screening scores are used. moodcheck is a screening aid, not a
+governance of how screening scores are used. Lisa is a screening aid, not a
 diagnostic tool.
 
 ## Rules that may change
@@ -63,13 +63,13 @@ records and related entities; health apps that can draw information from multipl
 are likely to count, and the 2024 amendments clarify that it covers health apps. An
 unauthorized disclosure counts as a breach, not only a hack. HIPAA covered entities, and
 business associates acting in that capacity, are excluded. Anyone offering a changed
-moodcheck to consumers outside HIPAA should read the
+Lisa to consumers outside HIPAA should read the
 [FTC guidance](https://www.ftc.gov/business-guidance/resources/complying-ftcs-health-breach-notification-rule-0).
 
 ## Using real patient text with `--data`
 
 Research mode can train and evaluate on your own CSV. If that text came from patients,
-treat it as protected health information, and do not put it through moodcheck unless it is
+treat it as protected health information, and do not put it through Lisa unless it is
 de-identified or your organization's policies allow the use. The Safe Harbor method of
 [45 CFR 164.514(b)(2)(i)](https://www.law.cornell.edu/cfr/text/45/164.514) requires removing
 18 kinds of identifiers: names; geographic units smaller than a state (a 3-digit ZIP code

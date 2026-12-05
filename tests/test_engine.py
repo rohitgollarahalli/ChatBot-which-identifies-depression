@@ -2,8 +2,8 @@ import dataclasses
 
 import pytest
 
-from moodcheck.conversation.engine import Engine, Reply
-from moodcheck.safety import CRISIS_MESSAGE
+from lisa_companion.conversation.engine import Engine, Reply
+from lisa_companion.safety import CRISIS_MESSAGE
 
 
 class Recorder(Engine):

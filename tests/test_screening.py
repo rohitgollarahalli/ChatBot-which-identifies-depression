@@ -1,8 +1,8 @@
 import pytest
 
-from moodcheck.screening import GAD7, MEASURES, PHQ2, PHQ9
-from moodcheck.screening.guidance import NOT_A_DIAGNOSIS, SELF_CARE, guidance_for
-from moodcheck.screening.model import CREDIT, NOTICE
+from lisa_companion.screening import GAD7, MEASURES, PHQ2, PHQ9
+from lisa_companion.screening.guidance import NOT_A_DIAGNOSIS, SELF_CARE, guidance_for
+from lisa_companion.screening.model import CREDIT, NOTICE
 
 
 def _total(q, total):

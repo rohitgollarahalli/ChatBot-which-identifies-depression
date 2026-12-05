@@ -5,11 +5,11 @@ import sys
 
 import pytest
 
-from moodcheck import cli
-from moodcheck.research import classifier
-from moodcheck.research.config import ModelConfig
-from moodcheck.safety import CRISIS_MESSAGE, CRISIS_REMINDER, DISCLAIMER
-from moodcheck.storage import TRANSCRIPT_HEADER
+from lisa_companion import cli
+from lisa_companion.research import classifier
+from lisa_companion.research.config import ModelConfig
+from lisa_companion.safety import CRISIS_MESSAGE, CRISIS_REMINDER, DISCLAIMER
+from lisa_companion.storage import TRANSCRIPT_HEADER
 
 
 def _feed(monkeypatch, lines):
@@ -18,7 +18,7 @@ def _feed(monkeypatch, lines):
 
 def test_chat_help_does_not_load_sklearn():
     code = (
-        "import sys\nfrom moodcheck.cli import main\n"
+        "import sys\nfrom lisa_companion.cli import main\n"
         "try:\n    main(['chat', '--help'])\nexcept SystemExit:\n    pass\n"
         "assert 'sklearn' not in sys.modules\nassert 'joblib' not in sys.modules\n"
     )
@@ -28,10 +28,10 @@ def test_chat_help_does_not_load_sklearn():
 
 def test_python_dash_m_runs_help():
     result = subprocess.run(
-        [sys.executable, "-m", "moodcheck", "--version"], capture_output=True, text=True
+        [sys.executable, "-m", "lisa_companion", "--version"], capture_output=True, text=True
     )
     assert result.returncode == 0
-    assert result.stdout.startswith("moodcheck ")
+    assert result.stdout.startswith("lisa ")
 
 
 def test_research_help_says_educational(capsys):
@@ -84,7 +84,7 @@ def test_chat_save_error_at_end_is_clean(tmp_path, monkeypatch, capsys):
     def boom(*args, **kwargs):
         raise PermissionError(13, "Permission denied")
 
-    monkeypatch.setattr("moodcheck.storage.os.open", boom)
+    monkeypatch.setattr("lisa_companion.storage.os.open", boom)
     assert cli.main(["chat", "--save", str(path)]) == 1
     captured = capsys.readouterr()
     assert "could not save" in captured.err
@@ -99,7 +99,7 @@ def test_predict_crisis_text_never_trains(tmp_path, monkeypatch, capsys):
         raise AssertionError("must not train or load")
 
     monkeypatch.setattr(classifier, "train", fail)
-    monkeypatch.setattr("moodcheck.research.model_store.load_model", fail)
+    monkeypatch.setattr("lisa_companion.research.model_store.load_model", fail)
     assert cli.main(["research", "predict", str(path)]) == 0
     assert capsys.readouterr().out.strip() == CRISIS_MESSAGE
 
@@ -120,7 +120,7 @@ def test_predict_trains_once_then_reuses(tmp_path, capsys, isolated_cache):
     assert "training a model now" in first.err
     assert "The model's guess" in first.out
     assert DISCLAIMER in first.out
-    assert (isolated_cache / "moodcheck" / "multinomial_nb-tfidf-unigram.joblib").exists()
+    assert (isolated_cache / "lisa" / "multinomial_nb-tfidf-unigram.joblib").exists()
 
     assert cli.main(argv) == 0
     second = capsys.readouterr()
@@ -135,7 +135,7 @@ def test_predict_cache_write_failure_only_warns(tmp_path, monkeypatch, capsys):
     def boom(*args, **kwargs):
         raise PermissionError(13, "Permission denied")
 
-    monkeypatch.setattr("moodcheck.research.model_store.save_model", boom)
+    monkeypatch.setattr("lisa_companion.research.model_store.save_model", boom)
     assert cli.main(["research", "predict", str(path), "--model", "multinomial_nb"]) == 0
     captured = capsys.readouterr()
     assert "could not save the model" in captured.err
@@ -148,7 +148,7 @@ def test_predict_retrains_when_model_is_stale(tmp_path, capsys, isolated_cache):
     argv = ["research", "predict", str(path), "--model", "multinomial_nb"]
     cli.main(argv)
     capsys.readouterr()
-    model_file = isolated_cache / "moodcheck" / "multinomial_nb-tfidf-unigram.joblib"
+    model_file = isolated_cache / "lisa" / "multinomial_nb-tfidf-unigram.joblib"
     model_file.write_bytes(b"tampered")
     assert cli.main(argv) == 0
     assert "hash mismatch" in capsys.readouterr().err
@@ -157,10 +157,10 @@ def test_predict_retrains_when_model_is_stale(tmp_path, capsys, isolated_cache):
 def test_train_reports_document_count_not_a_score_and_saves(capsys, isolated_cache):
     assert cli.main(["research", "train", "--model", "multinomial_nb"]) == 0
     out = capsys.readouterr().out
-    assert out.startswith("trained on 840 documents; run `moodcheck research evaluate`")
+    assert out.startswith("trained on 840 documents; run `lisa research evaluate`")
     assert "honest estimate" in out
     assert "Accuracy" not in out and "precision" not in out
-    assert (isolated_cache / "moodcheck" / "multinomial_nb-tfidf-unigram.json").exists()
+    assert (isolated_cache / "lisa" / "multinomial_nb-tfidf-unigram.json").exists()
 
 
 def test_no_model_path_option():
@@ -235,7 +235,7 @@ def test_chat_save_bad_path_is_a_clean_error(tmp_path, capsys, name):
 def _run(args, **kwargs):
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     return subprocess.run(
-        [sys.executable, "-m", "moodcheck", *args], capture_output=True, env=env, **kwargs
+        [sys.executable, "-m", "lisa_companion", *args], capture_output=True, env=env, **kwargs
     )
 
 
@@ -247,7 +247,7 @@ def test_chat_survives_input_in_another_encoding():
 
 def test_chat_does_not_load_sklearn():
     code = (
-        "import sys\nfrom moodcheck.cli import main\nmain(['chat'])\n"
+        "import sys\nfrom lisa_companion.cli import main\nmain(['chat'])\n"
         "assert 'sklearn' not in sys.modules and 'nltk' not in sys.modules\n"
     )
     result = subprocess.run(
@@ -334,7 +334,7 @@ def test_evaluate_all_models_cannot_be_mixed_with_model_options(capsys):
 
 
 def test_evaluate_all_models_prints_a_table(capsys, monkeypatch):
-    from moodcheck.research import evaluation
+    from lisa_companion.research import evaluation
 
     monkeypatch.setattr(
         evaluation, "all_configs", lambda: [ModelConfig("multinomial_nb"), ModelConfig("svm")]
@@ -354,7 +354,7 @@ def test_byod_train_predict_round_trip(tmp_path, capsys, isolated_cache):
     out = capsys.readouterr().out
     assert "trained on 24 documents" in out
     assert "do not share it" in out
-    files = sorted(p.name for p in (isolated_cache / "moodcheck").glob("*.joblib"))
+    files = sorted(p.name for p in (isolated_cache / "lisa").glob("*.joblib"))
     assert len(files) == 1 and "-user-" in files[0]
 
     assert cli.main(["research", "predict", str(text), *base, "--data", str(data)]) == 0
@@ -365,7 +365,7 @@ def test_byod_train_predict_round_trip(tmp_path, capsys, isolated_cache):
     # Without --data the bundled model is separate and trained separately.
     assert cli.main(["research", "predict", str(text), *base]) == 0
     assert "training a model now" in capsys.readouterr().err
-    assert len(list((isolated_cache / "moodcheck").glob("*.joblib"))) == 2
+    assert len(list((isolated_cache / "lisa").glob("*.joblib"))) == 2
 
 
 def test_byod_changed_file_gets_a_new_model(tmp_path, capsys, isolated_cache):
@@ -379,7 +379,7 @@ def test_byod_changed_file_gets_a_new_model(tmp_path, capsys, isolated_cache):
     assert cli.main(argv) == 0
     assert "training a model now" in capsys.readouterr().err
     # the older user model for the same settings was pruned
-    assert len(list((isolated_cache / "moodcheck").glob("*-user-*.joblib"))) == 1
+    assert len(list((isolated_cache / "lisa").glob("*-user-*.joblib"))) == 1
 
 
 @pytest.mark.parametrize("command", ["train", "evaluate"])
@@ -388,7 +388,7 @@ def test_invalid_user_data_is_a_clean_error(tmp_path, capsys, command):
     bad.write_text("text,label\nSECRET CONTENT,maybe\n")
     assert cli.main(["research", command, "--data", str(bad)]) == 2
     captured = capsys.readouterr()
-    assert captured.err.startswith("moodcheck: ")
+    assert captured.err.startswith("lisa: ")
     assert "Traceback" not in captured.err
     assert "SECRET CONTENT" not in captured.out + captured.err
     assert captured.out == ""
@@ -425,7 +425,7 @@ def test_predict_with_user_data_warns_about_the_saved_model(tmp_path, capsys, is
     assert cli.main(argv) == 0
     captured = capsys.readouterr()
     assert "do not share it" in captured.err
-    saved = next((isolated_cache / "moodcheck").glob("*.joblib"))
+    saved = next((isolated_cache / "lisa").glob("*.joblib"))
     assert str(saved) in captured.err
     assert "The model's guess" in captured.out
 
@@ -438,7 +438,7 @@ def test_train_on_changed_user_data_reports_removed_old_models(tmp_path, capsys,
     data.write_text(data.read_text() + "we went to the market with mike,not_depressed,n99\n")
     assert cli.main(argv) == 0
     assert "Removed 1 older" in capsys.readouterr().out
-    assert len(list((isolated_cache / "moodcheck").glob("*-user-*.joblib"))) == 1
+    assert len(list((isolated_cache / "lisa").glob("*-user-*.joblib"))) == 1
 
 
 def test_evaluate_fold_failure_is_a_clean_error_for_user_data(tmp_path, capsys):
@@ -456,8 +456,8 @@ def test_evaluate_fold_failure_is_a_clean_error_for_user_data(tmp_path, capsys):
 
 
 def test_evaluate_fold_failure_is_a_clean_error_for_bundled_data(capsys, monkeypatch):
-    from moodcheck.research import evaluation
-    from moodcheck.research.classifier import EmptyVocabularyError
+    from lisa_companion.research import evaluation
+    from lisa_companion.research.classifier import EmptyVocabularyError
 
     def boom(*args, **kwargs):
         raise EmptyVocabularyError("no word appears in at least 2 documents")
