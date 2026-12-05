@@ -166,3 +166,48 @@ def test_user_file_is_read_once(tmp_path, monkeypatch):
     path.write_text("changed")  # the bytes already read are what get used
     result = evaluate(NB, data_path=user_file, folds=3)
     assert result.n_documents == 24
+
+
+def test_fold_count_is_capped_at_the_number_of_groups(monkeypatch):
+    dataset = _toy(["a", "a", "b", "b", "e", "e"], ["c", "c", "d", "d", "f", "f"])
+    asked = []
+    real = evaluation._usable_splits
+
+    def spy(data, folds):
+        asked.append(folds)
+        return real(data, folds)
+
+    monkeypatch.setattr(evaluation, "_usable_splits", spy)
+    evaluation._choose_splits(dataset, 1000)
+    assert asked and max(asked) <= 6
+
+
+def test_imbalanced_user_data_evaluates_with_stratified_folds(tmp_path):
+    rows = ["text,label,group"]
+    names = [chr(97 + i) * 3 for i in range(18)]
+    for i, name in enumerate(names):
+        rows.append(f"we had a nice walk and lunch with {name},not_depressed,n{i}")
+    for i, name in enumerate(names[:6]):
+        rows.append(f"i feel sad and alone with {name},depressed,d{i}")
+    path = tmp_path / "imb.csv"
+    path.write_text("\n".join(rows) + "\n")
+    result = evaluate(NB, data_path=path, folds=3)
+    assert result.n_documents == 24
+    (tn, fp), (fn, tp) = result.confusion
+    assert tn + fp == 18 and fn + tp == 6
+
+
+def _unique_word_toy() -> Dataset:
+    docs, labels, groups = [], [], []
+    for i in range(8):
+        for label in ("depressed", "not_depressed"):
+            docs.append(f"{label[:3]}word{i}x")
+            labels.append(label)
+            groups.append(f"{label}{i}")
+    return Dataset(docs, labels, groups, ["user"] * len(docs))
+
+
+@pytest.mark.parametrize("sha", [None, "x" * 64])
+def test_a_fold_that_cannot_be_fitted_is_an_evaluation_error(sha):
+    with pytest.raises(EvaluationError, match=r"[Ff]old 1.*too small"):
+        evaluation._evaluate_dataset(NB, _unique_word_toy(), sha, folds=2)

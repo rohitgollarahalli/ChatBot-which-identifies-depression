@@ -177,12 +177,15 @@ How to read it:
   big Reddit paragraphs make some folds much harder than others).
 - Even when separating the sources works, the model is not detecting depression.
   Every non-MLP model calls between 9 and 33 of the 60 neutral everyday sentences
-  depressed. The MLP rows are unstable: `mlp tfidf unigram` scores 0/60 only
-  because it labels almost everything not depressed (accuracy 0.47, below chance).
+  depressed. The MLP rows are unstable: `mlp tfidf unigram` scores 0/60, but its
+  predictions are close to chance (per-source recall about 0.45, accuracy 0.47) and
+  vary hugely between folds, so that 0/60 says nothing good about it.
 - The happy-moment source is the easy one (recall 0.78 to 0.90 for the SVM,
   multinomial NB and random forest rows); the neutral Reddit comments are the
   harder one (0.59 to 0.72 for the same rows), as expected once "not depressed"
   stops meaning "happy".
+- A fold in which the model predicts no depressed documents at all counts its
+  precision as 0 (scikit-learn's `zero_division=0`), which pulls the mean precision down.
 - Groups for the Reddit text are paragraph-level (see the data card), so leakage
   between train and test is **reduced, not eliminated**, and these numbers are
   probably still somewhat optimistic.
@@ -206,7 +209,12 @@ on the test documents too. Those numbers are gone.
 `label`, optional `group`) instead of the bundled corpora, for example licensed
 research data. Nothing from it is stored except the trained model, which is
 cached under a file name containing a short hash of your data, separate from the
-bundled-data models. **Do not share that model** if your data is restricted: its
+bundled-data models. Your data is used as it is: unlike the bundled corpora it is
+not class-balanced and no rows are dropped (apart from exact duplicates), so
+precision depends on your class ratio (with few depressed rows, a model that
+finds some of them still has low precision) and accuracy can look high just from
+predicting the bigger class. Training again on a changed file removes the older
+cached model for the same settings. **Do not share that model** if your data is restricted: its
 vocabulary can contain words from your text. See the
 [data card](src/moodcheck/research/data/README.md#bring-your-own-data).
 
@@ -235,8 +243,8 @@ Full details, sources, licensing and known biases:
 
 | Option         | Description                                                                 | Default |
 | -------------- | --------------------------------------------------------------------------- | ------- |
-| `--folds`      | Number of cross-validation folds (at least 2; fewer are used, and reported, if the data cannot support that many) | `5` |
-| `--all-models` | Evaluate every model, vectorizer and ngram combination in one table (about 15 seconds); cannot be combined with `--model`, `--vectorizer` or `--ngram` | off |
+| `--folds`      | Number of cross-validation folds (2 to 20; fewer are used, and reported, if the data cannot support that many) | `5` |
+| `--all-models` | Evaluate every model, vectorizer and ngram combination in one table (under a minute on a laptop); cannot be combined with `--model`, `--vectorizer` or `--ngram` | off |
 
 ## Roadmap
 

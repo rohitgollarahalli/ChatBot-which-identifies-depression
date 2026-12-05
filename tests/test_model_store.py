@@ -323,3 +323,43 @@ def test_user_model_is_rejected_for_other_data_or_when_edited(trained_user, tmp_
     with pytest.raises(ModelUnavailable, match="user_data_sha256"):
         load_model(CONFIG, tmp_path, sha)
     assert load_spy == []
+
+
+def _stem(suffix=""):
+    return f"{CONFIG.model}-{CONFIG.vectorizer}-{CONFIG.ngram}{suffix}"
+
+
+def test_saving_a_user_model_removes_older_user_models_of_the_same_config(trained_user, tmp_path):
+    old = _stem("-user-" + "0" * 12)
+    for ext in (".joblib", ".json"):
+        (tmp_path / f"{old}{ext}").write_text("old")
+    keep = [
+        "svm-tfidf-unigram-user-000000000000.joblib",
+        "notes-user-000000000000.joblib",
+        f"{_stem()}.joblib",
+        f"{_stem('-user-xyz')}.joblib",
+        f"{_stem('-user-' + '0' * 12)}.joblib.bak",
+    ]
+    for name in keep:
+        (tmp_path / name).write_text("keep")
+    removed: list = []
+    path = save_model(trained_user, tmp_path, removed=removed)
+    names = {p.name for p in tmp_path.iterdir()}
+    assert [p.name for p in removed] == [f"{old}.joblib"]
+    assert f"{old}.joblib" not in names and f"{old}.json" not in names
+    assert path.name in names
+    assert set(keep) <= names
+
+
+def test_saving_a_bundled_model_removes_nothing(trained, tmp_path):
+    (tmp_path / f"{_stem('-user-' + '0' * 12)}.joblib").write_text("user")
+    removed: list = []
+    save_model(trained, tmp_path, removed=removed)
+    assert removed == [] and len(list(tmp_path.glob("*-user-*"))) == 1
+
+
+def test_resaving_the_same_user_model_removes_nothing(trained_user, tmp_path):
+    save_model(trained_user, tmp_path)
+    removed: list = []
+    save_model(trained_user, tmp_path, removed=removed)
+    assert removed == [] and len(list(tmp_path.glob("*.joblib"))) == 1

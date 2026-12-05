@@ -6,12 +6,15 @@ import argparse
 import io
 import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from moodcheck import __version__
 from moodcheck.research.config import MODEL_NAMES, NGRAM_NAMES, VECTORIZER_NAMES, ModelConfig
 from moodcheck.research.corpus import UserDataError, UserFile, read_user_file
 from moodcheck.safety import CRISIS_MESSAGE, CRISIS_REMINDER, is_crisis
+
+MAX_FOLDS = 20
 
 RESEARCH_NOTE = (
     "Research mode is an educational exercise in text classification. It is not a "
@@ -49,6 +52,8 @@ def _folds(value: str) -> int:
         raise argparse.ArgumentTypeError(f"{value!r} is not a whole number") from None
     if folds < 2:
         raise argparse.ArgumentTypeError("must be at least 2")
+    if folds > MAX_FOLDS:
+        raise argparse.ArgumentTypeError(f"must be at most {MAX_FOLDS}")
     return folds
 
 
@@ -113,7 +118,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--all-models",
         action="store_true",
         help="Evaluate every model, vectorizer and ngram combination in one table "
-        "(takes a few minutes). Cannot be combined with --model, --vectorizer or --ngram.",
+        "(under a minute on a laptop). Cannot be combined with --model, --vectorizer or --ngram.",
     )
     return parser
 
@@ -178,14 +183,16 @@ def _train(config: ModelConfig, data: Path | None) -> int:
         f"trained on {trained.n_documents} documents; "
         "run `moodcheck research evaluate` for an honest estimate"
     )
+    removed: list[Path] = []
     try:
-        path = save_model(trained)
+        path = save_model(trained, removed=removed)
     except OSError as exc:
         _err(f"could not save the model: {exc}")
         return 1
     print(f"Model saved to {path}")
     if user_file is not None:
         print(_USER_MODEL_WARNING.format(path=path))
+        _say_removed(removed, print)
     return 0
 
 
@@ -195,6 +202,15 @@ _USER_MODEL_WARNING = (
     "For an honest estimate on your data, run `moodcheck research evaluate` with the same "
     "--data option."
 )
+
+
+def _say_removed(removed: list[Path], emit: Callable[[str], None]) -> None:
+    if removed:
+        count = len(removed)
+        emit(
+            f"Removed {count} older model{'s' if count != 1 else ''} trained on other versions "
+            "of data files with the same model settings."
+        )
 
 
 def _predict(file: Path, config: ModelConfig, data: Path | None) -> int:
@@ -229,10 +245,15 @@ def _predict(file: Path, config: ModelConfig, data: Path | None) -> int:
     except ModelUnavailable as exc:
         _err(f"{exc}; training a model now (this happens once).")
         trained = train(config, data_path=user_file)
+        removed: list[Path] = []
         try:
-            save_model(trained)
+            path = save_model(trained, removed=removed)
         except OSError as save_exc:
             _err(f"warning: could not save the model for next time: {save_exc}")
+        else:
+            if user_file is not None:
+                print(_USER_MODEL_WARNING.format(path=path), file=sys.stderr)
+                _say_removed(removed, _err)
 
     print(verdict_message(predict_text(text, trained), text))
     return 0

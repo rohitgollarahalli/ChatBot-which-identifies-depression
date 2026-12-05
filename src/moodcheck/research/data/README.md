@@ -145,7 +145,11 @@ Loaded by `moodcheck.research.probe.load_probe_sentences()`.
 The training, prediction and evaluation commands can use a researcher's own
 licensed data (for example DAIC-WOZ, PRIMATE or eRisk under signed agreements)
 without putting anything in this repository. With `--data PATH` only that file is
-used and the bundled corpora are not:
+used and the bundled corpora are not. Unlike the bundled corpora, your data is
+used as it is: it is not class-balanced and no rows are dropped (exact duplicates
+excepted), and the evaluation folds are stratified so both classes appear in each
+part. So precision depends on the class ratio in your file, and accuracy alone can
+look good just by favouring the bigger class:
 
 ```bash
 moodcheck research evaluate --data mydata.csv --model svm   # grouped k-fold estimate
@@ -176,9 +180,10 @@ duplicate names are rejected. Loading fails with `UserDataError` for a missing
 column, an unknown label, a row with too many or too few fields, a CSV parse error
 (such as an oversized field), an empty file or text, a file with only one class (or
 one that is empty after cleaning and removing duplicates), or a file that is not
-UTF-8. Because the file is meant for gated data, error messages never contain cell
-or header content; they give the expected header, a physical line number and, for
-a label that looks like a plain word, that word.
+UTF-8. Because the file is meant for gated data, error messages contain no cell
+or header content (beyond a near-miss label); they give the expected header, a physical line number and, for
+a label that is within two typos of `depressed` or `not_depressed`, that label
+(any other value is reported as "not shown").
 
 **Do not share models trained on gated data.** A trained model's vocabulary (the
 fitted vectorizer) can contain words and phrases from the training text, so such a
@@ -189,8 +194,11 @@ else `~/.cache/moodcheck`; `%LOCALAPPDATA%\moodcheck` on Windows) as
 `.json` file, separate from the bundled-data models. `train --data` prints the path.
 Treat these files with the same restrictions as the data (delete them when your
 agreement ends, never copy them off the machine) and check your data-use agreement
-before sharing one. The commands never print your text and their error messages
-contain no cell or header content.
+before sharing one. Training on a changed file saves a new model and deletes the
+older `-user-` models for the same model, vectorizer and ngram (the command says how
+many); bundled-data models and other files are never deleted. The commands never
+print your text, and error messages contain no cell or header content apart from a
+near-miss label (a typo of a real label) as described above.
 
 ## Known biases and why the classifier fails
 
@@ -231,7 +239,7 @@ contain no cell or header content.
 5. **Accuracy numbers mean little.** `moodcheck research evaluate` reports
    grouped, stratified 5-fold cross-validation (the vectorizer is fitted on each
    fold's training part only). For the bundled data, depressed-class accuracy is
-   about 0.65 to 0.70 and F1 about 0.61 to 0.67 for the SVM, naive Bayes and random
+   about 0.65 to 0.70 and F1 about 0.61 to 0.67 for the SVM, multinomial naive Bayes and random
    forest models (the README has the full table with dates and per-source recall).
    That measures how well the model separates these sources, not depression, and
    because the Reddit groups are paragraph-level, leakage is reduced, not

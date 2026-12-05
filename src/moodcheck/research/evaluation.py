@@ -24,7 +24,13 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import StratifiedGroupKFold
 
-from moodcheck.research.classifier import fit_pipeline, predict_text, prepare_dataset, train_on
+from moodcheck.research.classifier import (
+    EmptyVocabularyError,
+    fit_pipeline,
+    predict_text,
+    prepare_dataset,
+    train_on,
+)
 from moodcheck.research.config import (
     DEPRESSED_LABEL,
     MODEL_NAMES,
@@ -118,7 +124,9 @@ def _usable_splits(dataset: Dataset, folds: int) -> list[tuple[list[int], list[i
 
 
 def _choose_splits(dataset: Dataset, folds: int) -> list[tuple[list[int], list[int]]]:
-    for count in range(folds, 1, -1):
+    # More folds than distinct groups can never work, so do not walk down from, say, 1000.
+    start = min(folds, len(set(dataset.groups)))
+    for count in range(start, 1, -1):
         splits = _usable_splits(dataset, count)
         if splits is not None:
             return splits
@@ -141,12 +149,19 @@ def _evaluate_dataset(
     predicted: list[str] = [""] * len(documents)
     results: list[FoldResult] = []
     for number, (train, test) in enumerate(splits, start=1):
-        pipeline = fit_pipeline(
-            config,
-            [documents[i] for i in train],
-            [labels[i] for i in train],
-            user_data=user_data,
-        )
+        try:
+            pipeline = fit_pipeline(
+                config,
+                [documents[i] for i in train],
+                [labels[i] for i in train],
+                user_data=user_data,
+            )
+        except EmptyVocabularyError:
+            raise EvaluationError(
+                f"fold {number} of {len(splits)} could not be fitted: its training part was too "
+                "small (no word appears in at least 2 of its documents). The data needs more "
+                "documents, or try fewer --folds."
+            ) from None
         truth = [labels[i] for i in test]
         guess = list(pipeline.predict([documents[i] for i in test]))
         for i, label in zip(test, guess, strict=True):
@@ -180,7 +195,13 @@ def _evaluate_dataset(
             source_recall[source] = hits / len(rows)
 
     # The probe goes through predict_text, the same path users get.
-    trained = train_on(config, dataset, data_sha256)
+    try:
+        trained = train_on(config, dataset, data_sha256)
+    except EmptyVocabularyError:
+        raise EvaluationError(
+            "the model could not be fitted on all the data: no word appears in at least "
+            "2 documents. The data needs more documents."
+        ) from None
     probes = load_probe_sentences()
     false_positives = sum(predict_text(s, trained).label == DEPRESSED_LABEL for s in probes)
     return EvaluationReport(

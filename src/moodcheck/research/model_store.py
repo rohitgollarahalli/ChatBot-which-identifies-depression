@@ -12,10 +12,12 @@ refused, and the CLI never loads a model from an arbitrary path.
 
 from __future__ import annotations
 
+import glob
 import hashlib
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 from importlib import resources
@@ -123,8 +125,33 @@ def _atomic_write(path: Path, write: Any) -> None:
         raise
 
 
-def save_model(trained: TrainedModel, directory: Path | None = None) -> Path:
-    """Write the model and its sidecar atomically; returns the joblib path."""
+def _remove_older_user_models(model_file: Path, config: ModelConfig, removed: list[Path]) -> None:
+    """Delete other ``-user-<12 hex>`` models of the same config next to ``model_file``.
+
+    Only files named exactly like a user model of this config are touched, and only
+    regular files; bundled models and anything else in the directory stay.
+    """
+    prefix = f"{config.model}-{config.vectorizer}-{config.ngram}-user-"
+    pattern = re.compile(re.escape(prefix) + r"[0-9a-f]{12}")
+    for candidate in sorted(model_file.parent.glob(f"{glob.escape(prefix)}*.joblib")):
+        if candidate == model_file or not pattern.fullmatch(candidate.stem):
+            continue
+        if candidate.is_symlink() or not candidate.is_file():
+            continue
+        candidate.unlink(missing_ok=True)
+        candidate.with_suffix(".json").unlink(missing_ok=True)
+        removed.append(candidate)
+
+
+def save_model(
+    trained: TrainedModel, directory: Path | None = None, removed: list[Path] | None = None
+) -> Path:
+    """Write the model and its sidecar atomically; returns the joblib path.
+
+    Saving a model trained on user data deletes the older user-data models for the
+    same model, vectorizer and ngram (they belong to earlier versions of the file);
+    their paths are appended to ``removed`` if given. Bundled models are never removed.
+    """
     model_file, sidecar_file = model_paths(trained.config, directory, trained.data_sha256)
     model_file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     _check_private(model_file.parent)
@@ -143,6 +170,10 @@ def save_model(trained: TrainedModel, directory: Path | None = None) -> Path:
     # Model file first: a sidecar is only ever written for a complete model file.
     _atomic_write(model_file, lambda fh: fh.write(data))
     _atomic_write(sidecar_file, lambda fh: fh.write(json.dumps(stamp, indent=2).encode("utf-8")))
+    if trained.data_sha256 is not None:
+        _remove_older_user_models(
+            model_file, trained.config, removed if removed is not None else []
+        )
     return model_file
 
 

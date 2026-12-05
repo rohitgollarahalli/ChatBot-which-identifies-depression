@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Review fixes for the evaluation work: `--folds` accepts 2 to 20 and the fold search
+  starts at no more than the number of distinct groups (no more minutes-long runs for
+  `--folds 1000`); `research predict --data` prints the same do-not-share warning as
+  `train` when it saves a model; user data is no longer class-balanced, so no rows are
+  dropped (precision depends on your class ratio); saving a model for changed user data
+  removes the older `-user-` models for the same settings and says how many; a fold
+  that cannot be fitted is a clean exit-2 error naming the fold; unknown-label errors
+  echo only near-miss labels (within two edits of a real label).
 - `moodcheck research evaluate`: grouped, stratified k-fold cross-validation
   (`--folds`, default 5; fewer folds are used and reported when the data cannot
   support that many), with per-fold and mean±std accuracy, precision, recall and F1 of

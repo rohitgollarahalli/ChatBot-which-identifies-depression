@@ -172,13 +172,32 @@ def load_neutral_docs() -> list[str]:
 
 _REQUIRED_HEADER = "text,label[,group]"
 _ECHOABLE_LABEL = re.compile(r"^[A-Za-z_]{1,20}$")
+_NEAR_MISS_DISTANCE = 2
+
+
+def _edit_distance(a: str, b: str) -> int:
+    previous = list(range(len(b) + 1))
+    for i, ca in enumerate(a, start=1):
+        current = [i]
+        for j, cb in enumerate(b, start=1):
+            current.append(min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (ca != cb)))
+        previous = current
+    return previous[-1]
+
+
+def _is_near_miss_label(label: str) -> bool:
+    """A short word within 2 edits of a real label: a typo, so safe to show back."""
+    return bool(_ECHOABLE_LABEL.match(label)) and any(
+        _edit_distance(label, known) <= _NEAR_MISS_DISTANCE
+        for known in (DEPRESSED_LABEL, NOT_DEPRESSED_LABEL)
+    )
 
 
 def _user_records(user_file: UserFile) -> list[tuple[str, str, str]]:
     """(group, text, label) rows from a user CSV; raises UserDataError if invalid.
 
     The file is meant for gated clinical data, so no error message contains cell
-    or header content (only a label value that looks like a label, and line numbers).
+    or header content (only a label value within two typos of a real label, and line numbers).
     Header names are matched after ``strip().lower()``; label values are stripped
     but otherwise matched exactly. Line numbers are the physical line on which the
     record ends.
@@ -229,7 +248,7 @@ def _user_records(user_file: UserFile) -> list[tuple[str, str, str]]:
         if label not in (DEPRESSED_LABEL, NOT_DEPRESSED_LABEL):
             shown = (
                 repr(label)
-                if _ECHOABLE_LABEL.match(label)
+                if _is_near_miss_label(label)
                 else "an unrecognised label value (not shown)"
             )
             raise UserDataError(

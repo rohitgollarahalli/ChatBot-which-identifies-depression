@@ -2,7 +2,7 @@
 
 Each document is cleaned (see ``preprocessing``), vectorized with TF-IDF or
 counts over unigrams/bigrams and classified with one of several scikit-learn
-models. The two classes are balanced before training.
+models. The bundled corpora are class-balanced before training; user data is not.
 
 This is an educational exercise, not a screening tool: the "not depressed"
 corpus is happy-moment text, so the model largely tells happy writing from
@@ -49,6 +49,14 @@ MODELS: dict[str, Any] = {
         random_state=RANDOM_SEED,
     ),
 }
+
+
+class EmptyVocabularyError(ValueError):
+    """No word appears in enough documents to build a vocabulary."""
+
+
+class UserEmptyVocabularyError(EmptyVocabularyError, UserDataError):
+    """The same problem, in the user's own data."""
 
 
 @dataclass
@@ -99,7 +107,9 @@ def fit_pipeline(
         if "empty vocabulary" not in str(exc) and "no terms remain" not in str(exc):
             raise
         message = "no word appears in at least 2 documents, so there is nothing to learn from"
-        raise (UserDataError(message) if user_data else ValueError(message)) from None
+        raise (
+            UserEmptyVocabularyError(message) if user_data else EmptyVocabularyError(message)
+        ) from None
     return pipeline
 
 
@@ -108,7 +118,8 @@ def prepare_dataset(data_path: Path | str | UserFile | None = None) -> tuple[Dat
     user_file = None
     if data_path is not None:
         user_file = data_path if isinstance(data_path, UserFile) else read_user_file(data_path)
-    dataset = load_dataset(Preprocessor().clean, data_path=user_file)
+    # The bundled corpora are balanced; a user's data is used as it is, so no row is dropped.
+    dataset = load_dataset(Preprocessor().clean, balance=user_file is None, data_path=user_file)
     return dataset, user_file.sha256 if user_file else None
 
 

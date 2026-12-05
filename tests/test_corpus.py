@@ -143,7 +143,7 @@ def test_user_csv_balance_downsamples(tmp_path):
         ("label,other\ndepressed,b\n", "text"),
         ("", "empty"),
         ("text,label\n", "no rows"),
-        ("text,label\na,sad\nb,depressed\n", "sad"),
+        ("text,label\na,depresed\nb,depressed\n", "depresed"),
         ("text,label\na,depressed\nb,depressed\n", "both classes"),
         ("text,label\n,depressed\nb,not_depressed\n", "text"),
         (b"text,label\n\xff\xfe,depressed\n", "UTF-8"),
@@ -205,8 +205,12 @@ def test_missing_columns_message_never_shows_header_values(tmp_path):
 
 
 def test_unknown_label_is_echoed_only_when_it_looks_like_a_label(tmp_path):
-    assert "'sad'" in _error(tmp_path, "text,label\na,sad\nb,depressed\n")
-    for label in (f"{SECRET} is my diagnosis!", "x" * 21, "dep ressed", "dépressed"):
+    assert "'depresed'" in _error(tmp_path, "text,label\na,depresed\nb,depressed\n")
+    assert "'Depressed'" in _error(tmp_path, "text,label\na,Depressed\nb,not_depressed\n")
+    for label in (
+        *("sad", "happy", "dpresd", "ndepresd", "x" * 21, "dep ressed", "dépressed"),
+        f"{SECRET} is my diagnosis!",
+    ):
         message = _error(tmp_path, f'text,label\na,"{label}"\nb,depressed\n')
         assert "not shown" in message
 
@@ -316,3 +320,15 @@ def test_user_file_is_read_once_and_hash_matches_the_parsed_bytes(tmp_path):
     import hashlib
 
     assert user_file.sha256 == hashlib.sha256(user_file.raw).hexdigest()
+
+
+def test_user_data_is_not_balanced_by_prepare_dataset(tmp_path):
+    from moodcheck.research.classifier import prepare_dataset
+
+    words = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india"]
+    rows = "".join(f"sad {w} here,depressed\n" for w in words[:3])
+    rows += "".join(f"nice {w} there,not_depressed\n" for w in words)
+    dataset, sha = prepare_dataset(_write(tmp_path, "text,label\n" + rows))
+    assert sha is not None
+    assert dataset.labels.count("depressed") == 3
+    assert dataset.labels.count("not_depressed") == 9
