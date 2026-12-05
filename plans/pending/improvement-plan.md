@@ -86,6 +86,7 @@ shows crisis resources; results screen shows next steps.
 
 #### Step 2.3: Flow (S)
 - Conversation → offer the check-in → results + guidance → optional save. Works in CLI.
+- Progress: optional save done (`checkin --save`, encrypted history in `moodcheck.vault`).
 - Blocked by: 2.1, 2.2
 
 ### Phase 3: Make the research mode honest (S–M)
@@ -166,3 +167,4 @@ What it will never do: claim to be HIPAA compliant or certified.
 | 3 Honest research mode | done |
 | 4 Conversation | done |
 | 5 Interface | not started |
+| Privacy & encrypted history | done |

@@ -17,6 +17,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   removes the older `-user-` models for the same settings and says how many; a fold
   that cannot be fitted is a clean exit-2 error naming the fold; unknown-label errors
   echo only near-miss labels (within two edits of a real label).
+- `moodcheck checkin --save`: after the results, offer to save them to an encrypted,
+  passphrase-protected local history (`history.mcv` in `$MOODCHECK_DATA_DIR` or the
+  platform's data directory, directory 0700, file 0600 on Linux and macOS; on Windows the
+  mode and ownership checks are not done and protection relies on the default `%APPDATA%`
+  permissions). AES-256-GCM with the header as
+  authenticated data, key from Argon2id (scrypt fallback), fresh nonce per write, atomic
+  writes. Only results are stored, never chat text. No passphrase recovery. New dependency:
+  `cryptography>=44`.
+- `moodcheck history show|export|passphrase|delete`: a dated list and text trend (with the
+  crisis line if any result reported self-harm), a new plaintext JSON export, passphrase
+  change with a new salt, and deletion (overwrite once, fsync, unlink). Passphrases are only
+  read from a no-echo prompt.
+- History hardening (review fixes, before first release): passphrases are only asked for
+  when input is an interactive terminal (otherwise moodcheck refuses), and Ctrl-C or end of
+  input at any prompt leaves cleanly ("Nothing was saved."); file-system errors are
+  reported as short messages instead of tracebacks; saves take an exclusive lock and
+  re-read the file, so two commands keep each other's results, and creating a history never
+  replaces an existing file; the encryption key and the key check use separate HKDF-SHA256
+  subkeys; key-derivation settings in a file are capped (Argon2id: 10 passes, 8 lanes,
+  512 MiB; scrypt: n 2^18, r 8, p 4); a wrong passphrase and edited key settings give one
+  message saying so; `MOODCHECK_DATA_DIR` must be absolute; an existing directory that other
+  users can read is refused (with a `chmod 700` hint) instead of being changed; `history
+  delete` also wipes stale temp files and the lock file, removes the directory only if it is
+  named `moodcheck` and empty, and says "Deleted." only once the file is gone; passphrases
+  need 8 characters that are not spaces; leaving a check-in at any point (including during
+  the PHQ-9 after a PHQ-2) no longer offers to save. The docs now state that rollback,
+  deletion and substitution are not detected, that earlier versions' blocks and backups can
+  remain on disk after `delete` or a passphrase change, and the Windows limits; the
+  HIPAA notes were corrected (NPRM status sources, FTC rule scope, `chat --engine ollama`
+  transmission, the full Safe Harbor identifier list).
+- `docs/privacy.md` (what is stored where, the threat model, how to delete everything) and
+  `docs/clinical-deployment.md` (why moodcheck is not HIPAA compliant or certified, and which
+  Security Rule safeguards an operator must add).
+
 - `moodcheck checkin [--measure phq9|gad7|phq2] [--country CC]`: the PHQ-9 (default),
   GAD-7 or PHQ-2 with the published wording, scoring and severity bands, a plain-language
   meaning and next step per band, self-care points paraphrased from NHS and NIMH pages

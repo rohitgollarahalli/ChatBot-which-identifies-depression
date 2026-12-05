@@ -1,0 +1,105 @@
+# Privacy: what moodcheck stores, where, and how to remove it
+
+moodcheck runs on your computer. It has no accounts, no server of its own, no telemetry
+and no analytics. This page lists everything it can write to disk and every network
+connection it can make.
+
+## What is stored, per feature
+
+| Feature | Stored by default | If you opt in | Where, and in what form |
+| --- | --- | --- | --- |
+| `moodcheck chat` | Nothing | `--save PATH`: what you typed, one message per line | The path you give. Plain text, not encrypted, created readable only by you (mode 0600). Never overwrites an existing file. Nothing is saved if you typed fewer than 31 words. |
+| `moodcheck checkin` | Nothing | `--save`: the result (measure, UTC time, your answers, total, band label, whether item 9 was above zero, the difficulty answer) | `history.mcv` in the data directory (below). Encrypted with a passphrase you choose. No chat text is ever put in it. |
+| `moodcheck history ...` | Nothing new | `export OUT` writes a new plaintext JSON file | Only the file you name; it is not encrypted. |
+| `moodcheck research ...` | A trained model and a small JSON file describing it | Same, trained on `--data` if you pass your own CSV | The cache directory (below). Models hold learned word weights, not your documents, but a model trained on your own CSV can contain words and phrases from it: do not share it unless your data agreement allows it. |
+| `moodcheck chat --engine ollama` | Nothing on disk | — | Your messages and the last six exchanges are sent to the Ollama server, which must be on this computer (loopback address, checked before every request) unless you pass `--allow-remote-llm` (https only). moodcheck keeps the conversation in memory only; what the Ollama server itself logs is up to its own settings. No cloud APIs. |
+
+Without `--save`, a check-in or chat writes nothing to disk. Quitting, Ctrl-C and end of
+input also leave nothing behind.
+
+## Network use
+
+- No telemetry, no analytics, no update checks, no crash reports.
+- The only network use is a one-time download of NLTK's small `stopwords` list the first
+  time research mode runs. If it fails, a built-in shorter list is used. The download
+  sends no text of yours.
+- With `--engine ollama`, messages go to the Ollama server on this computer. Proxy
+  settings are ignored and redirects are refused, so they cannot be sent elsewhere by
+  accident. A server on another computer needs `--allow-remote-llm` and https.
+
+## Where the files are
+
+- Data directory (check-in history): `$MOODCHECK_DATA_DIR` if set; otherwise
+  `$XDG_DATA_HOME/moodcheck` or `~/.local/share/moodcheck` on Linux,
+  `~/Library/Application Support/moodcheck` on macOS, `%APPDATA%\moodcheck` on Windows.
+  `MOODCHECK_DATA_DIR` must be an absolute path. A directory moodcheck creates is readable
+  only by you (0700). An existing one is never changed: moodcheck refuses to use it if it is
+  a symbolic link, belongs to another user, or other users can read it (it tells you to run
+  `chmod 700`). These mode and ownership checks exist on Linux and macOS only. On Windows
+  they are not done: protection relies on the default permissions of your user profile
+  folder (`%APPDATA%`), so keep the directory inside your profile.
+- Cache directory (research models): `$XDG_CACHE_HOME/moodcheck` or `~/.cache/moodcheck`
+  (`%LOCALAPPDATA%\moodcheck` on Windows).
+- Transcripts: wherever you told `chat --save` to put them.
+
+## How the history is protected
+
+The history file starts with a small readable header (format version, key-derivation
+method and settings, salt, nonce), followed by the encrypted records. The key comes from
+your passphrase with Argon2id
+([`cryptography` docs](https://cryptography.io/en/latest/hazmat/primitives/key-derivation-functions/)),
+using the second recommended setting of
+[RFC 9106, section 4](https://www.rfc-editor.org/rfc/rfc9106#section-4)
+(16-byte salt, 32-byte key, 3 iterations, 4 lanes, 64 MiB of memory). If the system's
+OpenSSL lacks Argon2id, scrypt is used (n=2^17, r=8, p=1) and the header says so. The
+data is encrypted with AES-256-GCM
+([docs](https://cryptography.io/en/latest/hazmat/primitives/aead/)); the header is
+authenticated, so editing the file is detected. A second key, split from the first with
+HKDF-SHA256, is used for the quick wrong-passphrase check, so a header edit and a wrong
+passphrase give the same message. Each write uses a fresh random nonce and replaces the
+file atomically; writes take a lock so two moodcheck commands do not lose each other's
+results. A file that cannot be decrypted is never overwritten.
+
+- Passphrases (at least 8 characters that are not spaces) are typed at a prompt that does
+  not echo, and only when input is an interactive terminal; otherwise moodcheck refuses.
+  They are never accepted on the command line or from environment variables, so they do not
+  end up in shell history or process lists.
+- **There is no recovery.** If you forget the passphrase, nobody can read the history.
+
+## Threat model, in plain words
+
+It protects against: someone who copies or finds the history file (a lost laptop, a backup
+or cloud-sync folder, a shared computer's disk) and does not know your passphrase.
+
+It does not protect against:
+
+- Rollback, deletion or substitution. Tamper detection covers edits to the file. It does
+  not notice someone putting back an older copy of the file, deleting it, or swapping in a
+  different history made with the same passphrase.
+- Malware, or another person, on your computer while it is unlocked or while you are
+  typing the passphrase.
+- A weak or reused passphrase. Argon2id slows guessing; it cannot save a guessable
+  passphrase. Use a long one.
+- Someone who watches you or has your passphrase.
+- Copies that already exist: the plaintext export, the screen, terminal scrollback, and
+  `chat --save` transcripts, which are not encrypted.
+- Anyone learning that a history file exists, its size, or when it was last changed.
+
+## Delete everything
+
+```bash
+moodcheck history delete              # asks you to type DELETE; --yes skips the question
+rm -r ~/.cache/moodcheck              # research models (path as above for your system)
+rm ~/talk.txt                         # any transcript you saved, and any history export
+```
+
+`history delete` overwrites the file once with random bytes, flushes it to disk, removes
+it, and removes the directory if it is empty. That does not guarantee the old bytes are
+gone: every save writes a new file, so blocks of earlier versions can stay on disk until the
+file system reuses them, and SSDs, journaling and snapshot file systems, and backups can keep
+copies. `history delete` and a passphrase change cannot remove those. Full-disk encryption is
+the dependable protection. To remove the program itself, run
+`pip uninstall moodcheck`.
+
+moodcheck is not a medical device, and a saved score is a screening result, not a diagnosis.
+For the regulated-setting view, see [clinical-deployment.md](clinical-deployment.md).
