@@ -7,6 +7,7 @@ import pytest
 
 from moodcheck import cli
 from moodcheck.research import classifier
+from moodcheck.research.config import ModelConfig
 from moodcheck.safety import CRISIS_MESSAGE, CRISIS_REMINDER, DISCLAIMER
 from moodcheck.storage import TRANSCRIPT_HEADER
 
@@ -153,11 +154,12 @@ def test_predict_retrains_when_model_is_stale(tmp_path, capsys, isolated_cache):
     assert "hash mismatch" in capsys.readouterr().err
 
 
-def test_train_prints_report_and_saves(capsys, isolated_cache):
+def test_train_reports_document_count_not_a_score_and_saves(capsys, isolated_cache):
     assert cli.main(["research", "train", "--model", "multinomial_nb"]) == 0
     out = capsys.readouterr().out
-    assert out.startswith("Accuracy: ")
-    assert "precision" in out
+    assert out.startswith("trained on 840 documents; run `moodcheck research evaluate`")
+    assert "honest estimate" in out
+    assert "Accuracy" not in out and "precision" not in out
     assert (isolated_cache / "moodcheck" / "multinomial_nb-tfidf-unigram.json").exists()
 
 
@@ -293,3 +295,174 @@ def test_predict_catches_crisis_phrase_split_across_lines(tmp_path, capsys):
     path.write_text("the bus was late\nI want to\ndie\n")
     assert cli.main(["research", "predict", str(path)]) == 0
     assert CRISIS_MESSAGE in capsys.readouterr().out
+
+
+def _write_csv(tmp_path, name="mine.csv"):
+    names = [
+        *("alpha", "bravo", "charlie", "delta", "echo", "foxtrot"),
+        *("golf", "hotel", "india", "juliet", "kilo", "lima"),
+    ]
+    rows = ["text,label,group"]
+    for i, word in enumerate(names):
+        rows.append(f"i feel sad and alone with {word},depressed,d{i}")
+        rows.append(f"we had a nice walk and lunch with {word},not_depressed,n{i}")
+    path = tmp_path / name
+    path.write_text("\n".join(rows) + "\n")
+    return path
+
+
+def test_evaluate_prints_a_report(capsys):
+    assert cli.main(["research", "evaluate", "--model", "multinomial_nb", "--folds", "3"]) == 0
+    out = capsys.readouterr().out
+    assert "3-fold" in out
+    assert "not whether anyone is depressed" in out
+    assert "Neutral probe" in out
+
+
+def test_evaluate_rejects_bad_fold_counts(capsys):
+    for value in ("1", "x"):
+        with pytest.raises(SystemExit) as exc:
+            cli.main(["research", "evaluate", "--folds", value])
+        assert exc.value.code == 2
+
+
+def test_evaluate_all_models_cannot_be_mixed_with_model_options(capsys):
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["research", "evaluate", "--all-models", "--model", "svm"])
+    assert exc.value.code == 2
+    assert "cannot be combined" in capsys.readouterr().err
+
+
+def test_evaluate_all_models_prints_a_table(capsys, monkeypatch):
+    from moodcheck.research import evaluation
+
+    monkeypatch.setattr(
+        evaluation, "all_configs", lambda: [ModelConfig("multinomial_nb"), ModelConfig("svm")]
+    )
+    assert cli.main(["research", "evaluate", "--all-models", "--folds", "2"]) == 0
+    out = capsys.readouterr().out
+    assert "multinomial_nb" in out and "svm" in out and "probe FP" in out
+
+
+def test_byod_train_predict_round_trip(tmp_path, capsys, isolated_cache):
+    data = _write_csv(tmp_path)
+    text = tmp_path / "t.txt"
+    text.write_text("We had a nice walk.")
+    base = ["--model", "multinomial_nb", "--vectorizer", "count"]
+
+    assert cli.main(["research", "train", *base, "--data", str(data)]) == 0
+    out = capsys.readouterr().out
+    assert "trained on 24 documents" in out
+    assert "do not share it" in out
+    files = sorted(p.name for p in (isolated_cache / "moodcheck").glob("*.joblib"))
+    assert len(files) == 1 and "-user-" in files[0]
+
+    assert cli.main(["research", "predict", str(text), *base, "--data", str(data)]) == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""  # the saved user model was reused
+    assert "The model's guess" in captured.out
+
+    # Without --data the bundled model is separate and trained separately.
+    assert cli.main(["research", "predict", str(text), *base]) == 0
+    assert "training a model now" in capsys.readouterr().err
+    assert len(list((isolated_cache / "moodcheck").glob("*.joblib"))) == 2
+
+
+def test_byod_changed_file_gets_a_new_model(tmp_path, capsys, isolated_cache):
+    data = _write_csv(tmp_path)
+    text = tmp_path / "t.txt"
+    text.write_text("We had a nice walk.")
+    argv = ["research", "predict", str(text), "--model", "multinomial_nb", "--data", str(data)]
+    cli.main(argv)
+    data.write_text(data.read_text() + "we went to the market with mike,not_depressed,n99\n")
+    capsys.readouterr()
+    assert cli.main(argv) == 0
+    assert "training a model now" in capsys.readouterr().err
+    # the older user model for the same settings was pruned
+    assert len(list((isolated_cache / "moodcheck").glob("*-user-*.joblib"))) == 1
+
+
+@pytest.mark.parametrize("command", ["train", "evaluate"])
+def test_invalid_user_data_is_a_clean_error(tmp_path, capsys, command):
+    bad = tmp_path / "bad.csv"
+    bad.write_text("text,label\nSECRET CONTENT,maybe\n")
+    assert cli.main(["research", command, "--data", str(bad)]) == 2
+    captured = capsys.readouterr()
+    assert captured.err.startswith("moodcheck: ")
+    assert "Traceback" not in captured.err
+    assert "SECRET CONTENT" not in captured.out + captured.err
+    assert captured.out == ""
+
+
+def test_predict_with_missing_user_data_is_a_clean_error(tmp_path, capsys):
+    text = tmp_path / "t.txt"
+    text.write_text("We had a nice walk.")
+    assert cli.main(["research", "predict", str(text), "--data", str(tmp_path / "no.csv")]) == 2
+    assert "not found" in capsys.readouterr().err
+
+
+def test_predict_crisis_screen_comes_before_user_data(tmp_path, capsys):
+    text = tmp_path / "t.txt"
+    text.write_text("I want to kill myself.")
+    assert cli.main(["research", "predict", str(text), "--data", str(tmp_path / "no.csv")]) == 0
+    assert capsys.readouterr().out.strip() == CRISIS_MESSAGE
+
+
+def test_evaluate_rejects_too_many_folds(capsys):
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["research", "evaluate", "--folds", "21"])
+    assert exc.value.code == 2
+    assert "at most 20" in capsys.readouterr().err
+    args = cli.build_parser().parse_args(["research", "evaluate", "--folds", "20"])
+    assert args.folds == 20
+
+
+def test_predict_with_user_data_warns_about_the_saved_model(tmp_path, capsys, isolated_cache):
+    data = _write_csv(tmp_path)
+    text = tmp_path / "t.txt"
+    text.write_text("We had a nice walk.")
+    argv = ["research", "predict", str(text), "--model", "multinomial_nb", "--data", str(data)]
+    assert cli.main(argv) == 0
+    captured = capsys.readouterr()
+    assert "do not share it" in captured.err
+    saved = next((isolated_cache / "moodcheck").glob("*.joblib"))
+    assert str(saved) in captured.err
+    assert "The model's guess" in captured.out
+
+
+def test_train_on_changed_user_data_reports_removed_old_models(tmp_path, capsys, isolated_cache):
+    data = _write_csv(tmp_path)
+    argv = ["research", "train", "--model", "multinomial_nb", "--data", str(data)]
+    assert cli.main(argv) == 0
+    assert "removed" not in capsys.readouterr().out.lower()
+    data.write_text(data.read_text() + "we went to the market with mike,not_depressed,n99\n")
+    assert cli.main(argv) == 0
+    assert "Removed 1 older" in capsys.readouterr().out
+    assert len(list((isolated_cache / "moodcheck").glob("*-user-*.joblib"))) == 1
+
+
+def test_evaluate_fold_failure_is_a_clean_error_for_user_data(tmp_path, capsys):
+    rows = ["text,label,group"]
+    for i in range(8):
+        rows.append(f"sad{chr(97 + i) * 3}x,depressed,d{i}")
+        rows.append(f"nice{chr(97 + i) * 3}x,not_depressed,n{i}")
+    path = tmp_path / "u.csv"
+    path.write_text("\n".join(rows) + "\n")
+    assert cli.main(["research", "evaluate", "--folds", "2", "--data", str(path)]) == 2
+    captured = capsys.readouterr()
+    assert "too small" in captured.err and "Traceback" not in captured.err
+    assert "sadaaax" not in captured.err
+    assert captured.out == ""
+
+
+def test_evaluate_fold_failure_is_a_clean_error_for_bundled_data(capsys, monkeypatch):
+    from moodcheck.research import evaluation
+    from moodcheck.research.classifier import EmptyVocabularyError
+
+    def boom(*args, **kwargs):
+        raise EmptyVocabularyError("no word appears in at least 2 documents")
+
+    monkeypatch.setattr(evaluation, "fit_pipeline", boom)
+    assert cli.main(["research", "evaluate", "--model", "multinomial_nb"]) == 2
+    err = capsys.readouterr().err
+    assert "fold 1" in err.lower() and "Traceback" not in err

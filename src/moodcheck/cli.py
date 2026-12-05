@@ -6,11 +6,15 @@ import argparse
 import io
 import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from moodcheck import __version__
 from moodcheck.research.config import MODEL_NAMES, NGRAM_NAMES, VECTORIZER_NAMES, ModelConfig
+from moodcheck.research.corpus import UserDataError, UserFile, read_user_file
 from moodcheck.safety import CRISIS_MESSAGE, CRISIS_REMINDER, is_crisis
+
+MAX_FOLDS = 20
 
 RESEARCH_NOTE = (
     "Research mode is an educational exercise in text classification. It is not a "
@@ -22,10 +26,35 @@ def _err(message: str) -> None:
     print(f"moodcheck: {message}", file=sys.stderr)
 
 
-def _add_model_options(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--model", choices=MODEL_NAMES, default="svm")
-    parser.add_argument("--vectorizer", choices=VECTORIZER_NAMES, default="tfidf")
-    parser.add_argument("--ngram", choices=NGRAM_NAMES, default="unigram")
+def _add_model_options(parser: argparse.ArgumentParser, default: bool = True) -> None:
+    parser.add_argument("--model", choices=MODEL_NAMES, default="svm" if default else None)
+    parser.add_argument(
+        "--vectorizer", choices=VECTORIZER_NAMES, default="tfidf" if default else None
+    )
+    parser.add_argument("--ngram", choices=NGRAM_NAMES, default="unigram" if default else None)
+
+
+def _add_data_option(parser: argparse.ArgumentParser, what: str) -> None:
+    parser.add_argument(
+        "--data",
+        type=Path,
+        metavar="PATH",
+        help=f"{what} your own CSV (columns text, label[, group]) instead of the bundled "
+        "corpora. Models trained on it are cached under a separate name and must not be "
+        "shared if the data is restricted.",
+    )
+
+
+def _folds(value: str) -> int:
+    try:
+        folds = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{value!r} is not a whole number") from None
+    if folds < 2:
+        raise argparse.ArgumentTypeError("must be at least 2")
+    if folds > MAX_FOLDS:
+        raise argparse.ArgumentTypeError(f"must be at most {MAX_FOLDS}")
+    return folds
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -53,10 +82,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     train = research_commands.add_parser(
         "train",
-        help="Train the classifier, save it and print its evaluation.",
+        help="Train the classifier on all the data and save it.",
         description=RESEARCH_NOTE,
     )
     _add_model_options(train)
+    _add_data_option(train, "Train on")
 
     predict = research_commands.add_parser(
         "predict",
@@ -65,6 +95,31 @@ def build_parser() -> argparse.ArgumentParser:
     )
     predict.add_argument("file", type=Path, help="Text file to classify.")
     _add_model_options(predict)
+    _add_data_option(predict, "Use a model trained on")
+
+    evaluate = research_commands.add_parser(
+        "evaluate",
+        help="Cross-validate the classifier and report precision, recall, F1 and a neutral probe.",
+        description=RESEARCH_NOTE
+        + " The numbers measure how well a model separates these sources of text, "
+        "not whether anyone is depressed.",
+    )
+    _add_model_options(evaluate, default=False)
+    _add_data_option(evaluate, "Evaluate on")
+    evaluate.add_argument(
+        "--folds",
+        type=_folds,
+        default=5,
+        metavar="N",
+        help="Number of cross-validation folds (default 5; fewer are used if the data "
+        "cannot support that many).",
+    )
+    evaluate.add_argument(
+        "--all-models",
+        action="store_true",
+        help="Evaluate every model, vectorizer and ngram combination in one table "
+        "(under a minute on a laptop). Cannot be combined with --model, --vectorizer or --ngram.",
+    )
     return parser
 
 
@@ -113,23 +168,52 @@ def _chat(save: Path | None) -> int:
     return 0
 
 
-def _train(config: ModelConfig) -> int:
+def _read_user_file(data: Path | None) -> UserFile | None:
+    """Read the user's CSV once; the same bytes are then hashed, parsed and trained on."""
+    return None if data is None else read_user_file(data)
+
+
+def _train(config: ModelConfig, data: Path | None) -> int:
     from moodcheck.research.classifier import train
     from moodcheck.research.model_store import save_model
 
-    trained = train(config)
-    print(f"Accuracy: {trained.accuracy:.3f}")
-    print(trained.report)
+    user_file = _read_user_file(data)
+    trained = train(config, data_path=user_file)
+    print(
+        f"trained on {trained.n_documents} documents; "
+        "run `moodcheck research evaluate` for an honest estimate"
+    )
+    removed: list[Path] = []
     try:
-        path = save_model(trained)
+        path = save_model(trained, removed=removed)
     except OSError as exc:
         _err(f"could not save the model: {exc}")
         return 1
     print(f"Model saved to {path}")
+    if user_file is not None:
+        print(_USER_MODEL_WARNING.format(path=path))
+        _say_removed(removed, print)
     return 0
 
 
-def _predict(file: Path, config: ModelConfig) -> int:
+_USER_MODEL_WARNING = (
+    "This model was trained on your own data. Its vocabulary can contain words and phrases "
+    "from that data, so do not share it unless your data-use agreement allows it: {path}\n"
+    "For an honest estimate on your data, run `moodcheck research evaluate` with the same "
+    "--data option."
+)
+
+
+def _say_removed(removed: list[Path], emit: Callable[[str], None]) -> None:
+    if removed:
+        count = len(removed)
+        emit(
+            f"Removed {count} older model{'s' if count != 1 else ''} trained on other versions "
+            "of data files with the same model settings."
+        )
+
+
+def _predict(file: Path, config: ModelConfig, data: Path | None) -> int:
     try:
         text = file.read_bytes().decode("utf-8-sig")
         if "\0" in text:  # UTF-16/32 without a BOM can decode as UTF-8 with NULs
@@ -154,25 +238,69 @@ def _predict(file: Path, config: ModelConfig) -> int:
     from moodcheck.research.classifier import predict_text, train, verdict_message
     from moodcheck.research.model_store import ModelUnavailable, load_model, save_model
 
+    user_file = _read_user_file(data)
+    sha = user_file.sha256 if user_file else None
     try:
-        trained = load_model(config)
+        trained = load_model(config, data_sha256=sha)
     except ModelUnavailable as exc:
         _err(f"{exc}; training a model now (this happens once).")
-        trained = train(config)
+        trained = train(config, data_path=user_file)
+        removed: list[Path] = []
         try:
-            save_model(trained)
+            path = save_model(trained, removed=removed)
         except OSError as save_exc:
             _err(f"warning: could not save the model for next time: {save_exc}")
+        else:
+            if user_file is not None:
+                print(_USER_MODEL_WARNING.format(path=path), file=sys.stderr)
+                _say_removed(removed, _err)
 
     print(verdict_message(predict_text(text, trained), text))
     return 0
 
 
+def _evaluate(args: argparse.Namespace) -> int:
+    from moodcheck.research.evaluation import (
+        EvaluationError,
+        evaluate,
+        evaluate_all,
+        format_report,
+        format_table,
+    )
+
+    user_file = _read_user_file(args.data)
+    try:
+        if args.all_models:
+            print(format_table(evaluate_all(data_path=user_file, folds=args.folds)))
+        else:
+            config = ModelConfig(
+                args.model or "svm", args.vectorizer or "tfidf", args.ngram or "unigram"
+            )
+            print(format_report(evaluate(config, data_path=user_file, folds=args.folds)))
+    except EvaluationError as exc:
+        _err(str(exc))
+        return 2
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
     if args.command == "chat":
         return _chat(args.save)
-    config = ModelConfig(args.model, args.vectorizer, args.ngram)
-    if args.research_command == "train":
-        return _train(config)
-    return _predict(args.file, config)
+    if (
+        args.research_command == "evaluate"
+        and args.all_models
+        and (args.model or args.vectorizer or args.ngram)
+    ):
+        parser.error("--all-models cannot be combined with --model, --vectorizer or --ngram")
+    try:
+        if args.research_command == "evaluate":
+            return _evaluate(args)
+        config = ModelConfig(args.model, args.vectorizer, args.ngram)
+        if args.research_command == "train":
+            return _train(config, args.data)
+        return _predict(args.file, config, args.data)
+    except UserDataError as exc:
+        _err(str(exc))
+        return 2

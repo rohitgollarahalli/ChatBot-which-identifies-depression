@@ -163,6 +163,6 @@ What it will never do: claim to be HIPAA compliant or certified.
 | 0 Safety | done |
 | 1 Repo + architecture | done |
 | 2 PHQ-9 + guidance | not started |
-| 3 Honest research mode | not started |
+| 3 Honest research mode | done |
 | 4 Conversation | not started |
 | 5 Interface | not started |

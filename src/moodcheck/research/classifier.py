@@ -2,7 +2,7 @@
 
 Each document is cleaned (see ``preprocessing``), vectorized with TF-IDF or
 counts over unigrams/bigrams and classified with one of several scikit-learn
-models. The two classes are balanced before training.
+models. The bundled corpora are class-balanced before training; user data is not.
 
 This is an educational exercise, not a screening tool: the "not depressed"
 corpus is happy-moment text, so the model largely tells happy writing from
@@ -12,18 +12,26 @@ sad writing.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
-from sklearn.metrics import accuracy_score, classification_report
-from sklearn.model_selection import train_test_split
 from sklearn.naive_bayes import GaussianNB, MultinomialNB
 from sklearn.neural_network import MLPClassifier
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import FunctionTransformer
 from sklearn.svm import SVC
 
 from moodcheck.research.config import DEPRESSED_LABEL, NOT_DEPRESSED_LABEL, ModelConfig
-from moodcheck.research.corpus import RANDOM_SEED, load_dataset
+from moodcheck.research.corpus import (
+    RANDOM_SEED,
+    Dataset,
+    UserDataError,
+    UserFile,
+    load_dataset,
+    read_user_file,
+)
 from moodcheck.research.preprocessing import Preprocessor
 from moodcheck.research.units import split_units
 from moodcheck.safety import CRISIS_MESSAGE, DISCLAIMER, RESEARCH_NOTE, is_crisis
@@ -43,14 +51,23 @@ MODELS: dict[str, Any] = {
 }
 
 
+class EmptyVocabularyError(ValueError):
+    """No word appears in enough documents to build a vocabulary."""
+
+
+class UserEmptyVocabularyError(EmptyVocabularyError, UserDataError):
+    """The same problem, in the user's own data."""
+
+
 @dataclass
 class TrainedModel:
-    model: Any
-    vectorizer: Any
+    """A fitted pipeline (vectorizer, optional dense step, classifier) and what made it."""
+
+    pipeline: Pipeline
     config: ModelConfig
     preprocessing_fingerprint: str
-    report: str
-    accuracy: float
+    n_documents: int
+    data_sha256: str | None = None  # hash of the user's CSV; None for the bundled corpora
 
 
 def build_vectorizer(kind: str, ngram: str) -> Any:
@@ -62,37 +79,70 @@ def build_vectorizer(kind: str, ngram: str) -> Any:
     raise ValueError(f"Unknown vectorizer: {kind}")
 
 
-def _features(trained_config: ModelConfig, matrix: Any) -> Any:
-    # GaussianNB cannot take sparse input; the other models can.
-    return matrix.toarray() if trained_config.model == "gaussian_nb" else matrix
+def _to_dense(matrix: Any) -> Any:
+    return matrix.toarray()
 
 
-def train(config: ModelConfig, *, test_size: float = 0.2) -> TrainedModel:
-    """Train on the bundled corpora and evaluate on a stratified hold-out split."""
-    preprocess = Preprocessor()
-    dataset = load_dataset(preprocess.clean)
-    documents, labels = dataset.documents, dataset.labels
+def build_pipeline(config: ModelConfig) -> Pipeline:
+    """An unfitted pipeline, so the vectorizer only ever sees the data it is fitted on."""
+    steps: list[tuple[str, Any]] = [
+        ("vectorizer", build_vectorizer(config.vectorizer, config.ngram))
+    ]
+    if config.model == "gaussian_nb":
+        # GaussianNB cannot take sparse input; the other models can.
+        steps.append(("dense", FunctionTransformer(_to_dense, accept_sparse=True)))
+    steps.append(("model", MODELS[config.model]()))
+    return Pipeline(steps)
 
-    # Known leak (Phase 3): the vectorizer is fitted on all documents, including
-    # the hold-out split, so the reported accuracy is slightly optimistic.
-    vectorizer = build_vectorizer(config.vectorizer, config.ngram)
-    features = _features(config, vectorizer.fit_transform(documents))
 
-    x_train, x_test, y_train, y_test = train_test_split(
-        features, labels, test_size=test_size, random_state=RANDOM_SEED, stratify=labels
+def fit_pipeline(
+    config: ModelConfig, documents: list[str], labels: list[str], *, user_data: bool = False
+) -> Pipeline:
+    """Fit a fresh pipeline; a vocabulary-less corpus is reported as a data error."""
+    pipeline = build_pipeline(config)
+    try:
+        pipeline.fit(documents, labels)
+    except ValueError as exc:
+        # The wording differs between scikit-learn versions.
+        if "empty vocabulary" not in str(exc) and "no terms remain" not in str(exc):
+            raise
+        message = "no word appears in at least 2 documents, so there is nothing to learn from"
+        raise (
+            UserEmptyVocabularyError(message) if user_data else EmptyVocabularyError(message)
+        ) from None
+    return pipeline
+
+
+def prepare_dataset(data_path: Path | str | UserFile | None = None) -> tuple[Dataset, str | None]:
+    """Load the cleaned dataset and, for user data, the hash of the bytes it was parsed from."""
+    user_file = None
+    if data_path is not None:
+        user_file = data_path if isinstance(data_path, UserFile) else read_user_file(data_path)
+    # The bundled corpora are balanced; a user's data is used as it is, so no row is dropped.
+    dataset = load_dataset(Preprocessor().clean, balance=user_file is None, data_path=user_file)
+    return dataset, user_file.sha256 if user_file else None
+
+
+def train(config: ModelConfig, *, data_path: Path | str | UserFile | None = None) -> TrainedModel:
+    """Fit on every document of the bundled corpora (or of the user's CSV).
+
+    There is deliberately no hold-out score here: one split of this data says
+    little. Use ``moodcheck.research.evaluation.evaluate`` for an estimate.
+    """
+    dataset, data_sha256 = prepare_dataset(data_path)
+    return train_on(config, dataset, data_sha256)
+
+
+def train_on(config: ModelConfig, dataset: Dataset, data_sha256: str | None = None) -> TrainedModel:
+    pipeline = fit_pipeline(
+        config, dataset.documents, dataset.labels, user_data=data_sha256 is not None
     )
-
-    model = MODELS[config.model]()
-    model.fit(x_train, y_train)
-
-    predictions = model.predict(x_test)
     return TrainedModel(
-        model=model,
-        vectorizer=vectorizer,
+        pipeline=pipeline,
         config=config,
-        preprocessing_fingerprint=preprocess.fingerprint(),
-        report=classification_report(y_test, predictions, zero_division=0),
-        accuracy=float(accuracy_score(y_test, predictions)),
+        preprocessing_fingerprint=Preprocessor().fingerprint(),
+        n_documents=len(dataset.documents),
+        data_sha256=data_sha256,
     )
 
 
@@ -113,8 +163,7 @@ def predict_text(text: str, trained: TrainedModel) -> Prediction:
     if not cleaned:
         return Prediction(NOT_DEPRESSED_LABEL, 0, 0)
 
-    features = _features(trained.config, trained.vectorizer.transform(cleaned))
-    predictions = list(trained.model.predict(features))
+    predictions = list(trained.pipeline.predict(cleaned))
     depressed = predictions.count(DEPRESSED_LABEL)
     not_depressed = predictions.count(NOT_DEPRESSED_LABEL)
     # On a tie, prefer the less alarming label.

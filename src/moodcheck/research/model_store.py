@@ -12,10 +12,12 @@ refused, and the CLI never loads a model from an arbitrary path.
 
 from __future__ import annotations
 
+import glob
 import hashlib
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 from importlib import resources
@@ -32,7 +34,7 @@ from moodcheck.research.config import ModelConfig
 from moodcheck.research.corpus import corpus_sha256
 from moodcheck.research.preprocessing import Preprocessor
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
 
 
 class ModelUnavailable(Exception):
@@ -59,9 +61,17 @@ def default_cache_dir() -> Path:
     return base / "moodcheck"
 
 
-def model_paths(config: ModelConfig, directory: Path | None = None) -> tuple[Path, Path]:
-    """Return (joblib file, sidecar file) for a config; one pair per config."""
+def model_paths(
+    config: ModelConfig, directory: Path | None = None, data_sha256: str | None = None
+) -> tuple[Path, Path]:
+    """Return (joblib file, sidecar file) for a config; one pair per config and data set.
+
+    A model trained on a user's CSV gets ``-user-<12 hex of the data hash>`` in its
+    name, so it never replaces or gets mistaken for a bundled-data model.
+    """
     stem = f"{config.model}-{config.vectorizer}-{config.ngram}"
+    if data_sha256 is not None:
+        stem += f"-user-{data_sha256[:12]}"
     base = directory or default_cache_dir()
     return base / f"{stem}.joblib", base / f"{stem}.json"
 
@@ -88,7 +98,7 @@ def training_code_sha256() -> str:
     return digest.hexdigest()
 
 
-def _expected_stamp(config: ModelConfig) -> dict[str, Any]:
+def _expected_stamp(config: ModelConfig, data_sha256: str | None = None) -> dict[str, Any]:
     return {
         "format_version": FORMAT_VERSION,
         "moodcheck_version": __version__,
@@ -97,7 +107,9 @@ def _expected_stamp(config: ModelConfig) -> dict[str, Any]:
         "python_version": _python_version(),
         "config": {"model": config.model, "vectorizer": config.vectorizer, "ngram": config.ngram},
         "preprocessing_fingerprint": Preprocessor().fingerprint(),
-        "corpus_sha256": corpus_sha256(),
+        "data_source": "bundled" if data_sha256 is None else "user",
+        "corpus_sha256": corpus_sha256() if data_sha256 is None else None,
+        "user_data_sha256": data_sha256,
         "training_code_sha256": training_code_sha256(),
     }
 
@@ -113,38 +125,64 @@ def _atomic_write(path: Path, write: Any) -> None:
         raise
 
 
-def save_model(trained: TrainedModel, directory: Path | None = None) -> Path:
-    """Write the model and its sidecar atomically; returns the joblib path."""
-    model_file, sidecar_file = model_paths(trained.config, directory)
+def _remove_older_user_models(model_file: Path, config: ModelConfig, removed: list[Path]) -> None:
+    """Delete other ``-user-<12 hex>`` models of the same config next to ``model_file``.
+
+    Only files named exactly like a user model of this config are touched, and only
+    regular files; bundled models and anything else in the directory stay.
+    """
+    prefix = f"{config.model}-{config.vectorizer}-{config.ngram}-user-"
+    pattern = re.compile(re.escape(prefix) + r"[0-9a-f]{12}")
+    for candidate in sorted(model_file.parent.glob(f"{glob.escape(prefix)}*.joblib")):
+        if candidate == model_file or not pattern.fullmatch(candidate.stem):
+            continue
+        if candidate.is_symlink() or not candidate.is_file():
+            continue
+        candidate.unlink(missing_ok=True)
+        candidate.with_suffix(".json").unlink(missing_ok=True)
+        removed.append(candidate)
+
+
+def save_model(
+    trained: TrainedModel, directory: Path | None = None, removed: list[Path] | None = None
+) -> Path:
+    """Write the model and its sidecar atomically; returns the joblib path.
+
+    Saving a model trained on user data deletes the older user-data models for the
+    same model, vectorizer and ngram (they belong to earlier versions of the file);
+    their paths are appended to ``removed`` if given. Bundled models are never removed.
+    """
+    model_file, sidecar_file = model_paths(trained.config, directory, trained.data_sha256)
     model_file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     _check_private(model_file.parent)
 
     buffer = io.BytesIO()
     joblib.dump(
-        {
-            "model": trained.model,
-            "vectorizer": trained.vectorizer,
-            "report": trained.report,
-            "accuracy": trained.accuracy,
-        },
+        {"pipeline": trained.pipeline, "n_documents": trained.n_documents},
         buffer,
     )
     data = buffer.getvalue()
 
-    stamp = _expected_stamp(trained.config)
+    stamp = _expected_stamp(trained.config, trained.data_sha256)
     stamp["preprocessing_fingerprint"] = trained.preprocessing_fingerprint
     stamp["model_sha256"] = hashlib.sha256(data).hexdigest()
 
     # Model file first: a sidecar is only ever written for a complete model file.
     _atomic_write(model_file, lambda fh: fh.write(data))
     _atomic_write(sidecar_file, lambda fh: fh.write(json.dumps(stamp, indent=2).encode("utf-8")))
+    if trained.data_sha256 is not None:
+        _remove_older_user_models(
+            model_file, trained.config, removed if removed is not None else []
+        )
     return model_file
 
 
-def load_model(config: ModelConfig, directory: Path | None = None) -> TrainedModel:
-    """Load the saved model for ``config`` or raise ``ModelUnavailable`` with the reason."""
+def load_model(
+    config: ModelConfig, directory: Path | None = None, data_sha256: str | None = None
+) -> TrainedModel:
+    """Load the saved model for ``config`` (and user data hash) or raise ``ModelUnavailable``."""
     try:
-        model_file, sidecar_file = model_paths(config, directory)
+        model_file, sidecar_file = model_paths(config, directory, data_sha256)
         sidecar_file.stat()  # a missing sidecar is the normal first run
         _check_private(sidecar_file.parent, sidecar_file)
         stamp = json.loads(sidecar_file.read_text(encoding="utf-8"))
@@ -155,7 +193,7 @@ def load_model(config: ModelConfig, directory: Path | None = None) -> TrainedMod
     if not isinstance(stamp, dict):
         raise ModelUnavailable("saved model metadata is corrupt")
 
-    for key, expected in _expected_stamp(config).items():
+    for key, expected in _expected_stamp(config, data_sha256).items():
         if stamp.get(key) != expected:
             raise ModelUnavailable(f"saved model is out of date or does not match ({key})")
 
@@ -171,12 +209,11 @@ def load_model(config: ModelConfig, directory: Path | None = None) -> TrainedMod
         # Load the bytes that were hashed, not the path, so the file cannot change in between.
         payload = joblib.load(io.BytesIO(data))
         return TrainedModel(
-            model=payload["model"],
-            vectorizer=payload["vectorizer"],
+            pipeline=payload["pipeline"],
             config=config,
             preprocessing_fingerprint=stamp["preprocessing_fingerprint"],
-            report=payload["report"],
-            accuracy=payload["accuracy"],
+            n_documents=payload["n_documents"],
+            data_sha256=data_sha256,
         )
     except Exception as exc:
         raise ModelUnavailable(f"saved model could not be loaded ({exc})") from None

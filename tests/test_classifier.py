@@ -2,9 +2,16 @@ import dataclasses
 
 import pytest
 
-from moodcheck.research import preprocessing
-from moodcheck.research.classifier import Prediction, TrainedModel, predict_text, train
+from moodcheck.research.classifier import (
+    Prediction,
+    TrainedModel,
+    build_pipeline,
+    fit_pipeline,
+    predict_text,
+    train,
+)
 from moodcheck.research.config import DEPRESSED_LABEL, NOT_DEPRESSED_LABEL, ModelConfig
+from moodcheck.research.corpus import UserDataError
 from moodcheck.research.units import split_units
 from moodcheck.storage import TRANSCRIPT_HEADER
 
@@ -21,24 +28,42 @@ def test_train_returns_model_and_does_not_print(capsys):
     assert capsys.readouterr().out == ""
     assert isinstance(result, TrainedModel)
     assert result.config == NB
-    assert "precision" in result.report
-
-
-@pytest.mark.skipif(
-    not preprocessing.has_full_stop_words(), reason="needs the full NLTK stop-word list"
-)
-def test_multinomial_nb_accuracy_is_unchanged(trained):
-    # Pinned to the bundled data; re-pin deliberately when the corpora change
-    # History: 0.833 (before the neutral GoEmotions comments and the 27800 fix)
-    # -> 0.741 (with them) -> 0.729 (mask tokens dropped on load)
-    # -> 0.756 (mask tokens replaced by words; exact duplicate documents dropped).
-    assert f"{trained.accuracy:.3f}" == "0.756"
 
 
 def test_training_is_deterministic(trained):
     again = train(NB)
-    assert again.accuracy == trained.accuracy
-    assert again.report == trained.report
+    probes = ["I feel hopeless and empty.", "The bus was late.", "We had a lovely picnic."]
+    assert [predict_text(p, again) for p in probes] == [predict_text(p, trained) for p in probes]
+    assert again.n_documents == trained.n_documents
+
+
+def test_train_fits_all_documents_and_records_no_holdout_score(trained):
+    assert trained.n_documents > 500
+    assert not hasattr(trained, "accuracy")
+    assert not hasattr(trained, "report")
+    assert trained.data_sha256 is None
+
+
+def test_vectorizer_is_fitted_only_on_the_data_it_is_given():
+    pipeline = fit_pipeline(
+        NB, ["alpha beta", "alpha beta", "gamma delta", "gamma delta"], ["a", "b"] * 2
+    )
+    vocabulary = pipeline.named_steps["vectorizer"].vocabulary_
+    assert set(vocabulary) == {"alpha", "beta", "gamma", "delta"}
+    pipeline = fit_pipeline(NB, ["alpha beta", "alpha beta", "gamma"], ["a", "b", "a"])
+    assert set(pipeline.named_steps["vectorizer"].vocabulary_) == {"alpha", "beta"}  # min_df=2
+
+
+def test_pipeline_has_a_dense_step_only_for_gaussian_nb():
+    assert "dense" not in build_pipeline(NB).named_steps
+    assert "dense" in build_pipeline(ModelConfig("gaussian_nb")).named_steps
+
+
+def test_empty_vocabulary_is_a_clear_error():
+    with pytest.raises(ValueError, match="at least 2 documents"):
+        fit_pipeline(NB, ["one", "two"], ["a", "b"])
+    with pytest.raises(UserDataError):
+        fit_pipeline(NB, ["one", "two"], ["a", "b"], user_data=True)
 
 
 def test_predict_text_labels(trained):
@@ -57,11 +82,11 @@ def test_tie_prefers_not_depressed(trained):
         def predict(self, _features):
             return self.labels
 
-    trained.model, original = Fixed([DEPRESSED_LABEL, NOT_DEPRESSED_LABEL]), trained.model
+    trained.pipeline, original = Fixed([DEPRESSED_LABEL, NOT_DEPRESSED_LABEL]), trained.pipeline
     try:
         assert predict_text("sad day. glad day.", trained) == Prediction(NOT_DEPRESSED_LABEL, 1, 2)
     finally:
-        trained.model = original
+        trained.pipeline = original
 
 
 class _Fixed:
@@ -69,29 +94,29 @@ class _Fixed:
         self.labels = labels
         self.seen = 0
 
-    def predict(self, features):
-        self.seen = features.shape[0]
+    def predict(self, documents):
+        self.seen = len(documents)
         return self.labels[: self.seen]
 
 
 def test_each_line_is_its_own_unit_even_without_punctuation(trained):
     fixed = _Fixed([DEPRESSED_LABEL] * 3)
-    trained.model, original = fixed, trained.model
+    trained.pipeline, original = fixed, trained.pipeline
     try:
         result = predict_text(f"{TRANSCRIPT_HEADER}\nsad day\nglad day\nbad day\n", trained)
     finally:
-        trained.model = original
+        trained.pipeline = original
     assert fixed.seen == 3
     assert result == Prediction(DEPRESSED_LABEL, 3, 3)
 
 
 def test_lines_are_split_into_sentences_too(trained):
     fixed = _Fixed([DEPRESSED_LABEL] * 4)
-    trained.model, original = fixed, trained.model
+    trained.pipeline, original = fixed, trained.pipeline
     try:
         result = predict_text("sad day. bad day.\n\nglad day! good day?", trained)
     finally:
-        trained.model = original
+        trained.pipeline = original
     assert result.total_votes == 4
 
 
