@@ -17,6 +17,7 @@ dependencies = [
   "nltk>=3.8",
   "scikit-learn>=1.3",
   "joblib>=1.3",
+  "cryptography>=44",
 ]
 classifiers = [
   # The corpora are unlicensed third-party text (verbatim Reddit posts and a

@@ -1,6 +1,6 @@
 """The interactive check-in. Input and output are injected so it can be tested.
 
-Nothing is ever written to disk. Quitting, Ctrl-C and end of input all leave without a score.
+Nothing is written to disk here. Quitting, Ctrl-C and end of input all leave without a score.
 """
 
 from __future__ import annotations
@@ -138,18 +138,25 @@ def run_checkin(
     country: str | None = None,
     read: Callable[[str], str] = input,
     write: Callable[[str], None] = print,
+    will_offer_save: bool = False,
 ) -> Result | None:
     """Run a check-in and show the result; return it, or ``None`` if the user left early.
 
-    The result is never saved. After a PHQ-2 at or above its cut-point the full PHQ-9 is
+    This function never saves the result. After a PHQ-2 at or above its cut-point the full PHQ-9 is
     offered (``q`` at that prompt means no), and the PHQ-9 result is returned if it is taken.
     If the user quits during that PHQ-9, the PHQ-2 result already shown is returned. If a
     non-zero answer to the self-harm item was given and the user then quits, the crisis
     reminder is shown before "Nothing was saved."
+    Saving, when the user wants it, is done by the caller (``moodcheck.history``).
     """
     q = MEASURES[measure]
     write(DISCLAIMER)
-    write(f"\n{NOT_A_DIAGNOSIS} Nothing you answer is saved. Type q at any time to quit.")
+    saved = (
+        "Nothing you answer is saved unless you choose to at the end."
+        if will_offer_save
+        else "Nothing you answer is saved."
+    )
+    write(f"\n{NOT_A_DIAGNOSIS} {saved} Type q at any time to quit.")
     result: Result | None = None
     try:
         result = _ask_questionnaire(q, country, read, write)

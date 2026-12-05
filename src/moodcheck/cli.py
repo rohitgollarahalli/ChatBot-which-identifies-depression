@@ -115,7 +115,7 @@ def build_parser() -> argparse.ArgumentParser:
         "checkin",
         help="Answer a validated screening questionnaire (PHQ-9, GAD-7 or PHQ-2).",
         description="A short screening questionnaire with plain-language guidance. It is a "
-        "screening score, not a diagnosis. Nothing is saved.",
+        "screening score, not a diagnosis. Nothing is saved unless you use --save.",
     )
     checkin.add_argument("--measure", choices=sorted(MEASURES), default="phq9")
     checkin.add_argument(
@@ -123,6 +123,34 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="CC",
         help="Two-letter country code (US, CA, GB, IE, AU, IN) for local helplines.",
     )
+    checkin.add_argument(
+        "--save",
+        action="store_true",
+        help="After the results, offer to save them to an encrypted, passphrase-protected "
+        "history on this computer. Off by default: without it nothing is written to disk.",
+    )
+
+    history = commands.add_parser(
+        "history",
+        help="Show or manage your saved check-in history (encrypted).",
+        description="Your saved check-in results, encrypted with a passphrase you choose. "
+        "There is no passphrase recovery. Results are screening scores, not diagnoses.",
+    )
+    history_commands = history.add_subparsers(dest="history_command", required=True)
+    show = history_commands.add_parser("show", help="List saved results and the trend.")
+    show.add_argument("--measure", choices=sorted(MEASURES), help="Only this measure.")
+    show.add_argument(
+        "--country",
+        metavar="CC",
+        help="Two-letter country code for helplines, shown if any result reported self-harm.",
+    )
+    export = history_commands.add_parser(
+        "export", help="Write the history to a new PLAINTEXT JSON file (not encrypted)."
+    )
+    export.add_argument("out", type=Path, metavar="OUT", help="New file; must not exist.")
+    history_commands.add_parser("passphrase", help="Change the passphrase.")
+    delete = history_commands.add_parser("delete", help="Overwrite and remove the saved history.")
+    delete.add_argument("--yes", action="store_true", help="Do not ask for confirmation.")
 
     research = commands.add_parser(
         "research", help="Research mode (educational).", description=RESEARCH_NOTE
@@ -256,15 +284,35 @@ def _chat(args: argparse.Namespace) -> int:
     return 0
 
 
-def _checkin(measure: str, country: str | None) -> int:
+def _checkin(measure: str, country: str | None, save: bool = False) -> int:
     if sys.stdin is None:
         _err(f"there is no input to read from. {crisis_reminder(country)}")
         return 2
     for stream in (sys.stdin, sys.stdout):
         if isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(errors="replace")
-    run_checkin(measure, country)
+    result = run_checkin(measure, country, will_offer_save=save)
+    if save and result is not None:
+        from moodcheck.history import offer_save
+
+        offer_save(result)
     return 0
+
+
+def _history(args: argparse.Namespace) -> int:
+    from moodcheck import history
+
+    for stream in (sys.stdin, sys.stdout):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="replace")
+    command = args.history_command
+    if command == "show":
+        return history.cmd_show(args.measure, args.country)
+    if command == "export":
+        return history.cmd_export(args.out)
+    if command == "passphrase":
+        return history.cmd_passphrase()
+    return history.cmd_delete(args.yes)
 
 
 def _read_user_file(data: Path | None) -> UserFile | None:
@@ -388,7 +436,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "chat":
         return _chat(args)
     if args.command == "checkin":
-        return _checkin(args.measure, _country_arg(args.country))
+        return _checkin(args.measure, _country_arg(args.country), args.save)
+    if args.command == "history":
+        return _history(args)
     if (
         args.research_command == "evaluate"
         and args.all_models

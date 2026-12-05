@@ -51,6 +51,8 @@ pip install .
 moodcheck chat                      # talk; type good-bye to finish. Saves nothing.
 moodcheck chat --save ~/talk.txt    # also save what you typed to a new file
 moodcheck checkin                   # a validated questionnaire (PHQ-9). Saves nothing.
+moodcheck checkin --save            # same, then offer to save the result (encrypted)
+moodcheck history show              # your saved results and trend (asks for your passphrase)
 ```
 
 With `--save`, the chat keeps going until you have typed at least 31 words, and
@@ -80,10 +82,11 @@ moodcheck checkin --measure gad7 --country GB
   your results, whatever the total, and the results then ask you to talk to someone
   today instead of giving the usual band advice. If you leave after such an answer, a
   short helpline reminder is shown before the exit.
-- **Nothing is saved.** Type `q`, press Ctrl-C or Ctrl-D while answering questions to
+- **Nothing is saved unless you ask.** Type `q`, press Ctrl-C or Ctrl-D while answering questions to
   leave; there is no score and no file. After a PHQ-2 at 3 or more, `q` at the "Take the
   PHQ-9 now?" prompt means no; leaving during the PHQ-9 itself keeps the PHQ-2 result
-  already shown on screen and says the PHQ-9 was not completed.
+  already shown on screen and says the PHQ-9 was not completed. With `--save`, you are
+  asked at the end whether to keep the result in an encrypted history (see [History](#history)).
 - The self-care tips come from NHS and NIMH pages on depression; for the GAD-7 they are
   labelled as general wellbeing tips, many of which apply to anxiety too.
 - `--country` accepts `UK` as `GB`; an empty value is ignored, and an unsupported code
@@ -112,6 +115,24 @@ moodcheck research evaluate --model svm # honest cross-validated estimate
 because one split says little: run `evaluate` for that. The first run downloads
 NLTK's small `stopwords` list; if that fails, a built-in shorter list is used.
 
+## History
+
+`moodcheck checkin --save` asks, after your results, whether to keep them. The first time
+it creates an encrypted history file on your computer, protected by a passphrase you
+choose (at least 8 characters, typed twice, never echoed). **There is no recovery: if you
+forget the passphrase, the history cannot be read.** Only results are stored (measure,
+time, answers, total, band, the self-harm flag, the difficulty answer), never chat text.
+
+```bash
+moodcheck history show [--measure phq9] [--country GB]   # dated list and a text trend
+moodcheck history export results.json    # NEW plaintext JSON file (not encrypted)
+moodcheck history passphrase             # change the passphrase
+moodcheck history delete                 # asks you to type DELETE (or use --yes)
+```
+
+The file is encrypted with AES-256-GCM using a key from Argon2id. Details, the threat model
+and how to delete everything: [docs/privacy.md](docs/privacy.md).
+
 ## Safety
 
 - **Every message is screened first**, in the chat loop and again inside the
@@ -127,7 +148,10 @@ NLTK's small `stopwords` list; if that fails, a built-in shorter list is used.
 - **Privacy.** `moodcheck chat` writes nothing to disk without `--save`, and saves
   nothing if you typed fewer than 31 words. A saved file is never overwritten and
   is created readable only by you. Research mode stores trained models (not your
-  text) in your cache directory.
+  text) in your cache directory. Saved check-in results are encrypted. There is no
+  telemetry. See [docs/privacy.md](docs/privacy.md) for exactly what is stored, and
+  [docs/clinical-deployment.md](docs/clinical-deployment.md) before using it in a
+  HIPAA-regulated setting: moodcheck is not HIPAA compliant or certified.
 
 Found a way to make the screen miss clear crisis language? Report it privately;
 see [SECURITY.md](SECURITY.md).
@@ -201,6 +225,8 @@ moodcheck chat --engine ollama --llm-model qwen3:4b   # another model
 | `src/moodcheck/research/` | Corpus loading, preprocessing, classifier, saved models |
 | `src/moodcheck/research/data/` | The two corpora and their [data card](src/moodcheck/research/data/README.md) |
 | `src/moodcheck/storage.py` | Opt-in transcript saving |
+| `src/moodcheck/vault.py` | Encrypted, passphrase-protected check-in history |
+| `src/moodcheck/history.py` | `checkin --save` and the `history` commands |
 | `src/moodcheck/cli.py` | The `moodcheck` command |
 
 ## What the classifier actually learns
@@ -320,6 +346,18 @@ Full details, sources, licensing and known biases:
 | ----------- | ----------------------------------------------------------------- | -------- |
 | `--measure` | `phq9`, `gad7`, `phq2`                                            | `phq9`   |
 | `--country` | Country code for helplines; an unknown code gives the generic message | *(US and findahelpline.com)* |
+| `--save`    | After the results, offer to save them to the encrypted history | off |
+
+`moodcheck history show`, `export OUT`, `passphrase` and `delete`:
+
+| Option      | Description                                                            | Default |
+| ----------- | ---------------------------------------------------------------------- | ------- |
+| `--measure` | `show` only: `phq9`, `gad7`, `phq2` | *(all)* |
+| `--country` | `show` only: country code for helplines, shown if any result reported self-harm | *(US and findahelpline.com)* |
+| `--yes`     | `delete` only: skip typing `DELETE` | off |
+
+Set `MOODCHECK_DATA_DIR` to keep the history somewhere else. Passphrases are only ever
+typed at the prompt.
 
 `moodcheck research train`, `moodcheck research predict FILE` and
 `moodcheck research evaluate`:
@@ -345,7 +383,7 @@ The project is moving towards a safe check-in companion. See the
 
 1. ~~A validated questionnaire (PHQ-9) for the actual check-in result, with
    plain-language guidance and crisis resources.~~ Done: `moodcheck checkin`.
-   Saving results (opt-in) is still to do.
+   Saving results is opt-in: `moodcheck checkin --save` (encrypted history).
 2. An honest research mode, as described above.
 3. Optional better conversation through a self-hosted LLM (Ollama on
    `localhost`). No cloud APIs.
