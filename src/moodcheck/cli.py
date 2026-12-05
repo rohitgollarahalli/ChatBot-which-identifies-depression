@@ -13,6 +13,8 @@ from moodcheck import __version__
 from moodcheck.research.config import MODEL_NAMES, NGRAM_NAMES, VECTORIZER_NAMES, ModelConfig
 from moodcheck.research.corpus import UserDataError, UserFile, read_user_file
 from moodcheck.safety import CRISIS_MESSAGE, CRISIS_REMINDER, is_crisis
+from moodcheck.screening.flow import run_checkin
+from moodcheck.screening.measures import MEASURES
 
 MAX_FOLDS = 20
 
@@ -73,6 +75,26 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="PATH",
         help="Save what you type to PATH when you finish. Off by default: without this "
         "option nothing is written to disk. Refuses to overwrite an existing file.",
+    )
+
+    chat.add_argument(
+        "--country",
+        metavar="CC",
+        help="Two-letter country code (US, CA, GB, IE, AU, IN) for local helplines in the "
+        "crisis message. Other codes give the generic message.",
+    )
+
+    checkin = commands.add_parser(
+        "checkin",
+        help="Answer a validated screening questionnaire (PHQ-9, GAD-7 or PHQ-2).",
+        description="A short screening questionnaire with plain-language guidance. It is a "
+        "screening score, not a diagnosis. Nothing is saved.",
+    )
+    checkin.add_argument("--measure", choices=sorted(MEASURES), default="phq9")
+    checkin.add_argument(
+        "--country",
+        metavar="CC",
+        help="Two-letter country code (US, CA, GB, IE, AU, IN) for local helplines.",
     )
 
     research = commands.add_parser(
@@ -142,7 +164,7 @@ def _save_problem(save: Path) -> str | None:
     return None
 
 
-def _chat(save: Path | None) -> int:
+def _chat(save: Path | None, country: str | None = None) -> int:
     if sys.stdin is None:
         _err(f"there is no input to read from. {CRISIS_REMINDER}")
         return 2
@@ -161,10 +183,21 @@ def _chat(save: Path | None) -> int:
         if isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(errors="replace")
     try:
-        run(ElizaEngine(), save_path=save)
+        run(ElizaEngine(), save_path=save, country=country)
     except TranscriptSaveError as exc:
         _err(f"could not save to {save}: {exc}. Nothing was saved.")
         return 1
+    return 0
+
+
+def _checkin(measure: str, country: str | None) -> int:
+    if sys.stdin is None:
+        _err(f"there is no input to read from. {CRISIS_REMINDER}")
+        return 2
+    for stream in (sys.stdin, sys.stdout):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="replace")
+    run_checkin(measure, country)
     return 0
 
 
@@ -287,7 +320,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command == "chat":
-        return _chat(args.save)
+        return _chat(args.save, args.country)
+    if args.command == "checkin":
+        return _checkin(args.measure, args.country)
     if (
         args.research_command == "evaluate"
         and args.all_models

@@ -6,7 +6,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 from moodcheck.conversation.engine import Engine, Reply
-from moodcheck.safety import CRISIS_MESSAGE, CRISIS_REMINDER, DISCLAIMER, is_crisis
+from moodcheck.helplines import crisis_message
+from moodcheck.safety import CRISIS_REMINDER, DISCLAIMER, is_crisis
 from moodcheck.storage import TRANSCRIPT_HEADER, save_transcript
 
 # What an undecodable byte becomes when input is read with errors="replace".
@@ -15,6 +16,7 @@ _UNREADABLE = "\ufffd"
 # When saving, wait for this many words so the transcript has enough text to be useful.
 MIN_WORDS = 31
 EXIT_COMMAND = "good-bye"
+CHECKIN_HINT = "If you would like a short, validated questionnaire, run: moodcheck checkin"
 
 
 def _needs_crisis_reply(message: str) -> bool:
@@ -43,17 +45,20 @@ def run(
     read: Callable[[str], str] = input,
     write: Callable[[str], None] = print,
     save_path: Path | None = None,
+    country: str | None = None,
 ) -> None:
     """Chat until the user types ``good-bye``, input ends, or they press Ctrl-C.
 
     Nothing is written to disk unless ``save_path`` is given. With it, the
     transcript is saved on ``good-bye`` or end of input once there are
     ``MIN_WORDS`` words; Ctrl-C discards it. An exit that saves nothing says so.
-    Raises
+    ``country`` (a two-letter code) picks the helplines in the crisis message. A closing line
+    suggests ``moodcheck checkin``. Raises
     ``TranscriptSaveError`` if saving fails, after showing the crisis reminder if one is due.
     """
     transcript: list[str] = []
     crisis_seen = False
+    crisis_text = crisis_message(country)
     write(DISCLAIMER + "\n")
     write("Hi! Please answer in full sentences rather than one or two words.")
     write("We're happy to help. :)")
@@ -96,7 +101,7 @@ def run(
             # Screen here too, before the engine sees the message, so the screen
             # does not depend on how an engine is written.
             reply = (
-                Reply(CRISIS_MESSAGE, crisis=True)
+                Reply(crisis_text, crisis=True)
                 if _needs_crisis_reply(message)
                 else engine.respond(message)
             )
@@ -104,9 +109,11 @@ def run(
             if reply.crisis:
                 # Full message once; a short reminder after, so reassurances
                 # ("I'm not suicidal") don't get the same wall of text.
-                text = CRISIS_REMINDER if crisis_seen else CRISIS_MESSAGE
+                text = CRISIS_REMINDER if crisis_seen else crisis_text
                 crisis_seen = True
             write(text)
     finally:
+        # Before the reminder, which stays the last thing shown after a crisis.
+        write(CHECKIN_HINT)
         if crisis_seen:
             write(CRISIS_REMINDER)
