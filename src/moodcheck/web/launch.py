@@ -39,6 +39,10 @@ def streamlit_command(port: int) -> list[str]:
         "1",
         "--global.developmentMode",
         "false",
+        # Hide Streamlit's "Deploy" button: it offers to publish the app to a cloud
+        # service, which must never be one click away in a local mental-health tool.
+        "--client.toolbarMode",
+        "minimal",
     ]
 
 

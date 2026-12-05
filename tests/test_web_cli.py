@@ -40,6 +40,7 @@ def test_launch_command_is_a_safe_args_list(launched, capsys):
     assert option(command, "--server.enableXsrfProtection") == "true"
     assert option(command, "--server.maxUploadSize") == "1"
     assert option(command, "--global.developmentMode") == "false"
+    assert option(command, "--client.toolbarMode") == "minimal"
     assert "0.0.0.0" not in command
     assert not kwargs.get("shell")
     assert "http://127.0.0.1:8599" in capsys.readouterr().out
@@ -120,7 +121,7 @@ def test_every_streamlit_flag_is_a_real_streamlit_option():
     config = pytest.importorskip("streamlit.config")
     command = launch.streamlit_command(8501)
     names = [a.removeprefix("--") for a in command if a.startswith("--") and "." in a]
-    assert len(names) == 7
+    assert len(names) == 8
     for name in names:
         assert name in config._config_options_template, name
     assert config.get_option("browser.gatherUsageStats") is not None
