@@ -105,9 +105,12 @@ It does not protect against:
 ```bash
 lisa history delete              # asks you to type DELETE; --yes skips the question
 rm -r ~/.cache/lisa              # research models (path as above for your system)
+rm -r ~/.cache/moodcheck         # only if you used the program under its old name, moodcheck
 rm ~/talk.txt                         # any transcript you saved, and any history export
 ```
 
+If you used moodcheck before, also check for an old `moodcheck` data directory next to the
+`lisa` one (see "Where the files are"); `history delete` removes `history.mcv` there too.
 `history delete` overwrites the file once with random bytes, flushes it to disk, removes
 it, and removes the directory if it is empty. That does not guarantee the old bytes are
 gone: every save writes a new file, so blocks of earlier versions can stay on disk until the

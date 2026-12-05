@@ -277,8 +277,9 @@ def cmd_delete(
     directory: Path | None = None,
 ) -> int:
     try:
-        path = (directory or vault.default_data_dir()) / vault.FILE_NAME
-        if not Vault.exists(directory or path.parent):
+        folder = directory or vault.default_data_dir()
+        path = folder / vault.history_file_name(folder)
+        if not Vault.exists(folder):
             write("No saved history to delete.")
             return 0
     except VaultError as exc:

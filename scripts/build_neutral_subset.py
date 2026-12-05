@@ -55,7 +55,7 @@ SEED = 42
 DEFAULT_OUTPUT = (
     Path(__file__).resolve().parents[1]
     / "src"
-    / "lisa"
+    / "lisa_companion"
     / "research"
     / "data"
     / "neutral_goemotions.tsv"

@@ -169,7 +169,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MOODCHECK_DATA_DIR` is still read when `LISA_DATA_DIR` is unset (with a deprecation
   warning), an existing `moodcheck` data directory is used while no `lisa` one exists, and an
   existing `history.mcv` is opened with the same passphrase (the key labels in the file
-  format are unchanged). Nothing is moved or deleted. The model cache is rebuilt. New
+  format are unchanged); the first save from Lisa rewrites the header, so the old moodcheck
+  release can no longer read that file. Nothing is moved or deleted. The model cache is
+  rebuilt (the old `moodcheck` cache directory can be removed). Uninstall the old package
+  (`pip uninstall moodcheck`) so the old command does not linger. New
   transcripts start with
   `# lisa transcript: one message per line`; transcripts saved with the old header are
   still read by `lisa research predict`. The chat greeting and the Ollama system prompt now

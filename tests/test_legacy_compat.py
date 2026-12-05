@@ -56,13 +56,30 @@ def _linux_xdg(monkeypatch, tmp_path):
 def test_old_default_directory_is_used_when_new_one_is_missing(monkeypatch, tmp_path):
     base = _linux_xdg(monkeypatch, tmp_path)
     (base / "moodcheck").mkdir(parents=True)
+    (base / "moodcheck" / "history.mcv").write_bytes(b"x")
     assert vault.default_data_dir() == base / "moodcheck"
+
+
+def test_old_directory_still_wins_over_an_empty_new_one(monkeypatch, tmp_path):
+    base = _linux_xdg(monkeypatch, tmp_path)
+    (base / "moodcheck").mkdir(parents=True)
+    (base / "moodcheck" / "history.mcv").write_bytes(b"x")
+    (base / "lisa").mkdir()
+    assert vault.default_data_dir() == base / "moodcheck"
+
+
+def test_empty_old_directory_does_not_hide_the_new_default(monkeypatch, tmp_path):
+    base = _linux_xdg(monkeypatch, tmp_path)
+    (base / "moodcheck").mkdir(parents=True)
+    assert vault.default_data_dir() == base / "lisa"
 
 
 def test_new_default_directory_wins_when_both_exist(monkeypatch, tmp_path):
     base = _linux_xdg(monkeypatch, tmp_path)
     (base / "moodcheck").mkdir(parents=True)
+    (base / "moodcheck" / "history.mcv").write_bytes(b"x")
     (base / "lisa").mkdir()
+    (base / "lisa" / "history.lisa").write_bytes(b"x")
     assert vault.default_data_dir() == base / "lisa"
 
 
@@ -108,3 +125,33 @@ def test_new_history_file_is_used_when_it_exists(legacy_dir, fast_kdf):
     assert new.path.name == "history.lisa"
     shutil.copy(LEGACY_FIXTURE, new.directory / "history.mcv")
     assert Vault.open("another passphrase", new.directory).records() == []
+
+
+def test_delete_removes_both_files_when_both_exist(legacy_dir, fast_kdf):
+    directory = legacy_dir.parent / "lisa"
+    Vault.create("another passphrase", directory, fast_kdf)
+    shutil.copy(LEGACY_FIXTURE, directory / "history.mcv")
+    stale = directory / ".history.mcv.0123abcd.tmp"
+    stale.write_bytes(b"x")
+    assert vault.delete_vault(directory) is True
+    assert not (directory / "history.lisa").exists()
+    assert not (directory / "history.mcv").exists()
+    assert not stale.exists()
+
+
+def test_dangling_legacy_symlink_counts_as_a_history(legacy_dir):
+    (legacy_dir / "history.mcv").unlink()
+    (legacy_dir / "history.mcv").symlink_to(legacy_dir / "nowhere")
+    assert Vault.exists(legacy_dir)
+
+
+def test_build_script_writes_into_the_real_package_directory():
+    import importlib.util
+
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location(
+        "bns", root / "scripts" / "build_neutral_subset.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.DEFAULT_OUTPUT.parent.is_dir()

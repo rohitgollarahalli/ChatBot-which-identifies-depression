@@ -246,16 +246,27 @@ def default_data_dir() -> Path:
         except (RuntimeError, KeyError, OSError) as exc:
             raise VaultLocationError("cannot find your home directory") from exc
     current, legacy = base / DIRECTORY_NAME, base / LEGACY_DIRECTORY_NAME
-    if not current.exists() and not current.is_symlink() and legacy.is_dir():
+    # Use the old directory while it holds the only history, even if an empty ``lisa``
+    # directory has appeared, so the old history is never silently left behind.
+    if not (current / FILE_NAME).exists() and (legacy / LEGACY_FILE_NAME).exists():
         return legacy
     return current
+
+
+def history_file_name(directory: Path) -> str:
+    """Name of the history file in ``directory`` (the old name if only that one exists)."""
+    return _history_name(directory)
 
 
 def _history_name(directory: Path) -> str:
     """``history.lisa``, or ``history.mcv`` if only that older file is in ``directory``."""
     current = directory / FILE_NAME
     legacy = directory / LEGACY_FILE_NAME
-    if not current.exists() and not current.is_symlink() and legacy.exists():
+    if (
+        not current.exists()
+        and not current.is_symlink()
+        and (legacy.exists() or legacy.is_symlink())
+    ):
         return LEGACY_FILE_NAME
     return FILE_NAME
 
@@ -727,22 +738,30 @@ def delete_vault(directory: Path | None = None) -> bool:
     cannot guarantee.
     """
     directory = directory or default_data_dir()
-    name = _history_name(directory)
-    path = directory / name
+    paths = [directory / FILE_NAME, directory / LEGACY_FILE_NAME]  # both, so none is left behind
     try:
         if directory.is_symlink():
             raise VaultLocationError(f"{directory} is a symbolic link; refusing to use it")
-        if path.is_symlink():
-            raise VaultLocationError(f"{path} is a symbolic link; refusing to use it")
-        present = path.exists()
-        stale = sorted(directory.glob(f".{name}.*.tmp")) if directory.is_dir() else []
+        for path in paths:
+            if path.is_symlink():
+                raise VaultLocationError(f"{path} is a symbolic link; refusing to use it")
+        present = [path for path in paths if path.exists()]
+        stale = (
+            sorted(
+                t
+                for name in (FILE_NAME, LEGACY_FILE_NAME)
+                for t in directory.glob(f".{name}.*.tmp")
+            )
+            if directory.is_dir()
+            else []
+        )
         if not present and not stale:
             return False
         with _locked(directory):
-            for target in [*stale, *([path] if present else [])]:
+            for target in [*stale, *present]:
                 _wipe_and_unlink(target)
         (directory / LOCK_NAME).unlink(missing_ok=True)
-        if path.exists():
+        if any(path.exists() for path in paths):
             raise VaultError("the history file is still there after deleting it")
         if directory.name in (DIRECTORY_NAME, LEGACY_DIRECTORY_NAME):
             with contextlib.suppress(OSError):  # not empty, or not ours to remove
