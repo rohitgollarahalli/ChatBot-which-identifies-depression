@@ -5,9 +5,9 @@ import sys
 import pytest
 
 from moodcheck import cli
-from moodcheck.helplines import crisis_message
-from moodcheck.safety import CRISIS_MESSAGE, DISCLAIMER
-from moodcheck.screening.flow import run_checkin
+from moodcheck.helplines import crisis_message, crisis_reminder
+from moodcheck.safety import CRISIS_MESSAGE, CRISIS_REMINDER, DISCLAIMER
+from moodcheck.screening.flow import ITEM_CLOSING, RESULT_CLOSING, run_checkin
 from moodcheck.screening.model import CREDIT
 
 
@@ -86,21 +86,42 @@ def test_eof_and_ctrl_c_exit_cleanly():
 def test_crisis_message_appears_immediately_after_item_nine():
     result, out, prompts = _run(["0"] * 8 + ["2"] + ["1"])
     assert result.self_harm
-    message = crisis_message(None)
-    assert message in out
+    during = crisis_message(None, closing=ITEM_CLOSING)
+    at_end = crisis_message(None, closing=RESULT_CLOSING)
+    assert out.count(during) == 1
     # shown before the results, i.e. before the difficulty question is even asked
-    assert out.index(message) < out.index("how difficult")
-    # top and bottom of the results: three appearances in total
-    assert out.count(message) == 3
-    first_result = out.index("PHQ-9 result")
-    assert message in out[:first_result]
-    assert out.rindex(message) > out.index("Kroenke")
+    assert out.index(during) < out.index("how difficult")
+    # and at the top and bottom of the results
+    assert out.count(at_end) == 2
+    assert out.index(at_end) > out.index("how difficult")
+    assert out.rindex(at_end) > out.index("Kroenke")
+
+
+def test_checkin_never_says_keep_typing():
+    _, out, _ = _run(["0"] * 8 + ["2"] + ["1"])
+    assert "keep typing" not in out
+    assert "typing q" in out
 
 
 def test_crisis_shown_even_when_the_total_is_one():
     result, out, _ = _run(["0"] * 8 + ["1"] + ["0"])
     assert result.total == 1 and result.band == "Minimal" and result.self_harm
-    assert crisis_message(None) in out
+    assert crisis_message(None, closing=ITEM_CLOSING) in out
+
+
+@pytest.mark.parametrize("total", [1, 5, 10])
+def test_self_harm_results_do_not_say_few_problems_or_recheck(total):
+    item9 = 1
+    rest = total - item9
+    answers = [str(min(3, max(0, rest - 3 * i))) for i in range(8)]
+    assert sum(int(a) for a in answers) == rest
+    result, out, _ = _run([*answers, str(item9), "0"])
+    assert result.total == total and result.self_harm
+    assert f"PHQ-9 result: {total} out of 27, {result.band}" in out
+    assert "few or no problems" not in out
+    assert "about 2 weeks" not in out
+    assert "That matters whatever the total score is." in out
+    assert "talk to someone today" in out
 
 
 def test_item_nine_zero_shows_no_crisis_message():
@@ -111,7 +132,7 @@ def test_item_nine_zero_shows_no_crisis_message():
 def test_crisis_message_is_country_aware():
     _, out, _ = _run(["0"] * 8 + ["1"] + ["0"], country="AU")
     assert "13 11 14" in out
-    assert crisis_message("AU") in out
+    assert crisis_message("AU", closing=ITEM_CLOSING) in out
     assert crisis_message(None) not in out
 
 
@@ -143,6 +164,65 @@ def test_phq2_decline_and_quit_at_the_offer():
     result, out, _ = _run(["3", "3", "q"], measure="phq2")
     assert result.measure_id == "phq2"
     assert _run(["3", "3", "maybe", "q"], measure="phq2")[1].count("Please type y or n.") == 1
+
+
+@pytest.mark.parametrize("country", [None, "AU", "ZZ"])
+def test_quit_after_item_nine_shows_the_reminder_first(country):
+    for lines in (["0"] * 8 + ["1", "q"], ["0"] * 8 + ["1"]):
+        result, out, _ = _run(lines, country=country)
+        assert result is None
+        assert out.count(crisis_reminder(country)) == 1
+        assert out.index(crisis_reminder(country)) < out.rindex("Nothing was saved.")
+        assert out.rstrip().endswith("Nothing was saved.")
+
+
+def test_ctrl_c_after_item_nine_shows_the_reminder():
+    answers = iter(["0"] * 8 + ["1"])
+
+    def read(_prompt):
+        try:
+            return next(answers)
+        except StopIteration:
+            raise KeyboardInterrupt from None
+
+    lines = []
+    assert run_checkin(read=read, write=lines.append, country="GB") is None
+    assert lines.index(crisis_reminder("GB")) < lines.index("Nothing was saved.")
+
+
+def test_quit_before_item_nine_or_with_item_nine_zero_has_no_reminder():
+    for lines in (["1", "q"], ["1"] * 8 + ["0", "q"]):
+        _, out, _ = _run(lines)
+        assert CRISIS_REMINDER not in out and "Nothing was saved." in out
+
+
+def test_phq2_then_phq9_quit_after_item_nine_shows_reminder():
+    lines = ["3", "3", "y", *["0"] * 8, "1", "q"]
+    result, out, _ = _run(lines, measure="phq2")
+    assert result.measure_id == "phq2"
+    assert out.count(CRISIS_REMINDER) == 1
+    assert out.index(CRISIS_REMINDER) < out.rindex("Nothing was saved.")
+
+
+def test_phq2_quit_during_followup_returns_the_phq2_result():
+    result, out, _ = _run(["3", "3", "y", "1", "q"], measure="phq2")
+    assert result is not None and result.measure_id == "phq2" and result.total == 6
+    assert "The PHQ-9 was not completed." in out
+    assert "Nothing was saved." in out
+    assert "PHQ-9 result" not in out
+
+
+def test_phq2_eof_at_the_offer_returns_the_phq2_result():
+    result, out, _ = _run(["3", "3"], measure="phq2")
+    assert result is not None and result.measure_id == "phq2"
+    assert "The PHQ-9 was not completed." in out
+
+
+def test_self_care_heading_is_honest_for_gad7():
+    _, out, _ = _run(["1"] * 7 + ["0"], measure="gad7")
+    assert "pages on depression" in out and "apply to anxiety too" in out
+    _, out, _ = _run(["1"] * 8 + ["0", "1"])
+    assert "General wellbeing tips" in out
 
 
 def test_nothing_is_written_to_disk(tmp_path, monkeypatch):
@@ -197,3 +277,22 @@ def test_checkin_help_does_not_load_sklearn():
     )
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
+
+
+def test_cli_country_uk_alias_and_blank(monkeypatch, capsys):
+    _feed(monkeypatch, ["0"] * 7)
+    assert cli.main(["checkin", "--measure", "gad7", "--country", "UK"]) == 0
+    captured = capsys.readouterr()
+    assert "116 123" in captured.out and captured.err == ""
+    _feed(monkeypatch, ["0"] * 8 + ["1", "q"])
+    assert cli.main(["checkin", "--country", "  "]) == 0
+    captured = capsys.readouterr()
+    assert "988" in captured.out and captured.err == ""
+
+
+def test_cli_unknown_country_notes_supported_codes_on_stderr(monkeypatch, capsys):
+    _feed(monkeypatch, ["0"] * 7)
+    assert cli.main(["checkin", "--measure", "gad7", "--country", "zz"]) == 0
+    captured = capsys.readouterr()
+    assert "ZZ" in captured.err and "US" in captured.err and "GB" in captured.err
+    assert "findahelpline" in captured.out

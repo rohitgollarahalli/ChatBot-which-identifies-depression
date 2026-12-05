@@ -76,9 +76,17 @@ moodcheck checkin --measure gad7 --country GB
   as talking to your doctor from the "moderate" band up.
 - **Question 9 asks about thoughts of being better off dead or of hurting yourself.**
   Any answer other than "Not at all" shows crisis resources right away and again with
-  your results, whatever the total.
-- **Nothing is saved.** Type `q`, press Ctrl-C or Ctrl-D at any time to leave; there is
-  no score and no file.
+  your results, whatever the total, and the results then ask you to talk to someone
+  today instead of giving the usual band advice. If you leave after such an answer, a
+  short helpline reminder is shown before the exit.
+- **Nothing is saved.** Type `q`, press Ctrl-C or Ctrl-D while answering questions to
+  leave; there is no score and no file. After a PHQ-2 at 3 or more, `q` at the "Take the
+  PHQ-9 now?" prompt means no; leaving during the PHQ-9 itself keeps the PHQ-2 result
+  already shown on screen and says the PHQ-9 was not completed.
+- The self-care tips come from NHS and NIMH pages on depression; for the GAD-7 they are
+  labelled as general wellbeing tips, many of which apply to anxiety too.
+- `--country` accepts `UK` as `GB`; an empty value is ignored, and an unsupported code
+  prints a note on stderr and falls back to the generic message.
 - The questionnaires are public-domain instruments, shown with their original wording
   and credit: developed by Drs. Robert L. Spitzer, Janet B.W. Williams, Kurt Kroenke and
   colleagues, with an educational grant from Pfizer Inc. No permission required to

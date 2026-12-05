@@ -74,6 +74,7 @@ GAD7 = Questionnaire(
         "Becoming easily annoyed or irritable",
         "Feeling afraid as if something awful might happen",
     ),
+    # The published GAD-7 form says "Over half the days" (the PHQ-9 says "More than half").
     options=("Not at all", "Several days", "Over half the days", "Nearly every day"),
     bands=(
         Band(0, 4, "Minimal"),

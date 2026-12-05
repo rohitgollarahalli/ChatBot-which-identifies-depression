@@ -10,6 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from moodcheck import __version__
+from moodcheck.helplines import COUNTRIES, crisis_reminder, normalize_country
 from moodcheck.research.config import MODEL_NAMES, NGRAM_NAMES, VECTORIZER_NAMES, ModelConfig
 from moodcheck.research.corpus import UserDataError, UserFile, read_user_file
 from moodcheck.safety import CRISIS_MESSAGE, CRISIS_REMINDER, is_crisis
@@ -164,9 +165,21 @@ def _save_problem(save: Path) -> str | None:
     return None
 
 
+def _country_arg(raw: str | None) -> str | None:
+    """Normalize ``--country``; say so on stderr if the code has no verified helplines."""
+    code = normalize_country(raw)
+    if code is not None and code not in COUNTRIES:
+        supported = ", ".join(sorted([*COUNTRIES, "UK"]))
+        _err(
+            f"no verified helplines for country {code!r}; showing the generic "
+            f"message. Supported codes: {supported}."
+        )
+    return code
+
+
 def _chat(save: Path | None, country: str | None = None) -> int:
     if sys.stdin is None:
-        _err(f"there is no input to read from. {CRISIS_REMINDER}")
+        _err(f"there is no input to read from. {crisis_reminder(country)}")
         return 2
 
     from moodcheck.conversation.eliza import ElizaEngine
@@ -192,7 +205,7 @@ def _chat(save: Path | None, country: str | None = None) -> int:
 
 def _checkin(measure: str, country: str | None) -> int:
     if sys.stdin is None:
-        _err(f"there is no input to read from. {CRISIS_REMINDER}")
+        _err(f"there is no input to read from. {crisis_reminder(country)}")
         return 2
     for stream in (sys.stdin, sys.stdout):
         if isinstance(stream, io.TextIOWrapper):
@@ -320,9 +333,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command == "chat":
-        return _chat(args.save, args.country)
+        return _chat(args.save, _country_arg(args.country))
     if args.command == "checkin":
-        return _checkin(args.measure, args.country)
+        return _checkin(args.measure, _country_arg(args.country))
     if (
         args.research_command == "evaluate"
         and args.all_models

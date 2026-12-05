@@ -6,9 +6,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 from moodcheck.conversation.engine import Engine, Reply
-from moodcheck.helplines import crisis_message
-from moodcheck.safety import CRISIS_REMINDER, DISCLAIMER, is_crisis
-from moodcheck.storage import TRANSCRIPT_HEADER, save_transcript
+from moodcheck.helplines import crisis_message, crisis_reminder
+from moodcheck.safety import DISCLAIMER, is_crisis
+from moodcheck.storage import TRANSCRIPT_HEADER, TranscriptSaveError, save_transcript
 
 # What an undecodable byte becomes when input is read with errors="replace".
 _UNREADABLE = "\ufffd"
@@ -59,6 +59,8 @@ def run(
     transcript: list[str] = []
     crisis_seen = False
     crisis_text = crisis_message(country)
+    reminder = crisis_reminder(country)
+    show_hint = True
     write(DISCLAIMER + "\n")
     write("Hi! Please answer in full sentences rather than one or two words.")
     write("We're happy to help. :)")
@@ -109,11 +111,15 @@ def run(
             if reply.crisis:
                 # Full message once; a short reminder after, so reassurances
                 # ("I'm not suicidal") don't get the same wall of text.
-                text = CRISIS_REMINDER if crisis_seen else crisis_text
+                text = reminder if crisis_seen else crisis_text
                 crisis_seen = True
             write(text)
+    except TranscriptSaveError:
+        show_hint = False  # the save failed: the error is the message, not a suggestion
+        raise
     finally:
         # Before the reminder, which stays the last thing shown after a crisis.
-        write(CHECKIN_HINT)
+        if show_hint:
+            write(CHECKIN_HINT)
         if crisis_seen:
-            write(CRISIS_REMINDER)
+            write(reminder)

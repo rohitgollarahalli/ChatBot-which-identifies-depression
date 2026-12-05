@@ -29,8 +29,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (checked 2026-12-05) and `crisis_message(country)`. `crisis_message(None)` is the
   existing `CRISIS_MESSAGE`; an unknown code gives a generic message.
 - `moodcheck chat --country CC` uses the country's helplines in the crisis message, and
-  the chat ends with a line suggesting `moodcheck checkin`.
-
+  the chat ends with a line suggesting `moodcheck checkin` (not shown if saving fails).
+  `helplines.crisis_reminder(country)` gives the short reminder for a country, used for
+  later crisis replies and the final reminder; `--country UK` means GB.
+- Check-in safety: with a non-zero item 9 the results no longer say "few or no problems"
+  or "recheck in 2 weeks" and ask you to talk to someone today; leaving after item 9
+  shows the country-aware reminder; the PHQ-2 result is kept if you leave during the
+  follow-up PHQ-9; self-care tips are labelled as general wellbeing tips.
 - `moodcheck research evaluate`: grouped, stratified k-fold cross-validation
   (`--folds`, default 5; fewer folds are used and reported when the data cannot
   support that many), with per-fold and mean±std accuracy, precision, recall and F1 of

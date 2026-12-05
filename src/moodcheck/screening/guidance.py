@@ -25,6 +25,23 @@ class SelfCare:
     url: str
 
 
+SELF_CARE_HEADINGS = {
+    "phq9": "General wellbeing tips (paraphrased from NHS and NIMH pages on depression):",
+    "phq2": "General wellbeing tips (paraphrased from NHS and NIMH pages on depression):",
+    "gad7": (
+        "General wellbeing tips (from NHS and NIMH pages on depression; many apply to anxiety too):"
+    ),
+}
+
+SELF_HARM_MEANING = (
+    "You said you've had thoughts of being better off dead or of hurting yourself. "
+    "That matters whatever the total score is."
+)
+SELF_HARM_NEXT_STEP = (
+    "Please talk to someone today: a helpline below, or a doctor or mental-health "
+    "professional as soon as you can."
+)
+
 _RECHECK = (
     "Keep an eye on how you feel, look after yourself, and take this check-in again "
     "in about 2 weeks."

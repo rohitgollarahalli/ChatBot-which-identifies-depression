@@ -7,9 +7,16 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from moodcheck.helplines import crisis_message, helpline_lines
+from moodcheck.helplines import crisis_message, crisis_reminder, helpline_lines
 from moodcheck.safety import DISCLAIMER
-from moodcheck.screening.guidance import NOT_A_DIAGNOSIS, SELF_CARE, guidance_for
+from moodcheck.screening.guidance import (
+    NOT_A_DIAGNOSIS,
+    SELF_CARE,
+    SELF_CARE_HEADINGS,
+    SELF_HARM_MEANING,
+    SELF_HARM_NEXT_STEP,
+    guidance_for,
+)
 from moodcheck.screening.measures import MEASURES
 from moodcheck.screening.model import Questionnaire, Result
 
@@ -17,8 +24,17 @@ QUIT = "q"
 NOTHING_SAVED = "Nothing was saved."
 
 
+# The crisis message's last line differs here: the chat's "keep typing" does not fit.
+ITEM_CLOSING = "You can keep going with the questions, or stop at any time by typing q."
+RESULT_CLOSING = "Please reach out to one of them first."
+
+
 class _Quit(Exception):
     """The user asked to leave, or input ended."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.self_harm_answered = False  # a non-zero answer to the self-harm item was given
 
 
 def _ask(prompt: str, top: int, read: Callable[[str], str], write: Callable[[str], None]) -> int:
@@ -49,20 +65,26 @@ def _ask_questionnaire(
 ) -> Result:
     write(f"\n{q.name}\n{q.stem}")
     answers: list[int] = []
-    for number, item in enumerate(q.items, start=1):
-        write(f"\n{number}. {item}")
-        _show_options(q.options, write)
-        answer = _ask(f"Your answer (0-{q.max_answer}, q to quit): ", q.max_answer, read, write)
-        answers.append(answer)
-        if q.self_harm_item == number - 1 and answer > 0:
-            # Right away, before the rest of the questions.
-            write("\n" + crisis_message(country) + "\n")
-    difficulty = None
-    if q.difficulty_question and any(answers):
-        write(f"\n{q.difficulty_question}")
-        _show_options(q.difficulty_options, write)
-        top = len(q.difficulty_options) - 1
-        difficulty = _ask(f"Your answer (0-{top}, q to quit): ", top, read, write)
+    flagged = False
+    try:
+        for number, item in enumerate(q.items, start=1):
+            write(f"\n{number}. {item}")
+            _show_options(q.options, write)
+            answer = _ask(f"Your answer (0-{q.max_answer}, q to quit): ", q.max_answer, read, write)
+            answers.append(answer)
+            if q.self_harm_item == number - 1 and answer > 0:
+                # Right away, before the rest of the questions.
+                flagged = True
+                write("\n" + crisis_message(country, closing=ITEM_CLOSING) + "\n")
+        difficulty = None
+        if q.difficulty_question and any(answers):
+            write(f"\n{q.difficulty_question}")
+            _show_options(q.difficulty_options, write)
+            top = len(q.difficulty_options) - 1
+            difficulty = _ask(f"Your answer (0-{top}, q to quit): ", top, read, write)
+    except _Quit as quit_:
+        quit_.self_harm_answered = flagged
+        raise
     return q.score(answers, difficulty)
 
 
@@ -70,22 +92,21 @@ def format_results(q: Questionnaire, result: Result, country: str | None) -> lis
     """The results screen. Crisis resources open and close it when ``result.self_harm``."""
     guidance = guidance_for(q.id, result.band)
     out: list[str] = []
-    crisis = "\n" + crisis_message(country)
+    crisis = "\n" + crisis_message(country, closing=RESULT_CLOSING)
     if result.self_harm:
         out.append(crisis)
     out.append(f"\n{q.name} result: {result.total} out of {result.max_total}, {result.band}")
     out.append(NOT_A_DIAGNOSIS)
-    if result.self_harm:
-        out.append(
-            "You said you have had thoughts of being better off dead or of hurting yourself. "
-            "That matters whatever the total: please reach out to the people above."
-        )
     if result.difficulty is not None:
         label = q.difficulty_options[result.difficulty]
         out.append(f'Difficulty these problems cause (not part of the score): "{label}".')
-    out.append(f"\nWhat it means: {guidance.meaning}")
-    out.append(f"What to do next: {guidance.next_step}")
-    out.append("\nThings that can help:")
+    # Item 9 overrides the band's wording: "few or no problems" or "recheck in 2 weeks"
+    # must never be shown to someone who reported thoughts of self-harm.
+    meaning = SELF_HARM_MEANING if result.self_harm else guidance.meaning
+    next_step = SELF_HARM_NEXT_STEP if result.self_harm else guidance.next_step
+    out.append(f"\nWhat it means: {meaning}")
+    out.append(f"What to do next: {next_step}")
+    out.append(f"\n{SELF_CARE_HEADINGS[q.id]}")
     for tip in SELF_CARE:
         out.append(f"  - {tip.text} ({tip.source}: {tip.url})")
     out.append("\nIf you need to talk to someone:")
@@ -121,11 +142,15 @@ def run_checkin(
     """Run a check-in and show the result; return it, or ``None`` if the user left early.
 
     The result is never saved. After a PHQ-2 at or above its cut-point the full PHQ-9 is
-    offered, and the PHQ-9 result is returned if it is taken.
+    offered (``q`` at that prompt means no), and the PHQ-9 result is returned if it is taken.
+    If the user quits during that PHQ-9, the PHQ-2 result already shown is returned. If a
+    non-zero answer to the self-harm item was given and the user then quits, the crisis
+    reminder is shown before "Nothing was saved."
     """
     q = MEASURES[measure]
     write(DISCLAIMER)
     write(f"\n{NOT_A_DIAGNOSIS} Nothing you answer is saved. Type q at any time to quit.")
+    result: Result | None = None
     try:
         result = _ask_questionnaire(q, country, read, write)
         for line in format_results(q, result, country):
@@ -137,6 +162,11 @@ def run_checkin(
                 for line in format_results(full, result, country):
                     write(line)
         return result
-    except _Quit:
+    except _Quit as quit_:
+        if result is not None and result.offer_full is not None:
+            full_name = MEASURES[result.offer_full].name
+            write(f"\nThe {full_name} was not completed. Your {q.name} result is above.")
+        if quit_.self_harm_answered or (result is not None and result.self_harm):
+            write(crisis_reminder(country))
         write(NOTHING_SAVED)
-        return None
+        return result

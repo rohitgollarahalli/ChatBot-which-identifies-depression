@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from moodcheck.safety import CRISIS_MESSAGE
+from moodcheck.safety import CRISIS_MESSAGE, CRISIS_REMINDER
 
 FIND_A_HELPLINE = "https://findahelpline.com"  # free directory run by ThroughLine
 EMERGENCY = "If you are in immediate danger, call your local emergency number."
@@ -102,8 +102,22 @@ COUNTRIES: dict[str, Country] = {
 }
 
 
+_ALIASES = {"UK": "GB"}
+
+
+def normalize_country(code: str | None) -> str | None:
+    """Upper-case, trimmed code with aliases resolved (UK is GB); empty input is ``None``."""
+    if code is None:
+        return None
+    cleaned = code.strip().upper()
+    if not cleaned:
+        return None
+    return _ALIASES.get(cleaned, cleaned)
+
+
 def _country(code: str | None) -> Country | None:
-    return COUNTRIES.get(code.strip().upper()) if code else None
+    normalized = normalize_country(code)
+    return COUNTRIES.get(normalized) if normalized else None
 
 
 def helpline_lines(code: str | None) -> list[str]:
@@ -128,17 +142,36 @@ def helpline_lines(code: str | None) -> list[str]:
     return [f"  - {line}" for line in lines]
 
 
-def crisis_message(country: str | None = None) -> str:
+def crisis_message(country: str | None = None, closing: str | None = None) -> str:
     """The crisis message for ``country`` (a two-letter code).
 
-    ``None`` returns ``safety.CRISIS_MESSAGE`` unchanged. An unknown code gives a generic
-    message that points to findahelpline.com; it is never an error.
+    ``None`` with no ``closing`` returns ``safety.CRISIS_MESSAGE`` unchanged. An unknown code
+    gives a generic message that points to findahelpline.com; it is never an error.
+    ``closing`` replaces the last line ("I'm still here if you want to keep typing."), for
+    places where that line would be wrong, such as the check-in.
     """
-    if country is None:
+    if country is None and closing is None:
         return CRISIS_MESSAGE
     intro = (
         "It sounds like you might be going through something really painful, and "
         "I'm only a simple program, so I can't give you the support you deserve.\n"
         "Please talk to someone who can help right now:\n"
     )
-    return intro + "\n".join(helpline_lines(country)) + "\n" + _CLOSING
+    last = _CLOSING if closing is None else closing
+    return intro + "\n".join(helpline_lines(country)) + "\n" + last
+
+
+def crisis_reminder(country: str | None = None) -> str:
+    """A short reminder for ``country``; ``None`` gives ``safety.CRISIS_REMINDER`` exactly."""
+    if country is None:
+        return CRISIS_REMINDER
+    known = _country(country)
+    if known is None:
+        return (
+            f"Please remember: you can find a free, confidential helpline at {FIND_A_HELPLINE}. "
+            "If you are in immediate danger, call your local emergency number."
+        )
+    return (
+        f"Please remember, help is available. {known.lines[0]}. "
+        f"More helplines are listed at {FIND_A_HELPLINE}."
+    )
