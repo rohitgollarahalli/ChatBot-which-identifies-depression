@@ -256,3 +256,16 @@ def test_help_lists_the_country_option(capsys):
     with pytest.raises(SystemExit):
         cli.main(["remind", "--help"])
     assert "--country" in capsys.readouterr().out
+
+
+def test_failing_install_keeps_its_exit_code_and_still_shows_helplines(homes, monkeypatch):
+    monkeypatch.setattr(remind, "detect_platform", lambda: "linux")
+    code, out, _ = go(install=True, platform="linux", country="NZ", run=Recorder(code=1))
+    assert code == 1 and out.rstrip().endswith(crisis_reminder("NZ"))
+
+
+@pytest.mark.parametrize("raw", ["uk", " GB "])
+def test_uk_alias_and_spaces_give_the_gb_line(homes, monkeypatch, capsys, raw):
+    monkeypatch.delenv("LISA_COUNTRY", raising=False)
+    cli.main(["remind", "--country", raw])
+    assert capsys.readouterr().out.rstrip().endswith(crisis_reminder("GB"))

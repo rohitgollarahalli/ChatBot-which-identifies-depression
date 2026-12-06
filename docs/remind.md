@@ -14,7 +14,7 @@ is only a nudge. It is not a diagnosis and it does not watch over you.
 | `lisa remind --install` | Creates the reminder on this computer (Linux or macOS). |
 | `lisa remind --off` | Turns it off and deletes the files it made. Safe to run when there is no reminder. |
 | `lisa remind --platform windows` | Preview the setup for another system (preview only). |
-| `lisa remind --country CC` | Chooses the country for the helplines line shown at the end of every `lisa remind` output (preview, `--install`, `--off`). Same codes and `LISA_COUNTRY` default as the other commands; without either, the US line and findahelpline.com are shown. |
+| `lisa remind --country CC` | Chooses the country for the helplines line shown at the end of the setup output (preview, `--install`, `--off`, and the Windows instructions; not after a usage error such as a bad `--every`). Same codes and `LISA_COUNTRY` default as the other commands; without either, the US line and findahelpline.com are shown. |
 
 The helplines line is in the setup output only; the notification text itself stays short and does not change. Lisa is not a crisis service.
 
