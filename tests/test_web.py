@@ -723,3 +723,56 @@ def test_web_history_shows_who5_percent(fast_kdf, isolated_data_dir):
     button(at, "Unlock").click().run()
     assert not at.exception
     assert "20%" in str(at.dataframe[0].value.to_dict())
+
+
+def _records():
+    return [r["measure"] for r in vault.Vault.open(PASSPHRASE).records()]
+
+
+def test_web_early_who5_save_is_not_saved_again_with_the_phq9(fast_kdf, isolated_data_dir):
+    at = _who5_low(start("Check-in"))
+    button(at, "Take the PHQ-9 now").click().run()
+    at.text_input[0].set_value(PASSPHRASE)
+    at.text_input[1].set_value(PASSPHRASE)
+    button(at, "Save this result").click().run()
+    assert _records() == ["who5"]
+    finish_checkin(at, [0] * 9)
+    labels = [b.label for b in at.button]
+    assert "Save this result" in labels and "Save these 2 results" not in labels
+    at.text_input[0].set_value(PASSPHRASE)
+    button(at, "Save this result").click().run()
+    assert _records() == ["who5", "phq9"]
+
+
+def test_web_who5_saved_on_its_own_page_is_not_carried_to_the_phq9(fast_kdf, isolated_data_dir):
+    at = _who5_low(start("Check-in"))
+    at.text_input[0].set_value(PASSPHRASE)
+    at.text_input[1].set_value(PASSPHRASE)
+    button(at, "Save this result").click().run()
+    button(at, "Take the PHQ-9 now").click().run()
+    finish_checkin(at, [0] * 9)
+    at.text_input[0].set_value(PASSPHRASE)
+    button(at, "Save this result").click().run()
+    assert _records() == ["who5", "phq9"]
+
+
+def test_web_stale_who5_does_not_follow_another_questionnaire(fast_kdf, isolated_data_dir):
+    at = _who5_low(start("Check-in"))
+    button(at, "Take the PHQ-9 now").click().run()
+    at.radio(key="measure").set_value("gad7").run()
+    assert not any("not saved yet" in i.value for i in at.info)
+    for n in range(1, 8):
+        at.radio(key=f"item-gad7-{n}").set_value(0)
+    at.run()
+    button(at, "See my result").click().run()
+    at.text_input[0].set_value(PASSPHRASE)
+    at.text_input[1].set_value(PASSPHRASE)
+    button(at, "Save this result").click().run()
+    assert _records() == ["gad7"]
+
+
+def test_web_who5_retake_does_not_carry_the_old_result(fast_kdf, isolated_data_dir):
+    at = _who5_low(start("Check-in"))
+    button(at, "Take the PHQ-9 now").click().run()
+    at.radio(key="measure").set_value("who5").run()
+    assert not any("not saved yet" in i.value for i in at.info)

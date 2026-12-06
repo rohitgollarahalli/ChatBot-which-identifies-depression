@@ -67,8 +67,9 @@ lisa checkin --measure gad7 --country GB
   are kept: at the end Lisa asks once ("Save these 2 results ...") and saves both. If you
   leave during the PHQ-9, the WHO-5 can still be saved. This differs from the PHQ-2, whose
   result is replaced by the PHQ-9 when you take it (and nothing is offered if you leave
-  during that PHQ-9). The web app does the same: the WHO-5 result is kept while you answer
-  the PHQ-9 and can be saved from that page or with the PHQ-9's result.
+  during that PHQ-9). The web app keeps the WHO-5 result while you answer the PHQ-9 and can save it
+  from that page or with the PHQ-9's result. If you save the WHO-5 early, it is not saved
+  again with the PHQ-9, and it is dropped if you switch to a different questionnaire.
 - Helplines were checked on 2026-12-05 and can change. The India number could only be
   confirmed through government press material, not the official site.
 

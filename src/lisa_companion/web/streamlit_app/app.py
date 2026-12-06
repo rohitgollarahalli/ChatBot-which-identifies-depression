@@ -210,7 +210,12 @@ def _start_checkin(measure_id: str, keep_current: bool = False) -> None:
     later with the follow-up's (the WHO-5 before the PHQ-9)."""
     state = st.session_state
     stored = state.get("checkin_result")
-    state.earlier_results = [stored[1]] if keep_current and stored is not None else []
+    # Not carried if it was already saved from its own results page.
+    carry = keep_current and not state.get("saved")
+    state.earlier_results = [stored[1]] if carry and stored is not None else []
+    state.earlier_for = measure_id
+    state.pop("saved", None)
+    state.pop("early_saved", None)
     state.checkin_result = None
     st.session_state.measure = measure_id
     st.session_state.measure_choice = measure_id
@@ -223,6 +228,7 @@ def _new_checkin() -> None:
     _start_checkin(state.get("measure_choice", "phq9"))
     state.pop("saved", None)
     state.earlier_results = []
+    state.pop("early_saved", None)
 
 
 def _choice(
@@ -253,13 +259,17 @@ def checkin_page(country: str) -> None:
     if stored is not None:
         show_results(MEASURES[stored[0]], stored[1], country)
         return
+    if state.get("measure") != state.get("earlier_for"):
+        state.earlier_results = []  # another questionnaire: the held result does not follow it
     earlier: list[Result] = state.get("earlier_results", [])
+    if state.get("early_saved") and not earlier:
+        st.success(state.early_saved)
     if earlier:
         st.info(
             f"Your {MEASURES[earlier[0].measure_id].name} result is not saved yet. You can save "
             "it now, or together with the result of the questionnaire below."
         )
-        save_section(earlier)
+        save_section(earlier, early=True)
 
     st.write(
         f"{NOT_A_DIAGNOSIS} Nothing you answer is saved unless you choose to save the result "
@@ -380,9 +390,9 @@ def _save(results: list[Result], passphrase: str, again: str | None) -> tuple[bo
     return True, "Saved to your encrypted history on this computer."
 
 
-def save_section(results: list[Result]) -> None:
+def save_section(results: list[Result], early: bool = False) -> None:
     what = "this result" if len(results) == 1 else f"these {len(results)} results"
-    if st.session_state.get("saved"):
+    if not early and st.session_state.get("saved"):
         st.success(st.session_state.saved)
         return
     with st.expander("Save to my encrypted history"):
@@ -414,7 +424,11 @@ def save_section(results: list[Result]) -> None:
         if submitted:
             saved, message = _save(results, passphrase or "", again)
             if saved:
-                st.session_state.saved = message
+                if early:  # the later save then covers only the questionnaire taken next
+                    st.session_state.early_saved = message
+                    st.session_state.earlier_results = []
+                else:
+                    st.session_state.saved = message
                 st.rerun()
             if st.session_state.get("vault") is None and unlocked:
                 st.session_state.save_problem = message  # redraw with the passphrase fields
