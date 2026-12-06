@@ -11,6 +11,7 @@ from __future__ import annotations
 import time
 
 IDLE_LOCK_SECONDS = 600  # 10 minutes without interaction forgets the unlocked history
+IDLE_CHECK_SECONDS = 15  # how often the open page checks the clock
 _LOCAL_NAMES = ("127.0.0.1", "localhost", "[::1]")
 
 

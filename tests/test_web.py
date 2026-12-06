@@ -733,6 +733,87 @@ def test_idle_lock_also_applies_on_other_pages(fast_kdf, isolated_data_dir):
     assert "vault" not in at.session_state
 
 
+def idle_tick(at):
+    """What the browser does every few seconds while the history is unlocked: rerun the
+    idle-watch fragment only, with no user interaction. (AppTest has no timers.)"""
+    ids = list(at._fragment_storage._fragments)
+    assert len(ids) == 1, "exactly one idle-watch fragment while the history is unlocked"
+    at._run(fragment_id=ids[0])
+    assert not at.exception
+    return at
+
+
+def test_idle_watch_only_runs_while_the_history_is_unlocked(fast_kdf, isolated_data_dir):
+    make_history(fast_kdf, isolated_data_dir)
+    at = start("History")
+    assert not at._fragment_storage._fragments
+    unlock(at)
+    assert len(at._fragment_storage._fragments) == 1
+
+
+def test_history_locks_with_no_interaction_at_all(fast_kdf, isolated_data_dir):
+    make_history(fast_kdf, isolated_data_dir)
+    at = start("History")
+    unlock(at)
+    assert at.dataframe
+    CLOCK[0] += 601  # no click, no typing: only the timer fires
+    idle_tick(at)
+    assert "vault" not in at.session_state
+    assert not at.dataframe
+    assert not any(b.label == "Lock" for b in at.button)
+    assert any(b.label == "Unlock" for b in at.button)
+    assert any("locked" in i.value and "10 minutes" in i.value for i in [*at.info, *at.warning])
+    assert not at._fragment_storage._fragments  # nothing left running
+
+
+def test_idle_tick_before_the_timeout_keeps_it_open(fast_kdf, isolated_data_dir):
+    make_history(fast_kdf, isolated_data_dir)
+    at = start("History")
+    unlock(at)
+    CLOCK[0] += 599
+    idle_tick(at)
+    assert "vault" in at.session_state and at.dataframe
+
+
+def test_idle_ticks_do_not_count_as_activity(fast_kdf, isolated_data_dir):
+    make_history(fast_kdf, isolated_data_dir)
+    at = start("History")
+    unlock(at)
+    for _ in range(5):  # five ticks of 100 s: 500 s idle, still open
+        CLOCK[0] += 100
+        idle_tick(at)
+    assert "vault" in at.session_state
+    CLOCK[0] += 101  # 601 s since the last interaction, even though ticks kept coming
+    idle_tick(at)
+    assert "vault" not in at.session_state
+
+
+def test_idle_lock_keeps_the_chat_and_other_state(fast_kdf, isolated_data_dir):
+    make_history(fast_kdf, isolated_data_dir)
+    at = start("Chat")
+    at.chat_input[0].set_value("hello there").run()
+    messages = list(at.session_state.messages)
+    assert messages
+    at.sidebar.radio(key="page").set_value("History").run()
+    unlock(at)
+    CLOCK[0] += 601
+    idle_tick(at)
+    assert "vault" not in at.session_state
+    assert list(at.session_state.messages) == messages
+    assert at.sidebar.radio(key="page").value == "History"
+
+
+def test_idle_lock_on_another_page_hides_nothing_it_should_keep(fast_kdf, isolated_data_dir):
+    make_history(fast_kdf, isolated_data_dir)
+    at = start("History")
+    unlock(at)
+    at.sidebar.radio(key="page").set_value("Chat").run()
+    assert len(at._fragment_storage._fragments) == 1  # still watching on every page
+    CLOCK[0] += 601
+    idle_tick(at)
+    assert "vault" not in at.session_state
+
+
 def _who5_low(at):
     at.radio(key="measure").set_value("who5").run()
     for n in range(1, 6):
