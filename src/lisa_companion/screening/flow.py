@@ -31,6 +31,9 @@ ITEM_CLOSING = "You can keep going with the questions, or stop at any time by ty
 RESULT_CLOSING = "Please reach out to one of them first."
 
 
+CrisisHook = Callable[[Callable[[str], str], Callable[[str], None]], None]
+
+
 @dataclass(frozen=True)
 class Outcome:
     """What a check-in produced. ``quit`` is true if the user left (q, Ctrl-C or end of
@@ -199,6 +202,7 @@ def run_checkin_outcome(
     read: Callable[[str], str] = input,
     write: Callable[[str], None] = print,
     will_offer_save: bool = False,
+    on_crisis: CrisisHook | None = None,
 ) -> Outcome:
     """Run a check-in and show the result; return it with a flag for "the user left".
 
@@ -207,6 +211,10 @@ def run_checkin_outcome(
     If the user quits during that PHQ-9, the PHQ-2 result already shown is returned. If a
     non-zero answer to the self-harm item was given and the user then quits, the crisis
     reminder is shown before "Nothing was saved."
+    ``on_crisis``, if given, is called once with ``read`` and ``write`` after the helplines of
+    a self-harm result (or the reminder, when the user quit after answering the self-harm
+    item) have been shown, so it can offer the user's own safety plan. It never changes the
+    outcome, and an error in it is ignored.
     Saving, when the user wants it, is done by the caller (``lisa_companion.history``), and only
     when ``quit`` is false.
     """
@@ -219,16 +227,34 @@ def run_checkin_outcome(
     )
     write(f"\n{NOT_A_DIAGNOSIS} {saved} Type q at any time to quit.")
     result: Result | None = None
+    offered = False
+
+    def offer() -> None:
+        nonlocal offered
+        if on_crisis is None or offered:
+            return
+        offered = True
+        try:
+            on_crisis(read, write)
+        except KeyboardInterrupt:
+            write("")
+        except Exception:  # noqa: BLE001 - the helplines are already shown; carry on
+            write("")
+
     try:
         result = _ask_questionnaire(q, country, read, write)
         for line in format_results(q, result, country):
             write(line)
+        if result.self_harm:
+            offer()
         if result.offer_full is not None:
             full = MEASURES[result.offer_full]
             if _yes(read, write, f"\nTake the {full.name} now? (y/n): "):
                 result = _ask_questionnaire(full, country, read, write)
                 for line in format_results(full, result, country):
                     write(line)
+                if result.self_harm:
+                    offer()
         return Outcome(result, quit=False)
     except _Quit as quit_:
         if result is not None and result.offer_full is not None:
@@ -236,5 +262,6 @@ def run_checkin_outcome(
             write(f"\nThe {full_name} was not completed. Your {q.name} result is above.")
         if quit_.self_harm_answered or (result is not None and result.self_harm):
             write(crisis_reminder(country))
+            offer()
         write(NOTHING_SAVED)
         return Outcome(result, quit=True)

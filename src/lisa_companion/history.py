@@ -26,6 +26,7 @@ Write = Callable[[str], None]
 Read = Callable[[str], str]
 
 MAX_TRIES = 3
+NOTHING_SAVED_NOTE = "Nothing was saved."
 
 
 def _err(message: str) -> None:
@@ -286,7 +287,10 @@ def cmd_delete(
         _err(str(exc))
         return 1
     if not yes:
-        write(f"This permanently deletes your saved history ({path}).")
+        write(
+            f"This permanently deletes your saved history ({path}), including a safety plan "
+            "saved in it. To remove only the plan, use: lisa safety-plan delete"
+        )
         try:
             typed = read("Type DELETE to confirm: ")
         except (EOFError, KeyboardInterrupt):

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- `lisa safety-plan create|edit|show|delete`: a personal safety plan written in your own words,
+  in the style of the Stanley-Brown Safety Planning Intervention (six parts: warning signs,
+  things to do alone, people and places for distraction, people to ask for help,
+  professionals and crisis lines pre-filled with the verified helplines for `--country`, and
+  making surroundings safer). It is stored encrypted in the same file and passphrase as the
+  history. When the crisis screen fires in chat or check-in (including PHQ-9 item 9 above 0),
+  Lisa shows the helplines first and then offers your plan, or suggests writing one. (#18)
 - `lisa report [--since DATE] [--out FILE] [--format md|html] [--force]`: a one-page summary of your
   saved results to take to a doctor, as Markdown or a self-contained printable HTML page. It
   lists dated scores and severity bands per measure, flags PHQ-9 item 9 answers above 0, and
