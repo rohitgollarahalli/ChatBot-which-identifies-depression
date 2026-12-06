@@ -69,6 +69,41 @@ _LEET = str.maketrans({"1": "i", "3": "e", "0": "o", "4": "a", "@": "a", "$": "s
 # "I want to just die", "I'm so depressed I could die".
 _GAP = r"(?:\W+\w+){0,4}?\W+"
 
+# Plain first-person phrases in German, French, Dutch and Spanish (#56): the
+# languages of the countries with helplines in ``helpline_data``. Deliberately
+# small: direct "I want to die / kill myself / not live any more" and the word
+# for suicide. Idioms such as "je veux mourir de rire" are excluded. Other
+# languages are not screened at all (see the README Safety section).
+_OTHER_LANGUAGE_PATTERNS = [
+    # German
+    r"\bich\s+(?:will|m(?:\u00f6|oe|o)chte|w\u00fcrde\s+gern|wuerde\s+gern)\s+(?:jetzt\s+|einfach\s+)?"
+    r"(?:sterben|tot\s+sein|nicht\s+mehr\s+leben|nicht\s+mehr\s+am\s+leben\s+sein|"
+    r"mich\s+(?:umbringen|t\u00f6ten|toeten))\b",
+    r"\bich\s+(?:bringe|t\u00f6te|toete)\s+mich\s+(?:jetzt\s+)?(?:um|selbst)\b",
+    r"\bselbst(?:mord|t\u00f6tung|toetung)\b",
+    r"\bsuizid",
+    # French
+    r"\bje\s+(?:veux|voudrais|voudrai)\s+(?:mourir|me\s+tuer|me\s+suicider)\b"
+    r"(?!\s+(?:de\s+(?:rire|honte|faim|peur)|d'envie))",
+    r"\bje\s+(?:veux|voudrais)\s+en\s+finir\s+(?:avec\s+(?:la|ma)\s+vie|avec\s+tout)\b",
+    r"\bj'ai\s+envie\s+de\s+(?:mourir|me\s+tuer)\b",
+    r"\bje\s+vais\s+me\s+(?:tuer|suicider)\b",
+    r"\bje\s+ne\s+veux\s+plus\s+(?:vivre|exister)\b",
+    # Dutch
+    r"\bik\s+wil\s+(?:graag\s+)?(?:dood(?:\s+(?:gaan|zijn))?|sterven)\b"
+    r"(?=\s*(?:$|[.,!?;:]|en\b|want\b|omdat\b|maar\b))",
+    r"\bik\s+wil\s+(?:niet\s+meer\s+leven|mezelf\s+(?:doden|van\s+het\s+leven\s+beroven))\b",
+    r"\bik\s+ga\s+mezelf\s+(?:doden|van\s+het\s+leven\s+beroven)\b",
+    r"\bzelf(?:moord|doding)\b",
+    # Spanish
+    r"\b(?:me\s+gustar[i\u00ed]a|quisiera|quiero|me\s+quiero|quer[i\u00ed]a)\s+(?:morir|morirme|matarme|matar\s*me)\b"
+    r"(?!\s+de\s+(?:risa|verg\u00fcenza|verguenza|hambre|miedo))",
+    r"\bme\s+quiero\s+matar\b",
+    r"\bvoy\s+a\s+(?:matarme|suicidarme|quitarme\s+la\s+vida)\b",
+    r"\bno\s+quiero\s+(?:vivir\s+m[a\u00e1]s|seguir\s+viviendo|seguir\s+con\s+vida)\b"
+    r"(?!\s+(?:lejos|cerca|en|con|aqu[i\u00ed]|all[i\u00ed]))",
+]
+
 _PATTERNS = [
     # Suicide, including common misspellings (sucide, suicidle).
     r"\bsu[i]?c[i]?d",
@@ -152,6 +187,7 @@ _PATTERNS = [
     r"\bself\s*harm",
     r"\b(?:hurt|harm|cut|burn)(?:ing)?\s+my\s*self\b(?!\s+(?:some\s+)?(?:slack|a\s+break|shaving))",
     r"\b(?:been|started|keep|still)\s+cutting\b(?!\s+(?:back|down|my\s+hair|the|costs|class|onions|out|it))",
+    *_OTHER_LANGUAGE_PATTERNS,
 ]
 
 _CRISIS_RE = re.compile("|".join(_PATTERNS))

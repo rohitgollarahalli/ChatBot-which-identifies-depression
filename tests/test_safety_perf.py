@@ -31,6 +31,10 @@ ADVERSARIAL = {
     "tie_words": "tie " + "a " * (N // 2),
     "single_letters": "a " * (N // 2),
     "digits_letters": "1a" * (N // 2),
+    "ich_will": "ich will " * (N // 9),
+    "je_veux": "je veux " * (N // 8),
+    "ik_wil": "ik wil dood " * (N // 12),
+    "no_quiero": "no quiero " * (N // 10),
 }
 
 

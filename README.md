@@ -40,7 +40,7 @@ Lisa **is not**:
 - a clinician, a therapist or a medical device. It cannot diagnose depression, anxiety or
   anything else. A questionnaire score is a screening result, not a diagnosis;
 - a crisis service. Its safety screen is a keyword check: it catches clearly worded crisis
-  language and misses indirect statements;
+  language, mostly in English, and misses indirect statements;
 - a dataset. The research mode's training text is third-party writing without a licence
   (see [Licence and data](#licence-and-data)).
 
@@ -145,6 +145,12 @@ Exactly what is stored, the threat model and how to delete everything:
   sources in `src/lisa_companion/helpline_data.py`. They can change; the India number could
   only be confirmed through government press material. For other countries Lisa points to
   https://findahelpline.com.
+- **English first.** The screen is written for English. It also checks a small set of
+  plain first-person phrases in German, French, Dutch and Spanish ("ich will sterben",
+  "je veux mourir", "ik wil dood", "quiero morir"), the languages of the countries with
+  helplines. In any other language, and for anything beyond those plain phrases, a message
+  gets **no crisis check**, in the chat as well. If you write in another language, do not
+  rely on Lisa to notice a crisis.
 - **Known gaps.** Indirect statements ("I've made a plan for tonight") need a
   semantic model. They are tracked as strict expected failures in `tests/test_safety.py`.
 

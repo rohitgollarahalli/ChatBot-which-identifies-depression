@@ -20,6 +20,8 @@ Messages over 2000 characters (the web app's limit) are still checked in full fo
 
 Every message you type is screened for crisis language before anything else happens, and so
 is every reply; see the Safety section of the [README](../README.md#safety).
+The screen is English first: besides English it only knows a few plain phrases in German,
+French, Dutch and Spanish. A message in any other language gets no crisis check.
 
 - [Optional local language model](local-model.md)
 - [Research mode](research.md)
