@@ -70,14 +70,12 @@ phrasings that should and should not trigger the screen.
 
 ## Publishing to PyPI
 
-Not done yet. Two things stand in the way, and both are the owner's call:
+Not done yet. One thing stands in the way, and it is the owner's call:
 
-1. **The corpora.** The wheel bundles research-mode training text with no licence (Reddit
-   posts, a HappyDB slice; see `src/lisa_companion/research/data/README.md`). That is why
-   `pyproject.toml` carries the `Private :: Do Not Upload` classifier: PyPI rejects such uploads and
-   `release.yml` refuses to build with it. Before publishing, either leave those files out of
-   the wheel (and make research mode fetch or accept user data) or get permission to
-   redistribute them, then remove the classifier.
+1. **The corpora (settled, #40).** The Reddit, HappyDB and GoEmotions research text has no
+   redistribution licence, so `pyproject.toml` excludes it from the sdist and wheel and
+   `tests/test_packaging.py` fails if it comes back. Do not add data files to the artifacts
+   without a licence. (The files are still in the git repository; that is a separate decision.)
 2. **A PyPI trusted publisher.** On pypi.org, add a pending publisher for project
    `lisa-companion`: owner `rohitgollarahalli`, repository `lisa`, workflow `release.yml`,
    environment `pypi`. In GitHub, create an environment named `pypi` (add a required reviewer and restrict deployment to the `master` branch; the workflow also refuses other branches). The pending publisher only reserves the project name once the first publish succeeds.

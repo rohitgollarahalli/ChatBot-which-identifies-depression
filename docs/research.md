@@ -1,5 +1,10 @@
 # Research mode (`lisa research`)
 
+> **Bundled data is in a git checkout only.** The training text (Reddit posts, a HappyDB
+> slice, GoEmotions comments) has no redistribution licence, so the pip/pipx package leaves it
+> out. Without a checkout, add `--data your.csv` to `train`, `predict` and `evaluate`
+> (format below). With a checkout (`git clone`, then `pip install -e .`) the commands below
+> work as written. The crisis screen runs first either way.
 
 ```bash
 lisa research train --model svm --vectorizer tfidf --ngram unigram

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The sdist and wheel no longer contain the Reddit, HappyDB and GoEmotions research corpora (no redistribution licence, #40). They stay in git checkouts. In an installed package `lisa research train/predict/evaluate` without `--data` now stops with a one-line message pointing to `--data PATH`; the crisis screen still runs first. `tests/test_packaging.py` builds both artifacts and fails if a corpus gets in, and the release workflow checks again. The `Private :: Do Not Upload` classifier is removed because the artifacts are provably clean.
+
 ### Added
 
 - README demo GIF (`docs/demo/lisa-demo.gif`, recorded by `docs/demo/record_demo.py`), `pipx install git+https://github.com/rohitgollarahalli/lisa` documented, PyPI-ready package metadata (authors, keywords, classifiers, project URLs) and a manual `release.yml` workflow for PyPI trusted publishing that cannot run until the owner enables it. Publishing itself is still open (#22).

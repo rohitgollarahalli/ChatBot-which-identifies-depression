@@ -180,7 +180,8 @@ public issue for security problems.
 The code is released under the [MIT License](LICENSE). **The corpora in
 `src/lisa_companion/research/data/` are not**: one is verbatim Reddit posts used without
 their authors' consent, and the other is a slice of HappyDB, which states no license. For
-this reason the package is marked `Private :: Do Not Upload` and is not published to PyPI.
+this reason they (and the GoEmotions comments next to them) are left out of the sdist and the
+wheel: they exist only in a git checkout, and `lisa research` without `--data` needs one.
 See the [data card](src/lisa_companion/research/data/README.md). The WHO-5 has its own
 licence terms; see [docs/checkin.md](docs/checkin.md).
 

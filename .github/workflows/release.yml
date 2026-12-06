@@ -1,8 +1,8 @@
 name: Release to PyPI
 
-# Manual only, on purpose. Nothing here runs until the owner has (1) made the research corpora
-# publishable (see "Publishing to PyPI" in CONTRIBUTING.md) and (2) set up a PyPI trusted
-# publisher for this repository, workflow `release.yml`, environment `pypi`.
+# Manual only, on purpose. Nothing here runs until the owner has set up a PyPI trusted
+# publisher for this repository, workflow `release.yml`, environment `pypi` (see "Publishing
+# to PyPI" in CONTRIBUTING.md). The build step refuses to go on if a research corpus is in it.
 on:
   workflow_dispatch:
 
@@ -21,17 +21,19 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Refuse to build while the package is marked private
-        run: |
-          if grep -Fq "Private :: Do Not Upload" pyproject.toml; then
-            echo "::error::pyproject.toml still has the 'Private :: Do Not Upload' classifier: the bundled research corpora are unlicensed third-party text. See CONTRIBUTING.md, 'Publishing to PyPI'."
-            exit 1
-          fi
       - name: Build the sdist and wheel
         run: |
           python -m pip install build==1.6.1 twine==7.0.0
           python -m build --outdir dist
           python -m twine check --strict dist/*
+      - name: Refuse to publish if an unlicensed corpus is in the artifacts
+        run: |
+          for f in dist/*.whl; do unzip -l "$f"; done > listing.txt
+          for f in dist/*.tar.gz; do tar -tzf "$f"; done >> listing.txt
+          if grep -E "(depressed|not_depressed)\.txt|neutral_goemotions\.tsv|LICENSE-GoEmotions" listing.txt; then
+            echo "::error::an unlicensed research corpus is in the build. See issue 40 and tests/test_packaging.py."
+            exit 1
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist

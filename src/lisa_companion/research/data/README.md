@@ -1,6 +1,6 @@
 # Data card: research-mode corpora
 
-These three files train the research-mode classifier (`lisa research`). They
+These three files (git checkout only, not in the pip package) train the research-mode classifier (`lisa research`). They
 are small and were put together for a 2018 student project. This card records
 what is known about them, what is not, and why the classifier trained on them
 **does not detect depression**.
@@ -277,8 +277,10 @@ how a dataset confound produces a model that looks accurate and is wrong.
   hiring, insurance, moderation.
 - Publishing the corpora or models trained on them as a depression dataset or
   detector.
-- Redistributing the text outside this repository. For this reason the package
-  is marked `Private :: Do Not Upload` and is not published to PyPI.
+- Redistributing the text outside this repository. For this reason the three corpora
+  are excluded from the sdist and the wheel (`pyproject.toml`, checked by
+  `tests/test_packaging.py` and the release workflow). They are only in a git checkout;
+  an installed package needs `--data` for research mode.
 
 ## Removal requests
 

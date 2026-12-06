@@ -1,4 +1,4 @@
-# Packaging (hatchling, src layout; the corpora ship inside the wheel) and tool
+# Packaging (hatchling, src layout; the research corpora are left out of the artifacts) and tool
 # configuration. Install with `pip install .`; dev tools: requirements-dev.txt.
 
 [build-system]
@@ -11,7 +11,7 @@ version = "0.2.0"
 description = "Lisa: a private, local chatbot that helps you assess your mental health (PHQ-9 depression and GAD-7 anxiety screening, ELIZA-style chat, a crisis-language safety screen). Not a medical device."
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE", "src/lisa_companion/research/data/LICENSE-GoEmotions.txt"]
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "Rohit Gollarahalli" }]
 keywords = ["mental-health", "phq-9", "gad-7", "screening", "chatbot", "cli", "privacy"]
@@ -33,11 +33,6 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Topic :: Scientific/Engineering :: Medical Science Apps.",
-  # The corpora are unlicensed third-party text (verbatim Reddit posts and a
-  # HappyDB slice); see src/lisa_companion/research/data/README.md. Keep this off PyPI
-  # until that is resolved (CONTRIBUTING.md, "Publishing to PyPI"): PyPI rejects uploads
-  # that carry it, and release.yml refuses to build while it is present.
-  "Private :: Do Not Upload",
 ]
 
 [project.scripts]
@@ -45,6 +40,17 @@ lisa = "lisa_companion.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/lisa_companion"]
+
+# The research corpora are third-party text with no redistribution licence (Reddit posts,
+# a HappyDB slice, Reddit comments from GoEmotions); they stay in git checkouts only.
+# tests/test_packaging.py builds both artifacts and fails if any of them gets in.
+[tool.hatch.build]
+exclude = [
+  "src/lisa_companion/research/data/depressed.txt",
+  "src/lisa_companion/research/data/not_depressed.txt",
+  "src/lisa_companion/research/data/neutral_goemotions.tsv",
+  "src/lisa_companion/research/data/LICENSE-GoEmotions.txt",
+]
 
 # Dev dependencies live in requirements-dev.txt (single source of truth).
 
