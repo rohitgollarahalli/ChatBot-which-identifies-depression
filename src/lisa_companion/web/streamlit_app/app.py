@@ -166,7 +166,7 @@ def _answer(text: str, country: str) -> None:
             reply = state.engine.respond(text)
     shown = reply.text
     if reply.crisis:
-        # The full message once, then a short reminder.
+        # The full message once, then the reminder.
         shown = crisis_reminder(country) if state.crisis_seen else crisis_message(country)
         state.crisis_seen = True
         state.crisis_ever = True  # not undone by Clear: the person has seen it
@@ -385,7 +385,7 @@ def show_results(q: Questionnaire, result: Result, country: str) -> None:
     if needs_changed_answer_reminder(result, q.id in st.session_state.get("self_harm_seen", ())):
         # A self-harm answer was given and then changed to zero: the result is normal, but the
         # helplines are repeated, as the command line does.
-        st.warning(crisis_reminder(country))
+        st.warning(to_markdown(crisis_reminder(country)))
     save_section([*st.session_state.get("earlier_results", []), result])
     if not st.session_state.get("saved"):
         st.button("Change my answers", on_click=_go_back)

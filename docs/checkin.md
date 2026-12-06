@@ -19,11 +19,11 @@ lisa checkin --measure gad7 --country GB
   Any answer other than "Not at all" shows crisis resources right away and again with
   your results, whatever the total, and the results then ask you to talk to someone
   today instead of giving the usual band advice. If you leave after such an answer, a
-  short helpline reminder is shown before the exit.
+  helpline reminder is shown before the exit.
 - **Typed words instead of a number?** If what you type at a question looks like crisis
   language (for example "I want to kill myself"), the same crisis message as in the chat is
   shown, with the helplines for your `--country`, and the question is asked again so you can
-  carry on or type `q`. Leaving after that also shows the short helpline reminder. Other
+  carry on or type `q`. Leaving after that also shows the helpline reminder. Other
   text just gets the usual "please type one of" line. The web app only offers choices, so
   there is nothing to type there.
 - **Typed a wrong answer? Type `b` to go back one question** and answer it again (it also
@@ -32,7 +32,7 @@ lisa checkin --measure gad7 --country GB
   final answers. Going back never takes a crisis message back: if you answered the
   thoughts-of-self-harm question above zero, the helplines were shown then and stay shown.
   If you then change that answer to "Not at all", the result is scored from the new answer,
-  and a short helpline reminder is still shown with it. If you leave later, the reminder is
+  and a helpline reminder is still shown with it. If you leave later, the reminder is
   shown before the exit as usual. If you answer that question above zero again after going
   back, the crisis message is shown again. With `--save` only the final answers are kept,
   so a corrected item 9 is saved as corrected. The web app follows the same rules with a

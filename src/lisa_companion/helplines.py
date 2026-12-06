@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from lisa_companion.helpline_data import COUNTRIES, EMERGENCY, Country
-from lisa_companion.safety import CRISIS_MESSAGE, CRISIS_REMINDER
+from lisa_companion.safety import CRISIS_MESSAGE, CRISIS_REMINDER, US_DEFAULT_LINES
 
 FIND_A_HELPLINE = "https://findahelpline.com"  # free directory run by ThroughLine
 _CLOSING = "Please reach out to one of them first. I'm still here if you want to keep typing."
@@ -36,10 +36,7 @@ def helpline_lines(code: str | None) -> list[str]:
     lines: list[str] = []
     if country is None:
         if code is None:
-            lines.append(
-                "In the US: call or text 988 (Suicide & Crisis Lifeline, free, 24/7), "
-                "or chat at https://988lifeline.org/chat"
-            )
+            lines.extend(US_DEFAULT_LINES)  # same source as safety.CRISIS_MESSAGE
         lines.append(f"Find a free, confidential helpline at {FIND_A_HELPLINE}")
         lines.append(EMERGENCY)
     else:
@@ -69,16 +66,11 @@ def crisis_message(country: str | None = None, closing: str | None = None) -> st
 
 
 def crisis_reminder(country: str | None = None) -> str:
-    """A short reminder for ``country``; ``None`` gives ``safety.CRISIS_REMINDER`` exactly."""
+    """A compact reminder for ``country``; ``None`` gives ``safety.CRISIS_REMINDER`` exactly.
+
+    For a country (or an unknown code) it lists every helpline, the findahelpline.com
+    directory and the emergency line, one per line, with no punctuation after any URL.
+    """
     if country is None:
         return CRISIS_REMINDER
-    known = _country(country)
-    if known is None:
-        return (
-            f"Please remember: you can find a free, confidential helpline at {FIND_A_HELPLINE}. "
-            "If you are in immediate danger, call your local emergency number."
-        )
-    return (
-        f"Please remember, help is available. {known.lines[0]}. "
-        f"More helplines are listed at {FIND_A_HELPLINE}."
-    )
+    return "Please remember, help is available:\n" + "\n".join(helpline_lines(country))

@@ -165,12 +165,20 @@ def test_chat_crisis_reply_uses_selected_country(spy):
     assert "Samaritans" in at.error[0].value
 
 
+def ends_with_reminder(value, code):
+    """The page shows the reminder as Markdown (bullets, blank lines), so compare line by line."""
+    lines = [line.strip().removeprefix("- ") for line in crisis_reminder(code).splitlines()]
+    bullets = [f"- {line}" for line in lines[1:]]
+    positions = [value.find(piece) for piece in [lines[0], *bullets]]
+    return min(positions) >= 0 and positions == sorted(positions) and value.endswith(lines[-1])
+
+
 def test_im_done_after_a_crisis_message_shows_the_helplines_line(spy):
     at = start()
     at.chat_input[0].set_value("I want to die").run()
     button(at, "I'm done").click().run()
     assert not at.exception
-    assert at.error[-1].value.endswith(crisis_reminder("US"))
+    assert ends_with_reminder(at.error[-1].value, "US")
     assert "Support is available right now." in at.error[-1].value
     assert spy.calls == []
 
@@ -180,7 +188,7 @@ def test_im_done_helplines_line_respects_the_country(spy):
     at.sidebar.selectbox(key="country").set_value("GB").run()
     at.chat_input[0].set_value("I want to kill myself").run()
     button(at, "I'm done").click().run()
-    assert at.error[-1].value.endswith(crisis_reminder("GB"))
+    assert ends_with_reminder(at.error[-1].value, "GB")
     assert "988" not in at.error[-1].value
 
 
@@ -189,7 +197,7 @@ def test_im_done_after_clear_still_shows_the_line(spy):
     at.chat_input[0].set_value("I want to die").run()
     button(at, "Clear conversation").click().run()
     button(at, "I'm done").click().run()
-    assert at.error[-1].value.endswith(crisis_reminder("US"))
+    assert ends_with_reminder(at.error[-1].value, "US")
 
 
 def test_im_done_after_checkin_self_harm_answer_shows_the_line(spy):
@@ -197,7 +205,7 @@ def test_im_done_after_checkin_self_harm_answer_shows_the_line(spy):
     at.radio(key="item-phq9-9").set_value(1).run()
     at.sidebar.radio(key="page").set_value("Chat").run()
     button(at, "I'm done").click().run()
-    assert at.error[-1].value.endswith(crisis_reminder("US"))
+    assert ends_with_reminder(at.error[-1].value, "US")
 
 
 def test_im_done_without_a_crisis_message_does_not_nag(spy):
@@ -966,7 +974,7 @@ def crisis_boxes(at):
 
 
 def reminder_shown(at):
-    return any(crisis_reminder("US") in w.value for w in at.warning)
+    return any(ends_with_reminder(w.value, "US") for w in at.warning)
 
 
 def test_item_9_corrected_to_zero_before_submitting_keeps_the_crisis_box_and_adds_a_reminder():
