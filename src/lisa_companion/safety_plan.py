@@ -58,6 +58,7 @@ SUGGEST_CREATE = (
     "If you would like, you can write a personal safety plan for another time: "
     "lisa safety-plan create"
 )
+OFFER_PROMPT = "\nWant to see your safety plan? (y/N): "
 NO_PLAN_YET = (
     "You have not saved a safety plan yet. When you feel up to it, you can write one with: "
     "lisa safety-plan create"
@@ -98,7 +99,8 @@ SECTIONS: tuple[Section, ...] = (
         "professionals",
         "Professionals and services I can contact in a crisis",
         "Who could you contact in a crisis? Add your own doctor, therapist or clinic, with "
-        "phone numbers. The helplines Lisa has verified for your country are already listed.",
+        "phone numbers. What you add is kept next to the helplines Lisa has verified for your "
+        "country, which are always shown with your plan.",
     ),
     Section(
         "environment",
@@ -128,11 +130,6 @@ class Cancelled(Exception):
 def clean_entry(text: str) -> str:
     """One plan item: printable characters only, trimmed, and not longer than the vault allows."""
     return "".join(ch for ch in text if ch.isprintable()).strip()[: vault.MAX_ENTRY_CHARS]
-
-
-def country_helpline_items(country: str | None) -> list[str]:
-    """The verified helplines for ``country``, as plan items (without bullets)."""
-    return [line.removeprefix("  - ") for line in helpline_lines(country)]
 
 
 def _ask_entries(
@@ -165,16 +162,20 @@ def _ask_entries(
     return entries
 
 
-def format_plan(plan: dict[str, list[str]]) -> list[str]:
-    """The plan as lines of text. Only the user's own items are shown, under fixed titles."""
+def format_plan(plan: dict[str, list[str]], country: str | None = None) -> list[str]:
+    """The plan as lines of text, under fixed titles.
+
+    The professionals part always starts with the helplines Lisa has verified for ``country``
+    (current data, never a copy saved earlier), followed by the user's own items. Every
+    other item is the user's own text.
+    """
     out = [HEADER]
     for section in SECTIONS:
         out.append(f"\n{section.title}")
-        items = plan.get(section.key) or []
-        if items:
-            out.extend(f"  - {item}" for item in items)
-        else:
-            out.append("  (left blank)")
+        items = [f"  - {item}" for item in plan.get(section.key) or []]
+        if section.key == "professionals":
+            items = [*helpline_lines(country), *items]
+        out.extend(items or ["  (left blank)"])
     out.append(f"\n{FOOTER}")
     return out
 
@@ -239,8 +240,6 @@ def cmd_write(
             write("There is no safety plan to edit yet. Write one with: lisa safety-plan create")
             return 1
         plan: dict[str, list[str]] = {k: list(v) for k, v in (current or {}).items()}
-        if current is None:
-            plan["professionals"] = country_helpline_items(country)
         write("You can skip any part. Press Ctrl-C at any time to leave without saving.")
         entered = False
         try:
@@ -253,8 +252,11 @@ def cmd_write(
             _interrupted(write)
             write(NOTHING_SAVED_NOTE)
             return 1
-        if not entered or not any(plan.values()):
+        if not entered:
             write("You did not add anything, so nothing was saved.")
+            return 1
+        if not any(plan.values()):
+            write("All sections are empty. Use `lisa safety-plan delete` to remove the plan.")
             return 1
         _save(opened, passphrase, plan, directory, kdf)
     except VaultError as exc:
@@ -293,7 +295,7 @@ def cmd_show(
     if plan is None:
         write(NO_PLAN_YET)
         return 0
-    for line in format_plan(plan):
+    for line in format_plan(plan, country):
         write(line)
     write(f"\n{crisis_reminder(country)}")
     return 0
@@ -350,44 +352,43 @@ def offer_plan(
     getpass: ReadPass | None = None,
     directory: Path | None = None,
     interactive: bool | None = None,
-) -> None:
+) -> str | None:
     """After the helplines have been shown: offer the user's own plan, or point to ``create``.
 
     Never raises and never gets in the way: a declined offer, a wrong passphrase, a missing
     terminal or an unreadable file all end quietly, and the helplines (already shown) stay
     the first thing on screen. The passphrase is only asked for in an interactive terminal.
+
+    The question is asked once and only ``y`` or ``yes`` means yes. Any other line is a
+    decline. If it is more than a plain no (it could be the user's next message, perhaps
+    about their crisis), it is returned so the caller can treat it as the next message
+    instead of losing it. ``None`` means nothing is left over.
     """
     getpass = getpass or _default_getpass
     try:
         if not Vault.exists(directory):
             write("\n" + SUGGEST_CREATE)
-            return
+            return None
         if interactive is None:
             interactive = _stdin_is_tty()
         if not interactive:
-            return
-        write(
-            "\nIf you have written a personal safety plan, I can show it now. It is "
-            "encrypted, so I would need your passphrase."
-        )
-        while True:
-            answer = read("Show my safety plan? (y/n): ").strip().lower()
-            if answer in ("y", "yes"):
-                break
-            if answer in ("n", "no", "q", ""):
-                return
-            write("Please type y or n.")
+            return None
+        answer = read(OFFER_PROMPT)
+        word = answer.strip().lower()
+        if word not in ("y", "yes"):
+            return None if word in ("", "n", "no") else answer
         opened = _unlock(getpass, write, directory)
         if opened is None:
             write("The plan could not be opened. The helplines above are still here for you.")
-            return
+            return None
         plan = opened.safety_plan()
         if plan is None:
             write(NO_PLAN_YET)
-            return
-        for line in format_plan(plan):
+            return None
+        for line in format_plan(plan, country):
             write(line)
     except (VaultError, OSError):
         write("The plan could not be opened. The helplines above are still here for you.")
     except (EOFError, KeyboardInterrupt):
         _interrupted(write)
+    return None

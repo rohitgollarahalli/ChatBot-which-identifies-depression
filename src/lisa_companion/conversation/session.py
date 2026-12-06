@@ -10,7 +10,7 @@ from lisa_companion.helplines import crisis_message, crisis_reminder
 from lisa_companion.safety import DISCLAIMER, is_crisis
 from lisa_companion.storage import TRANSCRIPT_HEADER, TranscriptSaveError, save_transcript
 
-CrisisHook = Callable[[Callable[[str], str], Callable[[str], None]], None]
+CrisisHook = Callable[[Callable[[str], str], Callable[[str], None]], str | None]
 
 # What an undecodable byte becomes when input is read with errors="replace".
 _UNREADABLE = "\ufffd"
@@ -28,14 +28,18 @@ def needs_crisis_reply(message: str) -> bool:
     return any(is_crisis(reading) for reading in readings)
 
 
-def _run_hook(hook: CrisisHook, read: Callable[[str], str], write: Callable[[str], None]) -> None:
-    """Run the crisis hook. It is an extra: nothing it does may end or change the chat."""
+def _run_hook(
+    hook: CrisisHook, read: Callable[[str], str], write: Callable[[str], None]
+) -> str | None:
+    """Run the crisis hook. It is an extra: nothing it does may end or change the chat.
+    Returns a line the hook read but did not use, if any."""
     try:
-        hook(read, write)
+        return hook(read, write)
     except KeyboardInterrupt:
         write("")
     except Exception:  # noqa: BLE001 - the helplines were already shown; carry on
         write("")
+    return None
 
 
 def _enough_words(transcript: list[str]) -> bool:
@@ -68,8 +72,10 @@ def run(
     ``MIN_WORDS`` words; Ctrl-C discards it. An exit that saves nothing says so.
     ``country`` (a two-letter code) picks the helplines in the crisis message. ``on_crisis``,
     if given, is called with ``read`` and ``write`` once, right after the first crisis message
-    (the helplines) has been shown, so it can offer the user's own safety plan; an error in
-    it never ends the chat. A closing line
+    (the helplines) has been shown, so it can offer the user's own safety plan. If it read a
+    line from the user that was not an answer to its question, it returns that line and the
+    chat treats it as the user's next message (so it is screened and answered as usual). An
+    error in the hook never ends the chat. A closing line
     suggests ``lisa checkin``. Raises
     ``TranscriptSaveError`` if saving fails, after showing the crisis reminder if one is due.
     """
@@ -78,6 +84,7 @@ def run(
     crisis_text = crisis_message(country)
     reminder = crisis_reminder(country)
     show_hint = True
+    pending: str | None = None  # a line the crisis hook read but did not use
     write(INTRO)
     write(DISCLAIMER + "\n")
     write("Please answer in full sentences rather than one or two words.")
@@ -94,7 +101,10 @@ def run(
     try:
         while True:
             try:
-                message = read("> ").strip()
+                if pending is not None:
+                    message, pending = pending.strip(), None
+                else:
+                    message = read("> ").strip()
             except KeyboardInterrupt:
                 write("")
                 if save_path is not None:
@@ -141,7 +151,7 @@ def run(
                 crisis_seen = True
             write(text)
             if reply.crisis and first_crisis and on_crisis is not None:
-                _run_hook(on_crisis, read, write)
+                pending = _run_hook(on_crisis, read, write)
     except TranscriptSaveError:
         show_hint = False  # the save failed: the error is the message, not a suggestion
         raise

@@ -76,7 +76,7 @@ Hello. How are you feeling today?
 | `lisa checkin` | PHQ-9 (depression), GAD-7 (anxiety) or PHQ-2 questions, a score band, what to do next, and helplines for `--country`. | [check-in](docs/checkin.md) |
 | `lisa checkin --save`, `lisa history` | Keep results in an encrypted file on your computer and see a trend. | [history](docs/history.md) |
 | `lisa report` | A one-page summary of your saved results (Markdown or printable HTML) to show a doctor. | [history](docs/history.md#report-for-a-professional) |
-| `lisa safety-plan create\|edit\|show\|delete` | Write a personal safety plan in your own words (in the style of the Stanley-Brown intervention), stored encrypted. Lisa offers it after the helplines if the crisis screen fires. | [safety plan](docs/safety-plan.md) |
+| `lisa safety-plan create\|edit\|show\|delete` | Write a personal safety plan in your own words (in the style of the Stanley-Brown intervention), stored encrypted. Lisa offers it after the helplines if the crisis screen fires. A file holding a plan cannot be opened by older Lisa versions. | [safety plan](docs/safety-plan.md) |
 | `lisa web` | The same chat, check-in and history in a browser, served on `127.0.0.1` only (`pip install '.[web]'`). | [web app](docs/web-app.md) |
 | `lisa research` | An educational classical-NLP pipeline, and an honest look at why a text classifier cannot detect depression. | [research mode](docs/research.md) |
 

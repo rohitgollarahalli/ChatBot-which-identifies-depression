@@ -31,7 +31,7 @@ ITEM_CLOSING = "You can keep going with the questions, or stop at any time by ty
 RESULT_CLOSING = "Please reach out to one of them first."
 
 
-CrisisHook = Callable[[Callable[[str], str], Callable[[str], None]], None]
+CrisisHook = Callable[[Callable[[str], str], Callable[[str], None]], str | None]
 
 
 @dataclass(frozen=True)

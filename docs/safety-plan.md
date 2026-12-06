@@ -22,7 +22,7 @@ The six parts (titles are Lisa's own wording):
 2. Things I can do on my own
 3. People and places that help me think of something else
 4. People I can ask for help
-5. Professionals and services I can contact in a crisis (starts with the verified helplines for `--country`; add your own clinician)
+5. Professionals and services I can contact in a crisis. Add your own clinician here; the verified helplines for `--country` are always shown above your entries when the plan is shown (they come from Lisa's current list, not from a copy in the file, so they cannot go stale or be lost by editing)
 6. Making my surroundings safer
 
 ## When Lisa shows it
@@ -30,9 +30,12 @@ The six parts (titles are Lisa's own wording):
 When the crisis-language screen fires in `lisa chat`, or a check-in reports thoughts of
 self-harm (PHQ-9 item 9 above 0), Lisa shows the helplines first, exactly as before. Then:
 
-- If you have an encrypted history file, Lisa asks whether to show your plan. Because the plan is
-  encrypted it needs your passphrase. Saying no, a wrong passphrase, or having no terminal (for
-  example piped input) never blocks anything: the helplines are already on screen.
+- If you have an encrypted history file, Lisa asks once, "Want to see your safety plan? (y/N)".
+  Only `y` or `yes` says yes. Anything else is a no, and if what you typed was more than a plain
+  no (for example another message), Lisa treats it as your next message in the chat, so it is
+  screened and answered like any other. Because the plan is encrypted it needs your passphrase.
+  A wrong passphrase, or having no terminal (for example piped input), never blocks anything:
+  the helplines are already on screen.
 - If there is no file, Lisa adds one line suggesting `lisa safety-plan create` for later.
 - In chat, this happens once per session, after the first crisis message.
 
@@ -48,8 +51,12 @@ In the same encrypted file and under the same passphrase as the check-in history
   Rewriting the file cannot erase older copies on SSDs, snapshots or backups; see the note
   printed after deleting.
 - There is no passphrase recovery.
-- An older Lisa version that does not know about plans would drop the plan the next time it
-  saved a check-in to that file.
+- A file that holds a plan is written with format version 2. A Lisa from before safety plans
+  refuses to open such a file ("written by a different version of Lisa") instead of rewriting it
+  and dropping the plan. Files without a plan stay version 1. Upgrade note: if you create a plan
+  and later go back to an older Lisa, that Lisa cannot read the history file until you run a
+  newer one (or remove the plan with `lisa safety-plan delete`, which writes version 1 again
+  when history remains).
 - `lisa history export` writes records only, not the plan.
 
 ## Sources and licensing

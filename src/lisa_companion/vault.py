@@ -64,6 +64,11 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 FORMAT_VERSION = 1
+# A file that holds a safety plan is written with this version, so a Lisa from before safety
+# plans refuses to open it (and so cannot rewrite it and silently drop the plan). Files
+# without a plan keep version 1.
+PLAN_FORMAT_VERSION = 2
+_READABLE_VERSIONS = (FORMAT_VERSION, PLAN_FORMAT_VERSION)
 FILE_NAME = "history.lisa"
 MIN_PASSPHRASE_LENGTH = 8  # characters other than whitespace
 LOCK_NAME = ".lock"
@@ -392,10 +397,12 @@ def _key_check(check_key: bytes) -> str:
     return hmac.new(check_key, _KEY_CHECK_LABEL, hashlib.sha256).hexdigest()
 
 
-def _header_bytes(kdf: Kdf, salt: bytes, nonce: bytes, check_key: bytes) -> bytes:
+def _header_bytes(
+    kdf: Kdf, salt: bytes, nonce: bytes, check_key: bytes, version: int = FORMAT_VERSION
+) -> bytes:
     header = {
         "format": "lisa-vault",
-        "version": FORMAT_VERSION,
+        "version": version,
         "kdf": kdf.name,
         "kdf_params": kdf.params,
         "salt": _b64(salt),
@@ -417,7 +424,7 @@ def _parse(blob: bytes) -> tuple[bytes, dict[str, Any], bytes]:
         raise VaultCorruptError("this is not a lisa history file") from None
     if not isinstance(header, dict) or header.get("format") not in _FORMATS:
         raise VaultCorruptError("this is not a lisa history file")
-    if header.get("version") != FORMAT_VERSION or header.get("cipher") != "aes-256-gcm":
+    if header.get("version") not in _READABLE_VERSIONS or header.get("cipher") != "aes-256-gcm":
         raise VaultCorruptError("this history file was written by a different version of Lisa")
     return header_bytes, header, ciphertext
 
@@ -576,7 +583,8 @@ def _encode(
     plan: Plan | None = None,
 ) -> bytes:
     nonce = secrets.token_bytes(12)  # fresh for every write
-    header = _header_bytes(kdf, salt, nonce, check)
+    version = FORMAT_VERSION if plan is None else PLAN_FORMAT_VERSION
+    header = _header_bytes(kdf, salt, nonce, check, version)
     body: dict[str, Any] = {"records": records}
     if plan is not None:
         body["safety_plan"] = plan
@@ -736,15 +744,21 @@ class Vault:
         """Remove the plan and keep the records. If the file then holds nothing at all, it is
         overwritten and removed like ``delete_vault`` does, so no empty file is left behind.
         """
-        with _locked(self.directory):
-            records, _ = self._reload()
-            if records:
-                blob = _encode(self._kdf, self._salt, self._enc, self._check, records, None)
-                _publish(self.directory, blob, replace=True)
-                self._records, self._plan = records, None
-                return
-        delete_vault(self.directory)
-        self._records, self._plan = [], None
+        try:
+            with _locked(self.directory):  # one lock for the check and the removal
+                records, _ = self._reload()
+                if records:
+                    blob = _encode(self._kdf, self._salt, self._enc, self._check, records, None)
+                    _publish(self.directory, blob, replace=True)
+                    self._records, self._plan = records, None
+                    return
+                for stale in sorted(self.directory.glob(f".{self.path.name}.*.tmp")):
+                    _wipe_and_unlink(stale)
+                _wipe_and_unlink(self.path)
+            self._records, self._plan = [], None
+            _remove_lock_and_directory(self.directory)
+        except OSError as exc:
+            raise VaultError(f"cannot delete the safety plan: {_why(exc)}") from None
 
     def export(self, out: Path) -> None:
         """Write the records as plaintext JSON to a new file (0600). Never overwrites."""
@@ -801,6 +815,14 @@ def _wipe_and_unlink(path: Path) -> None:
     path.unlink()
 
 
+def _remove_lock_and_directory(directory: Path) -> None:
+    """After the file is gone: drop the lock file, and the directory if it is ours and empty."""
+    (directory / LOCK_NAME).unlink(missing_ok=True)
+    if directory.name in (DIRECTORY_NAME, LEGACY_DIRECTORY_NAME):
+        with contextlib.suppress(OSError):  # not empty, or not ours to remove
+            directory.rmdir()
+
+
 def delete_vault(directory: Path | None = None) -> bool:
     """Overwrite the history file (and stale temp files) once with random bytes, unlink them.
 
@@ -832,12 +854,9 @@ def delete_vault(directory: Path | None = None) -> bool:
         with _locked(directory):
             for target in [*stale, *present]:
                 _wipe_and_unlink(target)
-        (directory / LOCK_NAME).unlink(missing_ok=True)
+        _remove_lock_and_directory(directory)
         if any(path.exists() for path in paths):
             raise VaultError("the history file is still there after deleting it")
-        if directory.name in (DIRECTORY_NAME, LEGACY_DIRECTORY_NAME):
-            with contextlib.suppress(OSError):  # not empty, or not ours to remove
-                directory.rmdir()
     except OSError as exc:
         raise VaultError(f"cannot delete the history file: {_why(exc)}") from None
     return True

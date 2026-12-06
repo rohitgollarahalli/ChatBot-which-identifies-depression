@@ -401,13 +401,13 @@ def _chat(args: argparse.Namespace) -> int:
 
 def _plan_offer(
     country: str | None,
-) -> Callable[[Callable[[str], str], Callable[[str], None]], None]:
+) -> Callable[[Callable[[str], str], Callable[[str], None]], str | None]:
     """The hook that offers the user's safety plan after the helplines (imported lazily)."""
 
-    def offer(read: Callable[[str], str], write: Callable[[str], None]) -> None:
+    def offer(read: Callable[[str], str], write: Callable[[str], None]) -> str | None:
         from lisa_companion.safety_plan import offer_plan
 
-        offer_plan(country, read=read, write=write)
+        return offer_plan(country, read=read, write=write)
 
     return offer
 

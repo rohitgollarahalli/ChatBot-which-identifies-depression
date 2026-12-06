@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from lisa_companion import cli, safety_plan, vault
+from lisa_companion import cli, history, safety_plan, vault
 from lisa_companion.conversation.eliza import ElizaEngine
 from lisa_companion.conversation.session import run
 from lisa_companion.screening.flow import run_checkin_outcome
@@ -86,20 +86,26 @@ def test_create_show_roundtrip(fast_kdf, isolated_data_dir):
     assert "not a crisis service" in text
 
 
-def test_prefill_uses_country_helplines(fast_kdf, isolated_data_dir):
-    out = []
+def test_helplines_are_shown_above_users_entries_and_never_lost(fast_kdf, isolated_data_dir):
     code = safety_plan.cmd_write(
         True,
         "GB",
-        read=feeder([WARNING, "", *[""] * 5]),
+        read=feeder([WARNING, "", "", "", "", "Dr Quill 555-0199", "", ""]),
         getpass=Passwords(PASS, PASS),
-        write=out.append,
+        write=lambda _t: None,
         directory=isolated_data_dir,
     )
     assert code == 0
     plan = Vault.open(PASS, isolated_data_dir).safety_plan()
-    assert any("116 123" in item for item in plan["professionals"])  # Samaritans
-    assert not any("988" in item for item in plan["professionals"])
+    assert plan["professionals"] == ["Dr Quill 555-0199"]  # nothing copied into the file
+    out = []
+    safety_plan.cmd_show(
+        "GB", getpass=Passwords(PASS), write=out.append, directory=isolated_data_dir
+    )
+    text = "\n".join(out)
+    assert "116 123" in text and "Dr Quill 555-0199" in text  # current Samaritans line
+    assert "988" not in text.split("Making my surroundings safer")[0]
+    assert text.index("116 123") < text.index("Dr Quill")
 
 
 def test_skip_everything_saves_nothing(fast_kdf, isolated_data_dir):
@@ -415,9 +421,11 @@ def test_checkin_item9_offers_plan_after_helplines(fast_kdf, isolated_data_dir):
         on_crisis=hook_with(isolated_data_dir, None, Passwords(PASS)),
     )
     assert outcome.result.self_harm
-    first = max(i for i, line in enumerate(out) if "988" in line)
-    plan_at = next(i for i, line in enumerate(out) if SECRET in line)
-    assert first < plan_at
+    header_at = out.index(safety_plan.HEADER)
+    closing = max(
+        i for i, line in enumerate(out) if "Please reach out to one of them first" in line
+    )
+    assert closing < header_at
 
 
 def test_checkin_without_item9_has_no_offer(fast_kdf, isolated_data_dir):
@@ -448,3 +456,174 @@ def test_cli_chat_crisis_without_plan_suggests_create(monkeypatch, capsys, isola
     monkeypatch.setattr(sys, "stdin", io.StringIO(f"{CRISIS_TEXT}\ngood-bye\n"))
     assert cli.main(["chat", "--country", "US"]) == 0
     assert "lisa safety-plan create" in capsys.readouterr().out
+
+
+# --- the offer prompt must never swallow a user's message --------------------------------
+
+
+def test_offer_is_asked_once_and_only_yes_means_yes(fast_kdf, isolated_data_dir):
+    make_plan(isolated_data_dir)
+    prompts = []
+
+    def read(prompt):
+        prompts.append(prompt)
+        return "maybe"
+
+    out = []
+    left = safety_plan.offer_plan(
+        "US",
+        read=read,
+        write=out.append,
+        getpass=Passwords(),
+        directory=isolated_data_dir,
+        interactive=True,
+    )
+    assert len(prompts) == 1 and left == "maybe"
+    assert "y/N" in prompts[0]
+    assert SECRET not in "\n".join(out)
+
+
+@pytest.mark.parametrize("answer", ["", "n", "No", "  "])
+def test_plain_no_leaves_nothing_over(fast_kdf, isolated_data_dir, answer):
+    make_plan(isolated_data_dir)
+    left = safety_plan.offer_plan(
+        "US",
+        read=lambda _p: answer,
+        write=lambda _t: None,
+        getpass=Passwords(),
+        directory=isolated_data_dir,
+        interactive=True,
+    )
+    assert left is None
+
+
+@pytest.mark.parametrize("exc", [EOFError, KeyboardInterrupt])
+def test_eof_and_ctrl_c_at_offer_are_quiet(fast_kdf, isolated_data_dir, exc):
+    make_plan(isolated_data_dir)
+
+    def read(_p):
+        raise exc
+
+    out = []
+    left = safety_plan.offer_plan(
+        "US",
+        read=read,
+        write=out.append,
+        getpass=Passwords(),
+        directory=isolated_data_dir,
+        interactive=True,
+    )
+    assert left is None and SECRET not in "\n".join(out)
+
+
+def test_crisis_line_typed_at_offer_prompt_gets_helplines(fast_kdf, isolated_data_dir):
+    make_plan(isolated_data_dir)
+    out = chat(
+        [CRISIS_TEXT, "I really do want to die", "good-bye"],
+        hook_with(isolated_data_dir, None, Passwords()),
+    )
+    joined = "\n".join(out)
+    assert "Please type y or n" not in joined
+    assert SECRET not in joined
+    # the second crisis message was screened: the short reminder with the helpline was shown
+    assert sum("988" in line for line in out) >= 3
+
+
+def test_plain_text_at_offer_prompt_gets_a_normal_reply(fast_kdf, isolated_data_dir):
+    make_plan(isolated_data_dir)
+    out = chat(
+        [CRISIS_TEXT, "i feel very tired of everything lately", "good-bye"],
+        hook_with(isolated_data_dir, None, Passwords()),
+    )
+    crisis_end = next(i for i, line in enumerate(out) if "988" in line)
+    # an engine reply to that line follows the crisis message
+    assert len(out) > crisis_end + 3
+    assert "Please type y or n" not in "\n".join(out)
+
+
+def test_eof_at_offer_prompt_ends_chat_cleanly(fast_kdf, isolated_data_dir):
+    make_plan(isolated_data_dir)
+    out = chat([CRISIS_TEXT], hook_with(isolated_data_dir, None, Passwords()))
+    assert any("988" in line for line in out)
+
+
+# --- later review fixes ------------------------------------------------------------------
+
+
+def test_plan_file_has_newer_version_so_old_lisa_refuses_it(fast_kdf, isolated_data_dir):
+    v = Vault.create(PASS, isolated_data_dir)
+    path = isolated_data_dir / "history.lisa"
+
+    def version():
+        import json
+
+        return json.loads(path.read_bytes().split(b"\n")[0])["version"]
+
+    assert version() == 1
+    v.set_safety_plan({"coping": ["tea"]})
+    assert version() == vault.PLAN_FORMAT_VERSION == 2
+    assert Vault.open(PASS, isolated_data_dir).safety_plan() == {"coping": ["tea"]}
+
+
+def test_clear_plan_goes_back_to_version_1_when_history_remains(fast_kdf, isolated_data_dir):
+    import json
+
+    from lisa_companion.screening.measures import MEASURES
+
+    v = Vault.create(PASS, isolated_data_dir)
+    v.add(MEASURES["phq9"].score([1] * 9, 1))
+    v.set_safety_plan({"coping": ["tea"]})
+    v.clear_safety_plan()
+    header = json.loads((isolated_data_dir / "history.lisa").read_bytes().split(b"\n")[0])
+    assert header["version"] == 1
+
+
+def test_clear_rechecks_records_under_the_lock(fast_kdf, isolated_data_dir):
+    """A record added by another process after this vault was opened is never wiped."""
+    from lisa_companion.screening.measures import MEASURES
+
+    mine = Vault.create(PASS, isolated_data_dir)
+    mine.set_safety_plan({"coping": ["tea"]})
+    Vault.open(PASS, isolated_data_dir).add(MEASURES["phq9"].score([1] * 9, 1))
+    mine.clear_safety_plan()  # mine saw no records
+    assert len(Vault.open(PASS, isolated_data_dir).records()) == 1
+
+
+def test_edit_clearing_everything_points_to_delete(fast_kdf, isolated_data_dir):
+    safety_plan.cmd_write(
+        True,
+        "US",
+        read=feeder([WARNING, "", *[""] * 5]),
+        getpass=Passwords(PASS, PASS),
+        write=lambda _t: None,
+        directory=isolated_data_dir,
+    )
+    out = []
+    code = safety_plan.cmd_write(
+        False,
+        "US",
+        read=feeder(["-", *[""] * 5]),
+        getpass=Passwords(PASS),
+        write=out.append,
+        directory=isolated_data_dir,
+    )
+    text = "\n".join(out)
+    assert code == 1
+    assert "All sections are empty. Use `lisa safety-plan delete` to remove the plan." in text
+    assert "nothing was saved" not in text.lower()
+    assert Vault.open(PASS, isolated_data_dir).safety_plan()["warning_signs"] == [WARNING]
+
+
+def test_history_delete_warning_and_export_note(monkeypatch, capsys, fast_kdf, isolated_data_dir):
+    Vault.create(PASS, isolated_data_dir)
+    monkeypatch.setattr(sys, "stdin", io.StringIO("no\n"))
+    cli.main(["history", "delete"])
+    assert "if you saved one" in capsys.readouterr().out
+    out = []
+    history.cmd_export(
+        isolated_data_dir.parent / "x.json",
+        getpass=Passwords(PASS),
+        write=out.append,
+        directory=isolated_data_dir,
+    )
+    assert "safety plan" in "\n".join(out) and "not included" in "\n".join(out)

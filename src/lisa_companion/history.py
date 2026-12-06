@@ -232,7 +232,7 @@ def cmd_export(
     except (EOFError, KeyboardInterrupt):
         _interrupted(write)
         return 1
-    write(f"Exported to {out}.")
+    write(f"Exported to {out}. Your safety plan, if you have one, is not included.")
     write(vault.EXPORT_WARNING)
     return 0
 
@@ -288,8 +288,8 @@ def cmd_delete(
         return 1
     if not yes:
         write(
-            f"This permanently deletes your saved history ({path}), including a safety plan "
-            "saved in it. To remove only the plan, use: lisa safety-plan delete"
+            f"This permanently deletes your saved history ({path}), and a safety plan if you "
+            "saved one in it. To remove only the plan, use: lisa safety-plan delete"
         )
         try:
             typed = read("Type DELETE to confirm: ")
