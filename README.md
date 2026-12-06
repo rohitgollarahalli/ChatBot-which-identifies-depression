@@ -85,6 +85,10 @@ Hello. How are you feeling today?
 
 - Nothing leaves your computer. There is no telemetry and no cloud API. The one network
   use in the default setup is research mode's one-time download of NLTK's stop-word list.
+- A test refuses and records socket connections, name lookups and process starts (including
+  fork and spawn) in the Python process, and best-effort ctypes lookups, while it runs chat,
+  check-ins, the safety plan, history, reports and the web app code, so a stray connection
+  fails the build; see "How this is checked" in [docs/privacy.md](docs/privacy.md).
 - Nothing is written to disk unless you ask: `lisa chat --save FILE` or
   `lisa checkin --save`.
 - Chat text is never stored in the history. Saved check-in results are encrypted
