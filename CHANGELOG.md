@@ -7,9 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
+First tagged release. Lisa is a private, local mental-health check-in companion: a chat with
+a crisis-language screen, the PHQ-9, GAD-7 and PHQ-2 questionnaires, an encrypted local
+history, a local web app, and an educational research mode. Not published to PyPI (the
+package is marked `Private :: Do Not Upload`). The project was called moodcheck before this
+release; see the rename entry under Changed.
+
+### Polish (since the rename)
+
+- `lisa helplines [--country CC]`: shows the verified helplines for a country (or the US line
+  and findahelpline.com) at once, without the questionnaire.
+- README rewritten: what Lisa is and is not, quick start, features, privacy, safety. The
+  long reference sections moved into `docs/` (`chat.md`, `checkin.md`, `history.md`,
+  `web-app.md`, `local-model.md`, `research.md`).
+- Issue templates: a new safety-gap report (a crisis phrase the screen misses, or wrong
+  wording or helpline information); the bug and feature templates are reworded.
+- Dependabot for pip and GitHub Actions; every GitHub Action is pinned to a full commit SHA.
+- The disclaimer is no longer US-only: it keeps 988 for the US and points to the verified
+  country helplines (`lisa helplines --country CC`) and https://findahelpline.com.
+- `lisa chat` says that Lisa is a program, not a person, once at the start instead of twice.
+- The `MOODCHECK_DATA_DIR` deprecation warning shows once per process.
+- The finished improvement plan moved to `plans/done/`.
+
 ### Added
 
-- `moodcheck web`: a local Streamlit app (optional extra: `pip install 'moodcheck[web]'`;
+- `lisa web`: a local Streamlit app (optional extra: `pip install '.[web]'`;
   without it the command says how to install and exits 2) with Chat, Check-in and History
   pages. It listens on 127.0.0.1 only (no option for anything else), runs headless with
   `browser.gatherUsageStats=false`, XSRF protection on, uploads limited to 1 MB and
@@ -18,10 +42,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   notice are in the sidebar of every page. Chat uses the same crisis screen as the command
   line (the engine is never called for crisis language) and keeps the conversation only in
   the browser session. The check-in shows the crisis box right below PHQ-9 item 9 as soon
-  as it is answered, and uses the same results wording as `moodcheck checkin`. Saving
+  as it is answered, and uses the same results wording as `lisa checkin`. Saving
   to, unlocking, charting and deleting the encrypted history work from the browser; the
   passphrase is never stored, only a Lock-able key in the session.
-- `moodcheck web` hardening (review of the first version): the app refuses to render unless
+- `lisa web` hardening (review of the first version): the app refuses to render unless
   the Host header is `127.0.0.1`, `localhost` or `[::1]` on the launch port (DNS rebinding);
   deleting the history needs the passphrase (unlocked history or typed) and reports when
   there was nothing to delete; the unlocked history locks after 10 idle minutes and when
@@ -29,9 +53,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   drawn); check-in answers and the chosen questionnaire survive visits to other pages;
   the "local model isn't available" notice shows on the turn that caused it; the launcher
   runs Streamlit from an empty directory, drops inherited `STREAMLIT_*` and stale
-  `MOODCHECK_WEB_*` variables and sets `server.enableCORS=true` and
+  `LISA_WEB_*` variables and sets `server.enableCORS=true` and
   `client.showErrorDetails=none`; Ollama addresses are shown as scheme://host:port only
-  (also in `moodcheck chat`); notes are shown as plain text; the app file moved to
+  (also in `lisa chat`); notes are shown as plain text; the app file moved to
   `web/streamlit_app/app.py`, alone in its folder so Streamlit's `sys.path` entry cannot
   shadow other modules.
 - `screening.flow.describe_results` returns the results screen as structured data; the
@@ -44,30 +68,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   removes the older `-user-` models for the same settings and says how many; a fold
   that cannot be fitted is a clean exit-2 error naming the fold; unknown-label errors
   echo only near-miss labels (within two edits of a real label).
-- `moodcheck checkin --save`: after the results, offer to save them to an encrypted,
-  passphrase-protected local history (`history.mcv` in `$MOODCHECK_DATA_DIR` or the
+- `lisa checkin --save`: after the results, offer to save them to an encrypted,
+  passphrase-protected local history (`history.lisa` in `$LISA_DATA_DIR` or the
   platform's data directory, directory 0700, file 0600 on Linux and macOS; on Windows the
   mode and ownership checks are not done and protection relies on the default `%APPDATA%`
   permissions). AES-256-GCM with the header as
   authenticated data, key from Argon2id (scrypt fallback), fresh nonce per write, atomic
   writes. Only results are stored, never chat text. No passphrase recovery. New dependency:
   `cryptography>=44`.
-- `moodcheck history show|export|passphrase|delete`: a dated list and text trend (with the
+- `lisa history show|export|passphrase|delete`: a dated list and text trend (with the
   crisis line if any result reported self-harm), a new plaintext JSON export, passphrase
   change with a new salt, and deletion (overwrite once, fsync, unlink). Passphrases are only
   read from a no-echo prompt.
 - History hardening (review fixes, before first release): passphrases are only asked for
-  when input is an interactive terminal (otherwise moodcheck refuses), and Ctrl-C or end of
+  when input is an interactive terminal (otherwise lisa refuses), and Ctrl-C or end of
   input at any prompt leaves cleanly ("Nothing was saved."); file-system errors are
   reported as short messages instead of tracebacks; saves take an exclusive lock and
   re-read the file, so two commands keep each other's results, and creating a history never
   replaces an existing file; the encryption key and the key check use separate HKDF-SHA256
   subkeys; key-derivation settings in a file are capped (Argon2id: 10 passes, 8 lanes,
   512 MiB; scrypt: n 2^18, r 8, p 4); a wrong passphrase and edited key settings give one
-  message saying so; `MOODCHECK_DATA_DIR` must be absolute; an existing directory that other
+  message saying so; `LISA_DATA_DIR` must be absolute; an existing directory that other
   users can read is refused (with a `chmod 700` hint) instead of being changed; `history
   delete` also wipes stale temp files and the lock file, removes the directory only if it is
-  named `moodcheck` and empty, and says "Deleted." only once the file is gone; passphrases
+  named `lisa` and empty, and says "Deleted." only once the file is gone; passphrases
   need 8 characters that are not spaces; leaving a check-in at any point (including during
   the PHQ-9 after a PHQ-2) no longer offers to save. The docs now state that rollback,
   deletion and substitution are not detected, that earlier versions' blocks and backups can
@@ -75,10 +99,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   HIPAA notes were corrected (NPRM status sources, FTC rule scope, `chat --engine ollama`
   transmission, the full Safe Harbor identifier list).
 - `docs/privacy.md` (what is stored where, the threat model, how to delete everything) and
-  `docs/clinical-deployment.md` (why moodcheck is not HIPAA compliant or certified, and which
+  `docs/clinical-deployment.md` (why lisa is not HIPAA compliant or certified, and which
   Security Rule safeguards an operator must add).
 
-- `moodcheck checkin [--measure phq9|gad7|phq2] [--country CC]`: the PHQ-9 (default),
+- `lisa checkin [--measure phq9|gad7|phq2] [--country CC]`: the PHQ-9 (default),
   GAD-7 or PHQ-2 with the published wording, scoring and severity bands, a plain-language
   meaning and next step per band, self-care points paraphrased from NHS and NIMH pages
   (each with its URL), helplines, and the original credit line. Any non-zero answer to
@@ -86,11 +110,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   results, whatever the total. The PHQ-9/GAD-7 difficulty question is recorded but never
   scored. The PHQ-2 offers the full PHQ-9 at 3 or more. It is a screening score, not a
   diagnosis, and nothing is saved.
-- `moodcheck.helplines`: verified helplines for US, CA, GB, IE, AU and IN
+- `lisa_companion.helplines`: verified helplines for US, CA, GB, IE, AU and IN
   (checked 2026-12-05) and `crisis_message(country)`. `crisis_message(None)` is the
   existing `CRISIS_MESSAGE`; an unknown code gives a generic message.
-- `moodcheck chat --country CC` uses the country's helplines in the crisis message, and
-  the chat ends with a line suggesting `moodcheck checkin` (not shown if saving fails).
+- `lisa chat --country CC` uses the country's helplines in the crisis message, and
+  the chat ends with a line suggesting `lisa checkin` (not shown if saving fails).
   `helplines.crisis_reminder(country)` gives the short reminder for a country, used for
   later crisis replies and the final reminder; `--country UK` means GB.
 - Check-in safety: with a non-zero item 9 the results no longer say "few or no problems"
@@ -103,7 +127,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   doses or instructions by a "please ask a doctor or pharmacist" line. `Engine.respond`
   applies it to every engine, and it also replaces replies that trip the crisis-language
   screen.
-- `moodcheck chat --engine ollama`: an optional engine backed by a local Ollama server
+- `lisa chat --engine ollama`: an optional engine backed by a local Ollama server
   (`--llm-model`, `--ollama-url`, `--allow-remote-llm`), standard library only. It uses a
   supportive-listener system prompt, keeps the last six exchanges in memory only, refuses
   any server that is not on this computer unless `--allow-remote-llm` is given (https
@@ -112,7 +136,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unavailable it falls back to ELIZA, says why, does not retry for 30 seconds, and tells
   you when the model answers again. Any transport or parsing failure, and a server that
   sends its reply slowly, ends in that fallback after the timeout instead of an error.
-- `moodcheck research evaluate`: grouped, stratified k-fold cross-validation
+- `lisa research evaluate`: grouped, stratified k-fold cross-validation
   (`--folds`, default 5; fewer folds are used and reported when the data cannot
   support that many), with per-fold and mean±std accuracy, precision, recall and F1 of
   the depressed class, macro-F1, a summed confusion matrix, out-of-fold recall per
@@ -151,10 +175,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Crisis-language safety screen and disclaimer.
 - Project tooling: `pyproject.toml`, ruff, mypy, pre-commit, GitHub Actions CI,
   contributing guide, security policy, code of conduct, issue and PR templates.
-- Data card for the research corpora (`src/moodcheck/research/data/README.md`):
+- Data card for the research corpora (`src/lisa_companion/research/data/README.md`):
   sources, missing licenses and consent, how labels were assigned, known biases,
   and the happy-moments confound. A test fails if a corpus changes without the card.
-- Neutral probe set (`src/moodcheck/research/data/probe_neutral.txt`, 60 everyday
+- Neutral probe set (`src/lisa_companion/research/data/probe_neutral.txt`, 60 everyday
   sentences written for this project, MIT) and `load_probe_sentences()`, for a
   later evaluation of how the model treats ordinary text.
 
@@ -183,8 +207,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of calling it a student NLP project.
 - `conversation.session.needs_crisis_reply` and `history.trend_lines` are public (renamed
   from the underscore names) so the web app reuses them.
-- **Breaking:** `moodcheck research train` no longer prints "Accuracy" and a
-  classification report; it prints "trained on N documents; run `moodcheck research
+- **Breaking:** `lisa research train` no longer prints "Accuracy" and a
+  classification report; it prints "trained on N documents; run `lisa research
   evaluate` for an honest estimate" and the model path. The single hold-out split it
   reported was misleading, so `TrainedModel` has no `accuracy` or `report` field any more.
 - **Breaking:** `train()` fits on all documents, and the vectorizer is now part of a
@@ -199,14 +223,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   results (with the date and command) instead of a single-split table; the data card's
   accuracy statement is updated and its stale "not used yet" notes are removed.
 - Improvement plan: Phase 3 (honest research mode) is done.
-- **Breaking:** `moodcheck chat --save` now writes a header line
-  (`# moodcheck transcript: one message per line`) and then one message per line,
+- **Breaking:** `lisa chat --save` now writes a header line
+  (`# lisa transcript: one message per line`) and then one message per line,
   instead of joining all messages with spaces.
 - **Breaking:** the verdict now shows the vote, for example "The model's guess: the
   transcript shows signs of depression (4 of 6 parts).", says when a tie counted
   as no, and adds a line saying this is a research demo, not a mental-health
   assessment.
-- `moodcheck research predict` votes on each message of a saved transcript (and
+- `lisa research predict` votes on each message of a saved transcript (and
   each sentence within it), so chat messages without final punctuation are no
   longer merged. Any other file, including old transcripts, is read as prose and
   split on sentence punctuation only, so hard-wrapped lines are not cut apart.
@@ -227,11 +251,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   depression.
 - Classifier verdict wording.
 - Crisis language now overrides the classifier verdict.
-- **Breaking:** the project is now the installable `moodcheck` package
-  (`pip install .`) with a `moodcheck` command. `python -m src.chatbot` and
-  `python -m src.classifier` are replaced by `moodcheck chat` and
-  `moodcheck research train|predict FILE`.
-- **Breaking:** saving the conversation is now opt-in (`moodcheck chat --save PATH`).
+- **Breaking:** the project is now the installable `lisa-companion` package
+  (`pip install .`) with a `lisa` command. `python -m src.chatbot` and
+  `python -m src.classifier` are replaced by `lisa chat` and
+  `lisa research train|predict FILE`.
+- **Breaking:** saving the conversation is now opt-in (`lisa chat --save PATH`).
   Nothing is written to disk by default, and an existing file is never overwritten.
   The file is created readable only by you. A path that cannot be written is
   rejected before the chat starts, Ctrl-D now saves, and an exit that saves nothing

@@ -1,0 +1,46 @@
+name: Safety gap
+description: The crisis screen misses something, or a safety message or helpline is wrong
+labels: [safety]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. Lisa is not a crisis service. **If you or someone near you is in danger, do not use this form.** In the US call or text 988; elsewhere find a free helpline at https://findahelpline.com, or call your local emergency number.
+
+        Please do not paste anything personal or anything you wrote about yourself. Invent a short example phrase instead. For security problems (the encrypted history, the local web app) use the private route in SECURITY.md, not this form.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of gap is it?
+      options:
+        - The crisis screen misses a phrase (should show help, does not)
+        - The crisis screen shows help when it clearly should not
+        - A helpline number or link is wrong, out of date, or missing for a country
+        - Wording that sounds like Lisa is a person, a clinician, or gives a diagnosis
+        - A questionnaire score band, cut-off or the self-harm question (PHQ-9 item 9) is handled wrongly
+        - Something else about safety
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example
+      description: The phrase, the command you ran, or the screen where you saw it. An invented example is fine.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should have happened
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source (for helpline or wording problems)
+      description: A link to the official page that shows the correct information.
+  - type: input
+    id: version
+    attributes:
+      label: Lisa version
+      description: Output of `lisa --version`

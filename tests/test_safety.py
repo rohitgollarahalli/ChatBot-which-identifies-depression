@@ -188,3 +188,16 @@ def test_disclaimer_describes_a_self_help_tool_not_a_student_project():
     assert "student" not in DISCLAIMER
     assert "988" in DISCLAIMER
     assert "https://findahelpline.com" in DISCLAIMER
+
+
+def test_disclaimer_is_not_us_only():
+    import re
+
+    from lisa_companion.helplines import COUNTRIES
+    from lisa_companion.safety import DISCLAIMER
+
+    assert "988" in DISCLAIMER and "in the US" in DISCLAIMER
+    assert "your country" in DISCLAIMER
+    assert "lisa helplines --country" in DISCLAIMER
+    for code in COUNTRIES:  # every helpline country is named, so the list cannot go stale
+        assert re.search(rf"\b{code}\b", DISCLAIMER)

@@ -2,7 +2,7 @@
 
 ## This project is not a crisis service
 
-This is an academic NLP project. It cannot diagnose anything and it does not
+Lisa is a self-help program, not a clinician. It cannot diagnose anything and it does not
 monitor anyone. **If you or someone near you is in crisis or at risk of harm:**
 
 - **United States:** call or text **988** (Suicide & Crisis Lifeline).
