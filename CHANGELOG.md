@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The sdist and wheel no longer contain the Reddit, HappyDB and GoEmotions research corpora (Reddit and HappyDB have no redistribution licence; GoEmotions is Apache-2.0 but only useful alongside them, #40). They stay in git checkouts. In an installed package `lisa research train/predict/evaluate` without `--data` now stops with a one-line message pointing to `--data PATH`; the crisis screen still runs first. `tests/test_packaging.py` builds both artifacts and fails if a corpus gets in, and the release workflow checks again. The `Private :: Do Not Upload` classifier is removed because the artifacts are provably clean.
+- The crisis screen now also catches "no one would care if I died", "I want to stop existing", "I wish I could go to sleep and not wake up", "I wish I had died" and "I feel like a burden" (#42).
 
 ### Added
 
