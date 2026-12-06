@@ -735,7 +735,8 @@ def test_idle_lock_also_applies_on_other_pages(fast_kdf, isolated_data_dir):
 
 def idle_tick(at):
     """What the browser does every few seconds while the history is unlocked: rerun the
-    idle-watch fragment only, with no user interaction. (AppTest has no timers.)"""
+    idle-watch fragment only, with no user interaction. AppTest has no timers, so this uses its
+    private fragment store: tied to the Streamlit version in requirements-dev."""
     ids = list(at._fragment_storage._fragments)
     assert len(ids) == 1, "exactly one idle-watch fragment while the history is unlocked"
     at._run(fragment_id=ids[0])
@@ -1070,3 +1071,28 @@ def test_the_flag_is_per_questionnaire_so_gad7_gets_no_reminder():
     button(at, "Change my answers").click().run()
     at.radio(key="measure").set_value("phq9").run()
     assert len(crisis_boxes(at)) == 1  # PHQ-9 still remembers
+
+
+def test_idle_watch_is_set_to_tick_every_few_seconds():
+    assert 0 < guard.IDLE_CHECK_SECONDS <= 30
+    source = app_path().read_text()
+    assert "@st.fragment(run_every=guard.IDLE_CHECK_SECONDS)" in source
+
+
+def test_lock_notice_shows_on_the_page_the_user_is_on(fast_kdf, isolated_data_dir):
+    make_history(fast_kdf, isolated_data_dir)
+    at = start("History")
+    unlock(at)
+    at.sidebar.radio(key="page").set_value("Chat").run()
+    CLOCK[0] += 601
+    idle_tick(at)
+    assert any("locked" in i.value and "10 minutes" in i.value for i in at.info)
+
+
+def test_watcher_stops_when_the_key_goes_away_another_way(fast_kdf, isolated_data_dir):
+    make_history(fast_kdf, isolated_data_dir)
+    at = start("History")
+    unlock(at)
+    del at.session_state["vault"]
+    idle_tick(at)
+    assert not at._fragment_storage._fragments

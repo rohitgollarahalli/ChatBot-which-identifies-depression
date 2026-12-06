@@ -576,9 +576,6 @@ def history_page(country: str) -> None:
     if message is not None:
         show = {"success": st.success, "info": st.info}.get(message[0], st.error)
         show(plain(message[1]))
-    notice = state.pop("lock_notice", None)
-    if notice:
-        st.info(notice)
     try:
         exists = vault.Vault.exists()
     except vault.VaultError as exc:
@@ -669,8 +666,8 @@ def _idle_watch() -> None:
     unlocked. Fragment reruns are not interactions, so they never restart the clock. When
     the time is up the whole app reruns so the decrypted records leave the page; the chat
     and check-in answers are kept in the session, so nothing else is lost."""
-    if _lock_if_idle():
-        st.rerun()
+    if _lock_if_idle() or st.session_state.get("vault") is None:
+        st.rerun()  # also when the key went away some other way: this watcher is then not needed
 
 
 def main() -> None:
@@ -684,6 +681,9 @@ def main() -> None:
         _idle_watch()
     page, country = sidebar(settings)
     st.title("Lisa")
+    notice = st.session_state.pop("lock_notice", None)
+    if notice:
+        st.info(notice)  # on every page: the lock can fire while the user is on another one
     if page == "Chat":
         chat_page(settings, country)
     elif page == "Check-in":

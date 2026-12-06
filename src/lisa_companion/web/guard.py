@@ -33,7 +33,10 @@ def request_host() -> str | None:
 
 
 def now() -> float:
-    return time.monotonic()
+    """Seconds on a clock that keeps counting while the computer sleeps where the system
+    offers one (Linux), so a long sleep counts as idle time; elsewhere the monotonic clock."""
+    boot = getattr(time, "CLOCK_BOOTTIME", None)
+    return time.clock_gettime(boot) if boot is not None else time.monotonic()
 
 
 def is_idle(last_active: float, current: float) -> bool:
