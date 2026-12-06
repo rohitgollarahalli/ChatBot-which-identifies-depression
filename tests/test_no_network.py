@@ -9,7 +9,7 @@ import sys
 
 import pytest
 
-from lisa_companion import cli, history
+from lisa_companion import cli, history, safety_plan
 from lisa_companion.conversation import ollama
 from lisa_companion.screening.measures import GAD7, PHQ9
 from lisa_companion.vault import Vault
@@ -38,7 +38,71 @@ def test_the_guard_really_blocks_and_records(network_guard):
     conn = http.client.HTTPConnection("example.com", 80, timeout=1)
     with pytest.raises(OSError):
         conn.request("GET", "/")
-    assert ("example.com", 80) in network_guard.attempts
+    assert "example.com" in network_guard.hosts()
+    assert ("127.0.0.1", 9) in network_guard.attempts
+
+
+def test_the_guard_catches_udp_sendto_and_sendmsg(network_guard):
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        with pytest.raises(OSError):
+            sock.sendto(b"x", ("8.8.8.8", 53))
+        with pytest.raises(OSError):
+            sock.sendmsg([b"x"], [], 0, ("8.8.8.8", 53))
+    assert ("8.8.8.8", 53) in network_guard.attempts
+    assert {"socket.sendto", "socket.sendmsg"} <= set(network_guard.events)
+
+
+def test_the_guard_catches_resolver_calls_that_skip_getaddrinfo(network_guard):
+    import socket
+
+    for call in (
+        lambda: socket.gethostbyname("example.com"),
+        lambda: socket.gethostbyname_ex("example.org"),
+        lambda: socket.gethostbyaddr("8.8.8.8"),
+        lambda: socket.getnameinfo(("8.8.8.8", 53), 0),
+    ):
+        with pytest.raises(OSError):
+            call()
+    assert {"example.com", "example.org", "8.8.8.8"} <= network_guard.hosts()
+
+
+def test_the_guard_leaves_local_lookups_and_unix_sockets_alone(network_guard, tmp_path):
+    import socket
+
+    if not hasattr(socket, "AF_UNIX"):
+        pytest.skip("no unix sockets here")
+    assert socket.gethostbyname("127.0.0.1") == "127.0.0.1"
+    socket.getaddrinfo("localhost", 80)
+    path = str(tmp_path / "s")
+    with socket.socket(socket.AF_UNIX) as server, socket.socket(socket.AF_UNIX) as client:
+        server.bind(path)
+        server.listen()
+        client.connect(path)
+    assert network_guard.attempts == []
+
+
+def test_the_guard_catches_subprocesses(network_guard):
+    import os
+    import subprocess
+
+    with pytest.raises(OSError):
+        subprocess.run(["curl", "-s", "http://example.com"], check=False)
+    with pytest.raises(OSError):
+        subprocess.run("echo hi > /dev/tcp/127.0.0.1/9", shell=True, executable="/bin/bash")
+    with pytest.raises(OSError):
+        os.system("true")
+    assert {"subprocess.Popen", "os.system"} <= set(network_guard.events)
+
+
+def test_the_guard_is_off_when_the_fixture_is_not_used():
+    import socket
+
+    assert socket.gethostbyname("127.0.0.1") == "127.0.0.1"
+    import subprocess
+
+    assert subprocess.run([sys.executable, "-c", "pass"], check=False).returncode == 0
 
 
 def test_chat_with_normal_and_crisis_lines(network_guard, monkeypatch, capsys):
@@ -112,7 +176,10 @@ def test_web_app_chat_and_checkin(network_guard, monkeypatch):
     assert network_guard.attempts == []
 
 
-def test_research_stopwords_fall_back_offline(network_guard, monkeypatch):
+def _no_stopwords(monkeypatch):
+    """Make NLTK behave as if its stop-word data were not installed, whatever ran before."""
+    import types
+
     import nltk
 
     from lisa_companion.research import preprocessing
@@ -122,12 +189,36 @@ def test_research_stopwords_fall_back_offline(network_guard, monkeypatch):
 
     monkeypatch.setattr(preprocessing, "_stop_words", None)
     monkeypatch.setattr(nltk.data, "find", not_found)
-    # The corpus reader may already be loaded by an earlier test; make it behave as if absent.
-    monkeypatch.setattr(nltk.corpus.stopwords, "words", not_found)
+    # _get_stop_words does `from nltk.corpus import stopwords` on each first call
+    monkeypatch.setattr(nltk.corpus, "stopwords", types.SimpleNamespace(words=not_found))
+    return preprocessing
+
+
+def test_research_stopwords_fall_back_offline(network_guard, monkeypatch):
+    preprocessing = _no_stopwords(monkeypatch)
     words = preprocessing._get_stop_words()
     assert words == frozenset(preprocessing._FALLBACK_STOPWORDS)
     assert not preprocessing.has_full_stop_words()
-    monkeypatch.setattr(preprocessing, "_stop_words", None)  # do not leak the fallback
+
+
+def test_stopword_download_is_the_one_phone_home_and_sends_no_text(network_guard, monkeypatch):
+    import nltk
+
+    preprocessing = _no_stopwords(monkeypatch)
+    calls = []
+    real_download = nltk.download
+
+    def spy(*args, **kwargs):
+        calls.append((args, kwargs))
+        return real_download(*args, **kwargs)
+
+    monkeypatch.setattr(nltk, "download", spy)
+    preprocessing._get_stop_words()
+    preprocessing._get_stop_words()  # cached for the rest of the process
+    assert len(calls) == 1  # at most one download attempt
+    assert calls[0][0] == ("stopwords",)  # a fixed package name; no user text is passed in
+    assert network_guard.attempts, "the download attempt should have been recorded"
+    assert network_guard.hosts() == {"raw.githubusercontent.com"}
 
 
 def test_default_ollama_address_is_this_computer():
@@ -155,4 +246,109 @@ def test_remote_address_is_refused_before_any_connection(network_guard, monkeypa
     _feed(monkeypatch, ["hello", "good-bye"])
     code = cli.main(["chat", "--engine", "ollama", "--ollama-url", "https://example.com"])
     assert code == 2
+    assert network_guard.attempts == []
+
+
+# --- safety plan --------------------------------------------------------------------------
+
+
+class _Passwords:
+    def __init__(self, *answers):
+        self.answers = list(answers)
+
+    def __call__(self, prompt):
+        return self.answers.pop(0)
+
+
+def _reader(lines):
+    feed = iter(lines)
+
+    def read(_prompt):
+        try:
+            return next(feed)
+        except StopIteration:
+            raise EOFError from None
+
+    return read
+
+
+PLAN_ANSWERS = [
+    "cannot sleep",
+    "",
+    "walk",
+    "",
+    "park",
+    "",
+    "Aunt on 555-0123",
+    "",
+    "clinic",
+    "",
+    "",
+    "",
+]
+
+
+def _make_plan(directory):
+    return safety_plan.cmd_write(
+        True,
+        "US",
+        read=_reader(PLAN_ANSWERS),
+        getpass=_Passwords(PASS, PASS),
+        write=lambda _t: None,
+        directory=directory,
+    )
+
+
+def test_safety_plan_create_show_edit_delete(network_guard, fast_kdf, isolated_data_dir):
+    out: list[str] = []
+    assert _make_plan(isolated_data_dir) == 0
+    assert (
+        safety_plan.cmd_show(
+            "US", getpass=_Passwords(PASS), write=out.append, directory=isolated_data_dir
+        )
+        == 0
+    )
+    assert any("Aunt on 555-0123" in line for line in out)
+    assert (
+        safety_plan.cmd_write(
+            False,
+            "US",
+            read=_reader(["new sign", "", "", "", "", "", "", "", "", "", "", ""]),
+            getpass=_Passwords(PASS),
+            write=lambda _t: None,
+            directory=isolated_data_dir,
+        )
+        == 0
+    )
+    assert (
+        safety_plan.cmd_delete(
+            True, getpass=_Passwords(PASS), write=lambda _t: None, directory=isolated_data_dir
+        )
+        == 0
+    )
+    assert network_guard.attempts == []
+
+
+def test_safety_plan_through_the_cli(network_guard, fast_kdf, monkeypatch, capsys):
+    monkeypatch.setattr(safety_plan, "_default_getpass", _Passwords(PASS, PASS, PASS, PASS))
+    _feed(monkeypatch, [*PLAN_ANSWERS, "no"])
+    monkeypatch.setattr(safety_plan, "_stdin_is_tty", lambda: True)
+    assert cli.main(["safety-plan", "create"]) == 0
+    assert cli.main(["safety-plan", "show"]) == 0
+    assert cli.main(["safety-plan", "delete", "--yes"]) == 0
+    assert network_guard.attempts == []
+
+
+def test_crisis_offer_in_chat_and_checkin_shows_the_plan(
+    network_guard, fast_kdf, isolated_data_dir, monkeypatch, capsys
+):
+    assert _make_plan(isolated_data_dir) == 0
+    monkeypatch.setattr(safety_plan, "_default_getpass", _Passwords(PASS, PASS))
+    monkeypatch.setattr(safety_plan, "_stdin_is_tty", lambda: True)
+    _feed(monkeypatch, ["i want to kill myself", "y", "good-bye"])
+    assert cli.main(["chat"]) == 0
+    assert "Aunt on 555-0123" in capsys.readouterr().out
+    _feed(monkeypatch, ["0"] * 8 + ["3", "1", "y"])
+    assert cli.main(["checkin"]) == 0
+    assert "Aunt on 555-0123" in capsys.readouterr().out
     assert network_guard.attempts == []

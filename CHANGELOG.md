@@ -9,11 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- A test (`tests/test_no_network.py`) that blocks all outbound connections and shows chat,
-  check-ins, history, report, helplines and the web app make none, that `--engine ollama` only
+- A test (`tests/test_no_network.py`) that refuses and records connections, datagrams, name
+  lookups and subprocesses, and shows chat, check-ins, safety plan, history, report, helplines
+  and the web app code make none, that `--engine ollama` only
   contacts the address you configured (default `localhost:11434`), and that research mode's
   stop-word list falls back offline. `docs/privacy.md` has a new "How this is checked" section. (#29)
-
 - `lisa checkin --measure who5`: the WHO-5 Well-Being Index (5 positively worded items,
   answers 0-5 over the last two weeks). The raw score (0-25) is shown with its 0-100
   percentage (raw times 4). A score of 50 or below suggests low wellbeing and offers the

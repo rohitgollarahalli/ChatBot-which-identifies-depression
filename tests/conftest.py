@@ -1,4 +1,7 @@
 import contextlib
+import ipaddress
+import sys
+from collections.abc import Iterator
 
 import pytest
 
@@ -111,84 +114,112 @@ def fast_kdf(monkeypatch):
     return kdf
 
 
+class NetworkBlocked(OSError):
+    """Raised instead of making a network connection, name lookup or subprocess."""
+
+
+def _literal_or_localhost(host: object) -> bool:
+    if host in ("localhost", None, b"localhost"):
+        return True
+    try:
+        ipaddress.ip_address(str(host).split("%", 1)[0])
+    except ValueError:
+        return False
+    return True
+
+
+def _is_loopback_name(host: object) -> bool:
+    """For reverse lookups, where even an address literal goes to a DNS server unless local."""
+    if host in ("localhost", b"localhost"):
+        return True
+    try:
+        return ipaddress.ip_address(str(host).split("%", 1)[0]).is_loopback
+    except ValueError:
+        return False
+
+
 class NetworkGuard:
-    """Records every attempt to open a network connection and refuses it.
+    """What one test did, as seen by the audit hook below.
 
     Unix sockets are never touched. A (host, port) pair passed to ``allow`` is let through, so
     a test can permit exactly one local address (such as the FakeOllama server) and nothing else.
+    Forward lookups of ``localhost`` and address literals, and reverse lookups of loopback
+    addresses, need no network and are not recorded.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.attempts: list[tuple[str, int | None]] = []
+        self.events: list[str] = []
         self._allowed: set[tuple[str, int]] = set()
 
     def allow(self, host: str, port: int) -> None:
         self._allowed.add((host, port))
 
-    def check(self, host, port) -> bool:
-        """Record the attempt; return True if it is explicitly allowed."""
-        key = (str(host), port if isinstance(port, int) else None)
-        self.attempts.append(key)
-        return key in self._allowed
+    def hosts(self) -> set[str]:
+        return {host for host, _ in self.attempts}
+
+    def _address(self, address: object) -> tuple[str, int | None] | None:
+        if isinstance(address, tuple) and len(address) >= 2:
+            port = address[1] if isinstance(address[1], int) else None
+            return str(address[0]), port
+        return None  # a unix socket path (str or bytes), or something unexpected
+
+    def handle(self, event: str, args: tuple) -> None:
+        """Called for every audit event while this guard is active; raises to block."""
+        if event in ("socket.connect", "socket.sendto", "socket.sendmsg"):
+            address = args[1] if len(args) > 1 else None
+            host_port = self._address(address)
+            if host_port is None:
+                return  # unix socket
+            self.events.append(event)
+            self.attempts.append(host_port)
+            if host_port not in self._allowed:
+                raise NetworkBlocked(f"network blocked: {event} {host_port}")
+        elif event in ("socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyaddr"):
+            host = args[0] if args else None
+            local = _is_loopback_name if event == "socket.gethostbyaddr" else _literal_or_localhost
+            if local(host):
+                return
+            self.events.append(event)
+            port = args[1] if event == "socket.getaddrinfo" and len(args) > 1 else None
+            self.attempts.append((str(host), port if isinstance(port, int) else None))
+            raise NetworkBlocked(f"name lookup blocked: {event} {host}")
+        elif event == "socket.getnameinfo":
+            host_port = self._address(args[0] if args else None)
+            if host_port is not None and _is_loopback_name(host_port[0]):
+                return
+            self.events.append(event)
+            self.attempts.append(host_port or ("?", None))
+            raise NetworkBlocked(f"name lookup blocked: {event}")
+        elif event in ("subprocess.Popen", "os.system", "os.exec", "os.posix_spawn"):
+            self.events.append(event)
+            self.attempts.append((f"<{event}>", None))
+            raise NetworkBlocked(f"starting a program is blocked: {event}")
 
 
-class NetworkBlocked(OSError):
-    """Raised instead of making a network connection."""
+_active_guard: NetworkGuard | None = None
+
+
+def _audit_hook(event: str, args: tuple) -> None:
+    guard = _active_guard
+    if guard is not None and event.startswith(
+        ("socket.", "subprocess.Popen", "os.system", "os.exec", "os.posix_spawn")
+    ):
+        guard.handle(event, args)
+
+
+# Audit hooks cannot be removed, so one is installed once; it does nothing unless a test has
+# switched a guard on with the network_guard fixture.
+sys.addaudithook(_audit_hook)
 
 
 @pytest.fixture
-def network_guard(monkeypatch):
-    """Block outbound connections for one test and record what was tried."""
-    import socket
-
+def network_guard() -> Iterator[NetworkGuard]:
+    """Block outbound connections, lookups and subprocesses for one test; record the attempts."""
+    global _active_guard
     guard = NetworkGuard()
-    real_connect = socket.socket.connect
-    real_connect_ex = socket.socket.connect_ex
-    real_create = socket.create_connection
-    real_getaddrinfo = socket.getaddrinfo
-
-    def _is_literal(host):
-        import ipaddress
-
-        try:
-            ipaddress.ip_address(str(host).split("%", 1)[0])
-        except ValueError:
-            return False
-        return True
-
-    def _is_unix(sock):
-        return sock.family == getattr(socket, "AF_UNIX", object())
-
-    def connect(self, address):
-        if _is_unix(self):
-            return real_connect(self, address)
-        if not guard.check(address[0], address[1]):
-            raise NetworkBlocked(f"network blocked: {address[:2]}")
-        return real_connect(self, address)
-
-    def connect_ex(self, address):
-        if _is_unix(self):
-            return real_connect_ex(self, address)
-        if not guard.check(address[0], address[1]):
-            raise NetworkBlocked(f"network blocked: {address[:2]}")
-        return real_connect_ex(self, address)
-
-    def create_connection(address, *args, **kwargs):
-        if not guard.check(address[0], address[1]):
-            raise NetworkBlocked(f"network blocked: {address}")
-        return real_create(address, *args, **kwargs)
-
-    def getaddrinfo(host, port, *args, **kwargs):
-        # Looking up a real name can leak it to a DNS server, so it is refused. "localhost" and
-        # address literals are answered from the hosts file or without any lookup.
-        if host in ("localhost", None) or _is_literal(host):
-            return real_getaddrinfo(host, port, *args, **kwargs)
-        if not guard.check(host, port):
-            raise NetworkBlocked(f"name lookup blocked: {host}")
-        return real_getaddrinfo(host, port, *args, **kwargs)
-
-    monkeypatch.setattr(socket.socket, "connect", connect)
-    monkeypatch.setattr(socket.socket, "connect_ex", connect_ex)
-    monkeypatch.setattr(socket, "create_connection", create_connection)
-    monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
-    return guard
+    _active_guard = guard
+    try:
+        yield guard
+    finally:
+        _active_guard = None

@@ -40,19 +40,36 @@ input also leave nothing behind.
 
 ## How this is checked
 
-The claims above are tested, not just written down. [`tests/test_no_network.py`](../tests/test_no_network.py)
-blocks every outbound connection and name lookup (the guard is `network_guard` in
-`tests/conftest.py`), then runs `lisa chat` with normal and crisis lines, all four check-in
-measures, `lisa helplines`, `lisa history show` and `export`, `lisa report`, and the web app. Each
-must make no connection attempt at all. Other tests show that with `--engine ollama` the only
-address contacted is the one you configured (`http://localhost:11434` by default), that a remote
-address is refused before any connection, and that research mode's stop-word list falls back to
-the built-in one when the download is not possible.
+The claims above are tested, not just written down.
+[`tests/test_no_network.py`](../tests/test_no_network.py) switches on a guard (`network_guard`
+in `tests/conftest.py`) built on Python's audit hooks. While it is on, any attempt to connect
+a network socket, send a datagram, look up a host name, or start another program (which could
+open a connection of its own) is recorded and refused. Connections to unix sockets, and lookups
+of `localhost` or a plain address, are not counted. The guard covers Python code in the
+process, including the C parts of the standard library; it is a test, not a sandbox, and does
+not cover what an Ollama server or your operating system does on its own.
 
-To check it yourself, run `uv run pytest tests/test_no_network.py`, or run `lisa chat` inside a
-network-less sandbox, for example `unshare -rn lisa chat` on Linux, or with Wi-Fi switched off.
-The one exception is research mode's first run, which tries to download the stop-word list and
-carries on without it if it cannot.
+With the guard on, the tests run `lisa chat` (normal and crisis lines), all four check-in
+measures, `lisa safety-plan` (create, show, edit, delete), the crisis offer of the safety plan
+in chat and check-in, `lisa helplines`, `lisa history show` and `export`, and `lisa report`, and
+require zero attempts. The web app is run through Streamlit's test harness (`AppTest`), which
+runs Lisa's app code but not the web server; that Streamlit's usage statistics are off is
+ensured by the flag `lisa web` passes (`--browser.gatherUsageStats false`, tested in
+`tests/test_web_cli.py`), not by this test. Other tests show that with `--engine ollama` the
+only address contacted is the one you configured (`http://localhost:11434` by default) and that
+a remote address is refused before any connection.
+
+The one place Lisa itself reaches out in the default setup is research mode's stop-word
+download. A test shows it is attempted once per run, for the single host
+`raw.githubusercontent.com`, and that the only argument Lisa gives NLTK is the fixed package
+name `stopwords`, so none of your text is passed to it. We have not inspected the bytes NLTK
+puts in its own request, so we do not claim more than that. If the download fails, a built-in
+word list is used (also tested).
+
+To check it yourself, install the dev tools (`pip install -r requirements-dev.txt`) and run
+`pytest tests/test_no_network.py`. To check from outside Python, run `lisa chat` with the
+network off (Wi-Fi switched off, or on Linux `unshare -rn lisa chat`, if your kernel allows
+unprivileged user namespaces).
 
 ## Where the files are
 
