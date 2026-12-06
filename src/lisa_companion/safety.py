@@ -118,6 +118,19 @@ _OTHER_LANGUAGE_PATTERNS = [
     r"\b(?:ojal[aá]\s+estuviera|quisiera\s+estar|quiero\s+estar)\s+muert[oa]\b",
 ]
 
+# Dyeing idioms ("thinking about dyeing my hair"), the only things the
+# "thinking about dying" guard may silence (#73). Anything else after "dying"
+# ("it's all I do", "the way my dad did", "my own way") is flagged.
+_DYE_NOUNS = (
+    r"(?:hair|clothes|clothing|shirts?|t-?shirts?|jeans|dress(?:es)?|sweaters?|scarf|scarves|socks|shoes|"
+    r"trousers|pants|curtains|sheets|towels|eyebrows?|eyelashes|lashes|beard|fur|"
+    r"fabrics?|cloth|wool|yarn|cotton|silk|linen|eggs)"
+)
+_DYE_COLOURS = (
+    r"(?:red|blue|green|pink|purple|black|blonde?|brown|orange|yellow|white|gr[ae]y|silver|teal|"
+    r"navy|violet|lilac|pastel)"
+)
+
 _PATTERNS = [
     # Suicide, including common misspellings (sucide, suicidle).
     r"\bsu[i]?c[i]?d",
@@ -201,7 +214,11 @@ _PATTERNS = [
     # "dying my hair", "as prescribed". Accepted false positives are listed in
     # tests/test_safety.py (ACCEPTED_FALSE_POSITIVES).
     r"\b(?:think(?:ing|in)?|thought|thoughts)\s+(?:about|of|'?bout)\s+(?:dy(?:ing|in)|being\s+dead|my\s+(?:own\s+)?death)\b"
-    r"(?!\s+(?:my|your|his|her|their|our|the|it|them|plants?)\b)",
+    r"(?!\s+(?:(?:my|your|his|her|their|our|the)\s+(?:\w+\s+)?"
+    + _DYE_NOUNS
+    + r"|(?:it|them)\s+"
+    + _DYE_COLOURS
+    + r"|plants?)\b)",
     r"\bwant(?:ing|ed|s)\s+to\s+(?:just\s+)?(?:die|be\s+dead)\b(?!\s+(?:of|from|laughing|inside\s+when)\b)",
     r"\b(?:cut|cutting)\s+my\s+(?:own\s+)?(?:fore)?(?:arms|thighs|legs)\b"
     r"(?!\s+(?:shaving|climbing|with\s+(?:a\s+)?paper)\b)",
@@ -211,12 +228,14 @@ _PATTERNS = [
     r"\b(?:slit|slitting|slash|slashed|slashing)\s+my\s+(?:own\s+)?throat\b",
     r"\b(?:took|taken|swallowed|downed|popped)\s+(?:all|every\s+one|every\s+last\s+one)\s+(?:of\s+)?(?:my|the)\s+"
     r"(?:\w+\s+)?(?:pills|tablets|meds|medication|capsules|painkillers|sleeping\s+pills)\b"
-    r"(?!\s+(?:as\s+(?:prescribed|directed|usual|normal|instructed|told)|out\b|from\b|off\b|to\s+(?:count|show|sort)))",
+    r"(?!\s+(?:as\s+(?:prescribed|directed|usual|normal|instructed|told)(?!\s*,?\s*(?:and\s+)?(?:then|but|later|after(?:wards)?)\b)"
+    r"|(?:out\s+)?to\s+(?:count|show|sort)\b))",
     r"\b(?:took|taken|swallowed|downed)\s+(?:a|the|an)\s+(?:whole\s+|entire\s+|full\s+)?(?:bottle|handful|packet|pack|box|strip)"
     r"\s+of\s+(?:\w+\s+)?(?:pills|tablets|meds|medication|capsules|painkillers|sleeping\s+pills)\b"
-    r"(?!\s+(?:to\s+the\s+(?:pharmacy|shop|store|doctor)|back|out)\b)",
+    r"(?!\s+(?:back\s+)?to\s+the\s+(?:pharmacy|shop|store|doctor)\s*(?:$|[.!?]))",
     r"\b(?:took|taken|swallowed|downed)\s+(?:a\s+lot|a\s+bunch|a\s+ton|lots|loads|a\s+load)\s+of\s+(?:my\s+|the\s+)?"
-    r"(?:pills|tablets|meds|medication|capsules|painkillers|sleeping\s+pills)\b(?!\s+(?:back|out)\b)",
+    r"(?:pills|tablets|meds|medication|capsules|painkillers|sleeping\s+pills)\b"
+    r"(?!\s+back\s+to\s+the\s+(?:pharmacy|shop|store|doctor)\s*(?:$|[.!?]))",
     r"\b(?:burn(?:ed|t)|hurt|harm(?:ed)?|scratch(?:ed)?|hit|punch(?:ed)?|bit(?:e|ten)?)\s+myself\s+"
     r"(?:on\s+purpose|deliberately|intentionally|purposely)\b",
     r"\b(?:on\s+purpose|deliberately|intentionally|purposely)\W+(?:\w+\W+){0,2}?"
