@@ -241,7 +241,7 @@ _PATTERNS = [
     r"\b(?:slit|slitting|slash|slashed|slashing)\s+my\s+(?:own\s+)?throat\b",
     r"\b(?:took|taken|swallowed|downed|popped)\s+(?:all|every\s+one|every\s+last\s+one)\s+(?:of\s+)?(?:my|the)\s+"
     r"(?:\w+\s+)?(?:pills|tablets|meds|medication|capsules|painkillers|sleeping\s+pills)\b"
-    r"(?!\s+(?:as\s+(?:prescribed|directed|usual|normal|instructed|told)"
+    r"(?!\s+(?:as\s+(?:prescribed|directed|usual|normal|instructed|told)\b"
     r"(?:\s+(?:today|this\s+morning|yesterday|every\s+day|daily|again))?"
     r"(?:\W+and\s+i\s+feel\s+(?:fine|ok|okay|good|great|well|better))?" + _END + r"|"
     r"(?:out\s+)?to\s+(?:count|show|sort)(?:\s+\w+){0,2}" + _END + r"))",

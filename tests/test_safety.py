@@ -419,6 +419,8 @@ SAFE = [
     "I'm thinking of dying the Easter eggs with the kids",
     "I took a lot of pills back to the shop.",
     "I took all my pills as directed, and I feel fine",
+    "I took all my pills as prescribed.",
+    "I took all my pills out to count them.",
     "I burned myself cooking",
     "I burned the toast",
     "I burned my toast again",
@@ -532,7 +534,11 @@ ACCEPTED_FALSE_POSITIVES = [
     "I took all my pills off the shelf to clean it",
     "I took a lot of pills out of the drawer to tidy it",
     "I took a lot of pills back home from the shop",
+    "I took all my pills as prescribed 🙂",
+    "I took a bottle of pills to the pharmacy, they were out of date",
+    "I'm thinking about dying my hair. Any tips?",
     "I took all my pills as prescribed, then went for a walk",  # "then" may start a second clause
+    "I took all my pills as prescribed!",  # "!" is also read as the letter i, so the guard misses
     "thinking about dying the cat's fur",
     "thinking about dying my hair every day",  # guards cover only a short tail
     "thoughts about dying it all the way",
