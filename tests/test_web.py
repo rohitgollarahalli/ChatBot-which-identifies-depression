@@ -163,6 +163,69 @@ def test_chat_crisis_reply_uses_selected_country(spy):
     assert "Samaritans" in at.error[0].value
 
 
+def test_im_done_after_a_crisis_message_shows_the_helplines_line(spy):
+    at = start()
+    at.chat_input[0].set_value("I want to die").run()
+    button(at, "I'm done").click().run()
+    assert not at.exception
+    assert at.error[-1].value.endswith(crisis_reminder("US"))
+    assert "Support is available right now." in at.error[-1].value
+    assert spy.calls == []
+
+
+def test_im_done_helplines_line_respects_the_country(spy):
+    at = start()
+    at.sidebar.selectbox(key="country").set_value("GB").run()
+    at.chat_input[0].set_value("I want to kill myself").run()
+    button(at, "I'm done").click().run()
+    assert at.error[-1].value.endswith(crisis_reminder("GB"))
+    assert "988" not in at.error[-1].value
+
+
+def test_im_done_after_clear_still_shows_the_line(spy):
+    at = start()
+    at.chat_input[0].set_value("I want to die").run()
+    button(at, "Clear conversation").click().run()
+    button(at, "I'm done").click().run()
+    assert at.error[-1].value.endswith(crisis_reminder("US"))
+
+
+def test_im_done_after_checkin_self_harm_answer_shows_the_line(spy):
+    at = start("Check-in")
+    at.radio(key="item-phq9-9").set_value(1).run()
+    at.sidebar.radio(key="page").set_value("Chat").run()
+    button(at, "I'm done").click().run()
+    assert at.error[-1].value.endswith(crisis_reminder("US"))
+
+
+def test_im_done_without_a_crisis_message_does_not_nag(spy):
+    at = start()
+    at.chat_input[0].set_value("My week was tiring.").run()
+    button(at, "I'm done").click().run()
+    assert not at.exception
+    assert any("take care" in t.value.lower() for t in at.text)
+    assert len(at.error) == 0
+
+
+def test_im_done_goodbye_goes_away_when_the_chat_continues_or_is_cleared(spy):
+    at = start()
+    button(at, "I'm done").click().run()
+    assert any("take care" in t.value.lower() for t in at.text)
+    at.chat_input[0].set_value("One more thing.").run()
+    assert not any("take care" in t.value.lower() for t in at.text)
+    button(at, "I'm done").click().run()
+    button(at, "Clear conversation").click().run()
+    assert not any("take care" in t.value.lower() for t in at.text)
+
+
+def test_im_done_keeps_nothing_and_clears_nothing(spy, isolated_data_dir):
+    at = start()
+    at.chat_input[0].set_value("My week was tiring.").run()
+    button(at, "I'm done").click().run()
+    assert "Tell me more about that." in [t.value for t in at.text]
+    assert not isolated_data_dir.exists()
+
+
 def test_chat_screens_the_engine_reply_too(monkeypatch):
     class Drifting(Engine):
         def _generate(self, message):

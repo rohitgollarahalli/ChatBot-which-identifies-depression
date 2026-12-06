@@ -51,6 +51,10 @@ GREETING = (
     "Hello. How are you feeling today?"
 )
 CHECKIN_HINT = "If you would like a short, validated questionnaire, open the Check-in page."
+GOODBYE = (
+    "Take care of yourself. This chat is not saved anywhere; it is gone when you clear it "
+    "or close the page."
+)
 
 
 def to_markdown(text: str) -> str:
@@ -128,6 +132,11 @@ def _reset_chat() -> None:
     st.session_state.messages = []
     st.session_state.notices = []
     st.session_state.crisis_seen = False
+    st.session_state.done = False
+
+
+def _say_goodbye() -> None:
+    st.session_state.done = True
 
 
 def _ensure_chat(settings: Settings) -> None:
@@ -149,6 +158,7 @@ def _answer(text: str, country: str) -> None:
     """Add the user's message and the reply. Same screen as ``conversation.session.run``: the
     message is checked first, and the engine is not called at all for crisis language."""
     state = st.session_state
+    state.done = False  # the chat goes on, so the goodbye no longer applies
     state.messages.append({"role": "user", "text": text, "crisis": False})
     if needs_crisis_reply(text):
         reply = Reply(crisis_message(country), crisis=True)
@@ -160,6 +170,7 @@ def _answer(text: str, country: str) -> None:
         # The full message once, then a short reminder.
         shown = crisis_reminder(country) if state.crisis_seen else crisis_message(country)
         state.crisis_seen = True
+        state.crisis_ever = True  # not undone by Clear: the person has seen it
     state.messages.append({"role": "assistant", "text": shown, "crisis": reply.crisis})
 
 
@@ -194,7 +205,16 @@ def chat_page(settings: Settings, country: str) -> None:
             else:
                 # Plain text on purpose: never render Markdown or HTML from a model.
                 st.text(message["text"])
-    st.button("Clear conversation", on_click=_reset_chat)
+    left, right = st.columns(2)
+    left.button("Clear conversation", on_click=_reset_chat)
+    right.button("I'm done", on_click=_say_goodbye, key="im-done")
+    if state.get("done"):
+        # Same as `lisa chat`: a goodbye, and after any crisis message (in the chat, or the
+        # self-harm question of a check-in; Clear does not undo it) the short helplines line
+        # stays the last thing shown. Nothing is cleared or saved here.
+        st.text(GOODBYE)
+        if state.get("crisis_ever"):
+            crisis_box(crisis_reminder(country))
 
 
 # --- check-in -----------------------------------------------------------------------------
@@ -308,6 +328,7 @@ def checkin_page(country: str) -> None:
         answers.append(answer)
         if is_self_harm_answer(q, number - 1, answer):
             state.self_harm_seen = {*state.get("self_harm_seen", ()), q.id}
+            state.crisis_ever = True
         if q.self_harm_item == number - 1 and q.id in state.get("self_harm_seen", ()):
             # Right away, before the rest of the questions and before submitting. It stays
             # even if the answer is changed to zero: shown once, it is not taken back.
