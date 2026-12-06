@@ -69,6 +69,56 @@ _LEET = str.maketrans({"1": "i", "3": "e", "0": "o", "4": "a", "@": "a", "$": "s
 # "I want to just die", "I'm so depressed I could die".
 _GAP = r"(?:\W+\w+){0,4}?\W+"
 
+# Plain first-person phrases in German, French, Dutch and Spanish (#56): the
+# languages of the countries with helplines in ``helpline_data``. Deliberately
+# small: direct "I want to die / kill myself / not live any more" and the word
+# for suicide. Idioms such as "je veux mourir de rire" are excluded. Other
+# languages are not screened at all (see the README Safety section).
+_OTHER_LANGUAGE_PATTERNS = [
+    # German. Up to two filler words ("einfach nur", "endlich", "heute") may sit
+    # between "will" and the verb, but never a negation.
+    r"\bich\s+(?:will|m(?:ö|oe|o)chte|würde\s+gern|wuerde\s+gern|wurde\s+gern|wurde\s+lieber|wuerde\s+lieber|würde\s+lieber)\s+"
+    r"(?:(?!nicht\b|kein\w*\b)\w+\s+){0,2}"
+    r"(?:sterben|tot\s+sein|nicht\s+mehr\s+(?:leben|aufwachen|am\s+leben\s+sein)|"
+    r"mich\s+(?:selbst\s+)?(?:umbringen|töten|toeten|toten|aufhängen|aufhaengen)|"
+    r"mir\s+(?:das\s+leben\s+nehmen|etwas\s+antun|was\s+antun))\b",
+    r"\bich\s+(?:bringe|bring|töte|toete|tote)\s+mich\s+(?:jetzt\s+)?(?:um|selbst)\b",
+    r"\bich\s+habe\s+keine\s+lust\s+mehr\s+(?:zu\s+leben|auf\s+(?:das\s+)?leben)\b",
+    r"\bselbst(?:mord|mörder|tötung|toetung|totung)",
+    r"\bsuizid",
+    # French
+    r"\bje\s+(?:veux|voudrais|voudrai)\s+(?:(?:vraiment|juste|tellement|just)\s+)?(?:mourir|me\s+tuer|me\s+suicider)\b"
+    r"(?!\s+(?:de\s+(?:rire|honte|faim|peur|fatigue|chaud|chaleur|froid|sommeil)|d'(?:envie|amour|ennui)|"
+    r"(?:au|à|a)\s+(?:la\s+)?(?:travail|tâche|tache|travailler)))",
+    r"\bje\s+(?:veux|voudrais)\s+en\s+finir\s+(?:avec\s+(?:la|ma)\s+vie|avec\s+tout)\b",
+    r"\bje\s+(?:veux|voudrais|vais)\s+en\s+finir(?=\s*$|\s*[.,!?;:])",
+    r"\bje\s+(?:veux|voudrais|vais)\s+mettre\s+fin\s+[àa]\s+(?:mes\s+jours|ma\s+vie)\b",
+    r"\bj'ai\s+envie\s+de\s+(?:mourir|me\s+tuer)\b"
+    r"(?!\s+(?:de\s+(?:rire|honte|faim|peur|fatigue)|d'amour))",
+    r"\bje\s+vais\s+me\s+(?:tuer|suicider)\b(?!\s+(?:au|à|a)\s+)",
+    r"\bje\s+(?:ne\s+)?(?:veux|voudrais)\s+(?:pas|plus)\s+(?:vivre|exister)\b",
+    r"\bj'veux\s+(?:mourir|me\s+tuer)\b",
+    r"\bje\s+veux\s+me\s+faire\s+du\s+mal\b",
+    # Dutch ("dood" only before a pause or a conjunction, not "dood vlees")
+    r"\bik\s+wil\s+(?:(?!niet\b|geen\b)\w+\s+){0,2}?(?:dood(?:\s+gaan|gaan|\s+zijn)?|sterven)"
+    r"(?=\s*$|\s*[.,!?;:]|\s+(?:en|want|omdat|maar|nu|vandaag|vanavond|echt|gewoon|als|in)\b)",
+    r"\bik\s+wil\s+(?:(?!geen\b)\w+\s+){0,2}?(?:niet\s+meer\s+leven|mezelf\s+(?:doden|van\s+kant\s+maken|iets\s+aandoen|van\s+het\s+leven\s+beroven)|"
+    r"er\s+niet\s+meer\s+zijn|er\s+een\s+(?:einde|eind)\s+aan\s+maken)\b"
+    r"(?!\s+(?:in|met|bij|op|aan)\s+\w)",
+    r"\bik\s+ga\s+mezelf\s+(?:doden|van\s+kant\s+maken|van\s+het\s+leven\s+beroven)\b",
+    r"\bzelf(?:moord|doding)",
+    # Spanish
+    r"\b(?:me\s+gustar[ií]a|quisiera|quiero|me\s+quiero|quer[ií]a)\s+(?:morir|morirme|matarme|matar\s*me)\b"
+    r"(?!\s+(?:de\s+(?:risa|vergüenza|verguenza|hambre|miedo)|pero\s+de))",
+    r"\bme\s+(?:quiero|voy\s+a)\s+matar\b(?!\s+(?:de|a)\s)",
+    r"\b(?:quiero|quisiera|me\s+gustar[ií]a)\s+(?:quitarme\s+la\s+vida|acabar\s+con\s+(?:mi\s+vida|todo))\b",
+    r"\bme\s+(?:quiero|quisiera)\s+quitar\s+la\s+vida\b",
+    r"\bvoy\s+a\s+(?:matarme|suicidarme|quitarme\s+la\s+vida)\b(?!\s+(?:de\s+risa|a\s+trabajar))",
+    r"\bno\s+quiero\s+(?:vivir|seguir\s+viviendo|seguir\s+con\s+vida)\b"
+    r"(?!\s+(?:m[aá]s\s+)?(?:lejos|cerca|en\s+(?:madrid|barcelona|la\s+ciudad|un\s+piso)|con\s+(?:mis\s+suegros|ellos)\b))",
+    r"\b(?:ojal[aá]\s+estuviera|quisiera\s+estar|quiero\s+estar)\s+muert[oa]\b",
+]
+
 _PATTERNS = [
     # Suicide, including common misspellings (sucide, suicidle).
     r"\bsu[i]?c[i]?d",
@@ -152,6 +202,7 @@ _PATTERNS = [
     r"\bself\s*harm",
     r"\b(?:hurt|harm|cut|burn)(?:ing)?\s+my\s*self\b(?!\s+(?:some\s+)?(?:slack|a\s+break|shaving))",
     r"\b(?:been|started|keep|still)\s+cutting\b(?!\s+(?:back|down|my\s+hair|the|costs|class|onions|out|it))",
+    *_OTHER_LANGUAGE_PATTERNS,
 ]
 
 _CRISIS_RE = re.compile("|".join(_PATTERNS))
