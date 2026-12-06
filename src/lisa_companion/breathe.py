@@ -10,23 +10,27 @@ techniques that may help you feel calmer. Nothing is saved and nothing is sent a
 
 from __future__ import annotations
 
+import contextlib
+import os
 import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from lisa_companion.helplines import crisis_reminder
+from lisa_companion.screening.flow import Outcome
 
 Write = Callable[[str], None]
 Sleep = Callable[[float], None]
 Read = Callable[[str], str]
 
-MAX_ROUNDS = 20
+BEGIN_PROMPT = "\nPress Enter to begin. "
 NOT_TREATMENT = (
     "This is a relaxation exercise that may help you feel calmer. It is not a treatment. "
     "Breathe gently and never strain. If you feel dizzy or uncomfortable, stop and breathe "
     "normally. Press Ctrl-C at any time to stop."
 )
+NO_INPUT = "No input, so nothing was started."
 STOPPED = "Stopped. That is fine. You can try again any time."
 DONE = "Done. Notice how you feel now. There is no right answer."
 
@@ -43,6 +47,7 @@ class Exercise:
     name: str
     phases: tuple[Phase, ...]
     rounds: int
+    max_rounds: int
     intro: str
     source: str
 
@@ -55,7 +60,8 @@ EXERCISES: dict[str, Exercise] = {
             Phase("Breathe in through your nose", 5),
             Phase("Breathe out through your mouth", 5),
         ),
-        rounds=30,
+        rounds=30,  # 30 breaths of 10 seconds = 5 minutes (the NHS says at least 5)
+        max_rounds=60,
         intro="Breathe in gently through your nose, letting the breath move down into your belly, "
         "then out gently through your mouth. You may not reach the full count at first.",
         source="NHS, Breathing exercises for stress: "
@@ -72,6 +78,7 @@ EXERCISES: dict[str, Exercise] = {
             Phase("Hold", 4),
         ),
         rounds=4,
+        max_rounds=4,
         intro="First breathe out fully. Then follow the counts. Stay at a comfortable pace and "
         "do not strain.",
         source="Cleveland Clinic, Box breathing: https://health.clevelandclinic.org/box-breathing-benefits",
@@ -85,6 +92,7 @@ EXERCISES: dict[str, Exercise] = {
             Phase("Breathe out slowly through your lips", 8),
         ),
         rounds=4,
+        max_rounds=4,
         intro="First breathe out fully. Rest the tip of your tongue behind your upper front teeth. "
         "You may feel a little lightheaded at first; if so, slow down or stop.",
         source="Cleveland Clinic, 4-7-8 breathing: https://health.clevelandclinic.org/4-7-8-breathing",
@@ -96,6 +104,9 @@ GROUNDING_NAME = "5-4-3-2-1 grounding"
 GROUNDING_INTRO = (
     "This brings your attention to what is around you right now. Take your time with each step. "
     "Perfection is not the goal; the numbers are only a guide."
+)
+GROUNDING_CLOSING = (
+    "If anxiety keeps getting in the way of daily life, talking to a doctor or counsellor can help."
 )
 GROUNDING_STEPS: tuple[str, ...] = (
     "Look around and name 5 things you can see.",
@@ -123,6 +134,26 @@ OFFER_BANDS = frozenset(
     }
 )
 OFFER_LINE = "If it would help to slow down for a few minutes, you can run `lisa breathe`."
+
+
+def rounds_problem(choice: str, rounds: int | None) -> str | None:
+    """Why ``--rounds`` is not allowed for ``choice``, or ``None`` if it is fine."""
+    if rounds is None:
+        return None
+    if choice == "grounding":
+        return "--rounds does not apply to grounding"
+    top = EXERCISES[choice].max_rounds
+    if not 1 <= rounds <= top:
+        return f"--rounds for {choice} must be a whole number from 1 to {top}"
+    return None
+
+
+def should_offer_after(outcome: Outcome) -> bool:
+    """Offer after a check-in only if it was finished, the last completed measure was in a
+    moderate-or-higher band, and no self-harm answer above zero was given anywhere in it."""
+    if outcome.quit or outcome.self_harm_seen or outcome.result is None:
+        return False
+    return should_offer(outcome.result.band, outcome.result.self_harm)
 
 
 def should_offer(band: str, self_harm: bool) -> bool:
@@ -187,16 +218,20 @@ def cmd_breathe(
     if sleep is None:
         sleep = time.sleep  # looked up now, so tests can replace time.sleep
     grounding = choice == "grounding"
-    write(GROUNDING_NAME if grounding else EXERCISES[choice].name)
-    write(NOT_TREATMENT)
-    write(GROUNDING_INTRO if grounding else EXERCISES[choice].intro)
-    write(crisis_reminder(country))
     try:
+        write(GROUNDING_NAME if grounding else EXERCISES[choice].name)
+        write(NOT_TREATMENT)
+        write(GROUNDING_INTRO if grounding else EXERCISES[choice].intro)
+        write(crisis_reminder(country))
+        try:
+            read(BEGIN_PROMPT)
+        except EOFError:
+            write("")
+            write(NO_INPUT)
+            return 0
         if grounding:
-            read("\nPress Enter to begin. ")
             run_grounding(read, write)
         else:
-            read("\nPress Enter to begin. ")
             run_exercise(
                 EXERCISES[choice],
                 rounds=rounds,
@@ -205,10 +240,15 @@ def cmd_breathe(
                 write=write,
                 emit=emit,
             )
+        write(f"\n{DONE}")
+        if grounding:
+            write(GROUNDING_CLOSING)
+        write(f"Source: {GROUNDING_SOURCE if grounding else EXERCISES[choice].source}")
     except (KeyboardInterrupt, EOFError):
         write("")
         write(STOPPED)
-        return 0
-    write(f"\n{DONE}")
-    write(f"Source: {GROUNDING_SOURCE if grounding else EXERCISES[choice].source}")
+    except BrokenPipeError:
+        # The reader (for example `head`) went away. Leave quietly, with no traceback.
+        with contextlib.suppress(OSError, ValueError):
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
     return 0

@@ -79,14 +79,12 @@ def _add_engine_options(parser: argparse.ArgumentParser) -> None:
 
 
 def _rounds(value: str) -> int:
-    from lisa_companion.breathe import MAX_ROUNDS
-
     try:
         number = int(value)
     except ValueError:
         number = 0
-    if not 1 <= number <= MAX_ROUNDS:
-        raise argparse.ArgumentTypeError(f"must be a whole number from 1 to {MAX_ROUNDS}")
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be a whole number, 1 or more")
     return number
 
 
@@ -508,12 +506,31 @@ def _checkin(measure: str, country: str | None, save: bool = False) -> int:
         from lisa_companion.history import offer_save
 
         offer_save(outcome.results)
-    if outcome.result is not None:
-        from lisa_companion.breathe import OFFER_LINE, should_offer
+    from lisa_companion.breathe import OFFER_LINE, should_offer_after
 
-        if should_offer(outcome.result.band, outcome.result.self_harm):
-            print(f"\n{OFFER_LINE}")
+    if should_offer_after(outcome):
+        print(f"\n{OFFER_LINE}")
     return 0
+
+
+def _breathe(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    from lisa_companion import breathe
+
+    problem = breathe.rounds_problem(args.exercise, args.rounds)
+    if problem is not None:
+        parser.error(problem)
+    if sys.stdin is None:
+        _err("there is no input to read from.")
+        return 2
+    for stream in (sys.stdin, sys.stdout):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="replace")
+    return breathe.cmd_breathe(
+        args.exercise,
+        rounds=args.rounds,
+        animate=not args.no_animation,
+        country=_country_arg(args.country),
+    )
 
 
 def _history(args: argparse.Namespace) -> int:
@@ -670,14 +687,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "report":
         return _report(args)
     if args.command == "breathe":
-        from lisa_companion import breathe
-
-        return breathe.cmd_breathe(
-            args.exercise,
-            rounds=args.rounds,
-            animate=not args.no_animation,
-            country=_country_arg(args.country),
-        )
+        return _breathe(args, parser)
     if args.command == "history":
         return _history(args)
     if args.command == "safety-plan":

@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the 5-4-3-2-1 grounding exercise, in plain text with a live countdown or
   `--no-animation`. Ctrl-C stops cleanly. Nothing is saved and there are no network calls.
   After a check-in with a moderate or higher band Lisa prints one line pointing to it (never
-  when the self-harm item was above zero). Wording says it may help you feel calmer, not that
+  after a quit or when any self-harm answer was above zero). Wording says it may help you feel calmer, not that
   it treats anything; timings and sources are in docs/breathe.md. (#20)
 - `lisa checkin --measure who5`: the WHO-5 Well-Being Index (5 positively worded items,
   answers 0-5 over the last two weeks). The raw score (0-25) is shown with its 0-100

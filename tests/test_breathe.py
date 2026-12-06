@@ -125,13 +125,14 @@ def test_offer_only_for_moderate_or_higher_and_never_with_self_harm():
 
 
 def test_custom_exercise_runs():
-    ex = Exercise("x", "X", (Phase("In", 2),), 1, "i", "s")
+    ex = Exercise("x", "X", (Phase("In", 2),), 1, 1, "i", "s")
     slept = []
     breathe.run_exercise(ex, animate=False, sleep=slept.append, write=lambda _l: None)
     assert slept == [2]
 
 
 def test_makes_no_network_calls(monkeypatch):
+    # PR #32 adds a suite-wide no-network guard that will cover this; kept until it merges.
     def refuse(*a, **k):
         raise AssertionError("network used")
 
@@ -170,31 +171,149 @@ def test_cli_ctrl_c_has_no_traceback(monkeypatch, capsys):
     assert breathe.STOPPED in captured.out
 
 
-@pytest.mark.parametrize("bad", ["0", "21", "x", "-1"])
-def test_cli_rejects_bad_rounds(bad, capsys):
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["box", "--rounds", "0"],
+        ["box", "--rounds", "5"],
+        ["4-7-8", "--rounds", "5"],
+        ["calm", "--rounds", "61"],
+        ["calm", "--rounds", "x"],
+        ["box", "--rounds", "-1"],
+        ["grounding", "--rounds", "1"],
+    ],
+)
+def test_cli_rejects_bad_rounds(args, capsys):
     with pytest.raises(SystemExit) as exc:
-        cli.main(["breathe", "box", "--rounds", bad])
+        cli.main(["breathe", *args])
     assert exc.value.code == 2
+
+
+@pytest.mark.parametrize(("choice", "top"), [("calm", 60), ("box", 4), ("4-7-8", 4)])
+def test_cli_accepts_the_top_round_count(choice, top, monkeypatch, capsys):
+    monkeypatch.setattr(breathe.time, "sleep", lambda _s: None)
+    stdin(monkeypatch, "")
+    assert cli.main(["breathe", choice, "--rounds", str(top), "--no-animation"]) == 0
+    assert f"Round {top} of {top}" in capsys.readouterr().out
+
+
+def test_calm_default_is_five_minutes():
+    assert EXERCISES["calm"].rounds == 30
+    _, _, _, slept = run("calm", animate=False)
+    assert sum(slept) == 300
+
+
+def test_no_input_at_the_start_says_nothing_was_started(monkeypatch, capsys):
+    stdin(monkeypatch)  # empty
+    assert cli.main(["breathe", "box"]) == 0
+    out = capsys.readouterr().out
+    assert breathe.NO_INPUT in out and breathe.STOPPED not in out
+
+
+def test_ctrl_c_during_the_opening_text_exits_cleanly():
+    lines = []
+    fired = []
+
+    def write(line):
+        if len(lines) == 2 and not fired:
+            fired.append(True)
+            raise KeyboardInterrupt
+        lines.append(line)
+
+    assert breathe.cmd_breathe("box", write=write, read=lambda _p: "", emit=lambda _t: None) == 0
+    assert breathe.STOPPED in lines
+
+
+def test_broken_pipe_is_quiet(monkeypatch):
+    redirected = []
+    monkeypatch.setattr(breathe.os, "dup2", lambda *a: redirected.append(a))
+
+    def write(_line):
+        raise BrokenPipeError
+
+    assert breathe.cmd_breathe("box", write=write, read=lambda _p: "") == 0
+    assert redirected
+
+
+def test_cli_without_stdin_is_a_usage_error(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "stdin", None)
+    assert cli.main(["breathe", "box"]) == 2
+
+
+def test_grounding_ends_with_the_pointer_to_a_professional(monkeypatch, capsys):
+    _, lines, _, _ = run("grounding")
+    assert breathe.GROUNDING_CLOSING in lines
+    assert "doctor or counsellor" in breathe.GROUNDING_CLOSING
+
+
+# --- the offer after a check-in ---
+
+PHQ9_BAD_ITEM9 = [*["3"] * 8, "1"]
+
+
+def _checkin(monkeypatch, capsys, args, *lines):
+    stdin(monkeypatch, *lines)
+    assert cli.main(["checkin", *args]) == 0
+    return capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("args", "lines", "offered"),
+    [
+        # PHQ-9 and GAD-7
+        (["--measure", "phq9"], [*["2"] * 7, "0", "0", "0"], True),  # 14 Moderate
+        (["--measure", "phq9"], [*["3"] * 7, "0", "0", "0"], True),  # 21 Moderately severe
+        (["--measure", "phq9"], [*["3"] * 9, "0"], False),  # item 9 above zero
+        (["--measure", "phq9"], ["1"] * 9 + ["0"], False),  # 9 Mild
+        (["--measure", "phq9"], ["0"] * 9 + ["0"], False),  # Minimal
+        (["--measure", "gad7"], [*["2"] * 5, "0", "0", "0"], True),  # 10 Moderate
+        (["--measure", "gad7"], [*["3"] * 6, "0", "0"], True),  # 18 Severe
+        (["--measure", "gad7"], [*["1"] * 7, "0"], False),  # 7 Mild
+        # WHO-5 (declining the PHQ-9 offer with n)
+        (["--measure", "who5"], ["0"] * 5 + ["n"], True),  # Very low
+        (["--measure", "who5"], ["1", "1", "1", "1", "1", "n"], True),  # 5 Very low
+        (["--measure", "who5"], ["2", "2", "2", "2", "2", "n"], True),  # 10 Low
+        (["--measure", "who5"], ["3"] * 5, False),  # 15 above the cut-off
+        # PHQ-2 (declining the PHQ-9 offer with n)
+        (["--measure", "phq2"], ["2", "1", "n"], True),  # 3 at the cut-point
+        (["--measure", "phq2"], ["3", "3", "n"], True),
+        (["--measure", "phq2"], ["1", "1"], False),  # 2 below
+        (["--measure", "phq2"], ["0", "0"], False),
+    ],
+)
+def test_offer_by_band(monkeypatch, capsys, args, lines, offered):
+    out = _checkin(monkeypatch, capsys, args, *lines)
+    assert (breathe.OFFER_LINE in out) is offered
+
+
+def test_offer_depends_on_the_last_completed_measure(monkeypatch, capsys):
+    # Low WHO-5, then a PHQ-9 taken from the offer that scores minimal: no offer.
+    out = _checkin(monkeypatch, capsys, ["--measure", "who5"], *["0"] * 5, "y", *["0"] * 9)
+    assert "Minimal" in out and breathe.OFFER_LINE not in out
+
+
+def test_no_offer_after_item9_then_quit_following_a_who5(monkeypatch, capsys):
+    out = _checkin(
+        monkeypatch, capsys, ["--measure", "who5"], *["0"] * 5, "y", *PHQ9_BAD_ITEM9, "q"
+    )
+    assert "988" in out and breathe.OFFER_LINE not in out
+
+
+def test_no_offer_after_item9_then_quit_following_a_phq2(monkeypatch, capsys):
+    out = _checkin(monkeypatch, capsys, ["--measure", "phq2"], "3", "3", "y", *["1"] * 8, "2", "q")
+    assert "988" in out and breathe.OFFER_LINE not in out
+
+
+def test_no_offer_after_item9_then_quit_with_no_earlier_result(monkeypatch, capsys):
+    out = _checkin(monkeypatch, capsys, ["--measure", "phq9"], *PHQ9_BAD_ITEM9, "q")
+    assert "988" in out and breathe.OFFER_LINE not in out
+
+
+def test_no_offer_on_a_plain_quit_after_a_qualifying_result(monkeypatch, capsys):
+    out = _checkin(monkeypatch, capsys, ["--measure", "who5"], *["0"] * 5, "y", "0", "q")
+    assert breathe.OFFER_LINE not in out
 
 
 def test_cli_rejects_unknown_exercise(capsys):
     with pytest.raises(SystemExit):
         cli.main(["breathe", "yoga"])
-
-
-def test_checkin_offers_breathe_after_moderate_score(monkeypatch, capsys):
-    stdin(monkeypatch, *["2"] * 7, "0", "0", "0")  # PHQ-9 total 14 (Moderate), item 9 = 0
-    assert cli.main(["checkin"]) == 0
-    assert breathe.OFFER_LINE in capsys.readouterr().out
-
-
-def test_checkin_does_not_offer_for_minimal_score(monkeypatch, capsys):
-    stdin(monkeypatch, *["0"] * 10)
-    assert cli.main(["checkin"]) == 0
-    assert breathe.OFFER_LINE not in capsys.readouterr().out
-
-
-def test_checkin_does_not_offer_when_item9_is_above_zero(monkeypatch, capsys):
-    stdin(monkeypatch, *["3"] * 8, "1", "0", "q")
-    assert cli.main(["checkin"]) == 0
-    assert breathe.OFFER_LINE not in capsys.readouterr().out
