@@ -20,6 +20,15 @@ lisa checkin --measure gad7 --country GB
   your results, whatever the total, and the results then ask you to talk to someone
   today instead of giving the usual band advice. If you leave after such an answer, a
   short helpline reminder is shown before the exit.
+- **Typed a wrong answer? Type `b` to go back one question** and answer it again (it also
+  works from the "how difficult" question back to question 9, in every measure). At the
+  first question `b` just says there is nothing to go back to. The final score uses your
+  final answers. Going back never takes a crisis message back: if you answered the
+  thoughts-of-self-harm question above zero, the helplines were shown then and stay shown.
+  If you then change that answer to "Not at all", the result is scored from the new answer,
+  and a short helpline reminder is still shown with it. If you leave later, the reminder is
+  shown before the exit as usual. The terminal check-in only; the web app does not have `b`
+  yet.
 - **Nothing is saved unless you ask.** Type `q`, press Ctrl-C or Ctrl-D while answering questions to
   leave; there is no score and no file. After a PHQ-2 at 3 or more, `q` at the "Take the
   PHQ-9 now?" prompt means no; leaving during the PHQ-9 itself keeps the PHQ-2 result

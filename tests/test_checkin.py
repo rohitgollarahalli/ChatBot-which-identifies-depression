@@ -13,7 +13,10 @@ from lisa_companion.screening.flow import (
     run_checkin,
     run_checkin_outcome,
 )
+from lisa_companion.screening.measures import MEASURES
 from lisa_companion.screening.model import CREDIT
+
+PHQ9_ITEM_1 = MEASURES["phq9"].items[0]
 
 
 def _run(lines, measure="phq9", country=None):
@@ -59,7 +62,7 @@ def test_all_zero_skips_the_difficulty_question():
 def test_invalid_input_is_asked_again():
     result, out, prompts = _run(["x", "4", "-1", "", "1.5", "10", "2"] + ["0"] * 8 + ["0"])
     assert result.answers[0] == 2
-    assert out.count("Please type one of 0, 1, 2, 3, or q to quit.") == 6
+    assert out.count("Please type one of 0, 1, 2, 3, or b to go back, or q to quit.") == 6
     assert len(prompts) == 7 + 8 + 1
 
 
@@ -341,7 +344,7 @@ def test_who5_flow_shows_percent_and_depression_screen_offer():
 def test_who5_high_score_makes_no_offer_and_rejects_bad_input():
     result, out, prompts = _run(["9", "6", "x", "5", "5", "5", "5", "5"], measure="who5")
     assert result.total == 25 and result.offer_full is None
-    assert out.count("Please type one of 0, 1, 2, 3, 4, 5, or q to quit.") == 3
+    assert out.count("Please type one of 0, 1, 2, 3, 4, 5, or b to go back, or q to quit.") == 3
     assert "WHO-5 result: 25 out of 25 (100 out of 100)" in out
     assert not any("PHQ-9 now" in p for p in prompts)
 
@@ -389,3 +392,76 @@ def test_who5_quit_during_follow_up_says_who5_can_still_be_saved():
     run_checkin_outcome("who5", read=lambda _p: next(feed), write=out.append, will_offer_save=True)
     text = "\n".join(out)
     assert "The PHQ-9 was not completed" in text and "Nothing was saved." not in text
+
+
+# --- going back with b (#45) ---
+
+
+def test_back_reasks_the_previous_item_and_uses_the_corrected_answer():
+    result, out, prompts = _run(["3", "b", "1"] + ["0"] * 8 + ["0"])
+    assert result.answers[0] == 1 and result.total == 1
+    assert out.count(PHQ9_ITEM_1) == 2  # the question is shown again
+    assert len(prompts) == 1 + 1 + 1 + 8 + 1
+
+
+def test_back_goes_one_question_at_a_time():
+    result, _, _ = _run(["1", "2", "3", "b", "b", "0", "0", "0"] + ["0"] * 6 + ["0"])
+    assert result.answers[:4] == (1, 0, 0, 0)
+
+
+def test_back_at_question_one_is_a_noop_with_a_note():
+    result, out, prompts = _run(["b", "B", "2"] + ["0"] * 8 + ["0"])
+    assert result.answers[0] == 2
+    assert out.count("This is the first question") == 2
+    assert out.count(PHQ9_ITEM_1) == 1  # only re-prompted, not re-printed
+    assert len(prompts) == 3 + 8 + 1
+
+
+def test_back_hint_is_shown_once_at_the_start():
+    _, out, _ = _run(["b", "0", "0"])
+    assert out.count("b to go back") == 1
+
+
+@pytest.mark.parametrize("measure,n", [("phq9", 9), ("gad7", 7), ("phq2", 2), ("who5", 5)])
+def test_back_works_for_every_measure(measure, n):
+    # answer 1 to the first n-1 items; b at the last item re-asks item n-1, which becomes 0
+    result, _, _ = _run(["1"] * (n - 1) + ["b", "0", "0"] + ["0"] * 3, measure=measure)
+    assert result.answers == (1,) * (n - 2) + (0, 0)
+
+
+def test_back_from_the_difficulty_question_returns_to_the_last_item():
+    result, _, _ = _run(["1"] * 9 + ["b", "0", "2"])
+    assert result.answers[8] == 0 and result.difficulty == 2
+
+
+def test_b_at_the_offer_prompt_is_just_invalid():
+    _, out, _ = _run(["3", "3", "b", "n"], measure="phq2")
+    assert "Please type y or n." in out
+
+
+def test_back_over_item_nine_keeps_the_crisis_text_and_the_final_answer_wins():
+    result, out, _ = _run(["0"] * 8 + ["2", "b", "0"])
+    assert result.answers[8] == 0 and not result.self_harm
+    assert out.count(crisis_message(None, closing=ITEM_CLOSING)) == 1
+    assert out.count(crisis_reminder(None)) == 1  # the earlier answer is still acknowledged
+    assert out.index(crisis_reminder(None)) > out.index("PHQ-9 result")
+
+
+def test_item_nine_zero_then_back_then_positive_triggers_crisis_and_result_text():
+    result, out, _ = _run(["1"] + ["0"] * 7 + ["0", "b", "1", "0"])
+    assert result.answers[8] == 1 and result.self_harm
+    assert out.count(crisis_message(None, closing=ITEM_CLOSING)) == 1
+    assert RESULT_CLOSING in out
+
+
+def test_quit_after_going_back_over_item_nine_still_shows_the_reminder():
+    result, out, _ = _run(["0"] * 8 + ["1", "b", "q"])
+    assert result is None
+    assert out.count(crisis_reminder(None)) == 1
+
+
+def test_outcome_marks_self_harm_seen_when_item_nine_was_corrected_to_zero():
+    feed = iter(["0"] * 8 + ["1", "b", "0"])
+    outcome = run_checkin_outcome(read=lambda _p: next(feed), write=lambda _s: None)
+    assert outcome.result is not None and not outcome.result.self_harm
+    assert outcome.self_harm_seen and not outcome.quit
