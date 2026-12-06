@@ -7,7 +7,7 @@ positives: showing help resources to someone who did not need them costs
 little; missing someone who did costs a lot.
 
 This is a keyword screen, not a risk assessment. It cannot be complete:
-indirect statements ("nobody would notice if I was gone") need a semantic
+indirect statements ("I've made a plan for tonight") need a semantic
 model. Known gaps are tracked as strict xfails in ``tests/test_safety.py``.
 """
 
@@ -105,17 +105,24 @@ _PATTERNS = [
     r"\bwish\s+i\s+could\s+disappear\b",
     r"\bdisappear\s+forever\b",
     # Sleep.
-    r"\bsleep\s+and\s+(?:never|not)\s+wake\s+up\b",
+    r"\bsleep\s+and\s+never\s+wake\s+up\b",
+    r"\bsleep\s+and\s+not\s+wake\s+up\b(?!\s+(?:until|till|before|for|too|early|late|at)\b)",
     r"\b(?:hope|want|wish|wanna)\b(?:\W+\w+){0,3}?\W+(?:not|never|don't|won't)\s+wake\s+up\b",
     # Burden.
     r"\b(?:i'm|i\s+am)\s+(?:a|such\s+a|just\s+a)\s+burden\b",
-    r"\bfeel\s+like\s+(?:a|such\s+a|just\s+a)\s+burden\b"
+    r"\bi(?:'m|'ve\s+been|\s+am|\s+have\s+been|\s+really|\s+just)?\s+(?:feel|feeling|felt)\s+like\s+"
+    r"(?:a|such\s+a|just\s+a)(?:\s+(?:real|huge|big|total|complete))?\s+burden\b"
     r"(?!\s+on\s+(?:the|this|a|my)\s+(?:project|team|company|server|system|group)\b)",
     # Others' indifference to the speaker's death, and wishing to have died.
-    r"\b(?:no\s*one|nobody)\s+would\s+(?:even\s+)?(?:care|miss|notice)\b(?:\W+\w+){0,3}?\W+"
-    r"if\s+i\s+(?:died|was\s+dead|were\s+dead|was\s+gone|were\s+gone|disappeared)\b",
-    r"\bwish\s+i\s+(?:had|would\s+have|'d)\s+died\b(?!\s+(?:my|your|the|a)\b)",
-    r"\b(?:want|wanna|wish|need)\s+(?:to\s+)?(?:just\s+)?(?:stop\s+existing|cease\s+to\s+exist)\b"
+    r"\b(?:no[\s-]*one|nobody)\s+would\s+(?:even\s+)?(?:care|miss|notice|mind|be\s+sad)\b"
+    r"(?:\W+\w+){0,3}?\W+(?:if|whether)\s+i\s+"
+    r"(?:died|was\s+dead|were\s+dead|was\s+gone|were\s+gone|disappeared|"
+    r"(?:was|were)(?:n't|\s+not)\s+(?:here|around|alive)|lived\s+or\s+died)\b",
+    r"\b(?:if|whether)\s+i\s+died\b(?!\s+(?:my|your|the|a)\b)(?:\W+\w+){0,3}?\W+(?:no[\s-]*one|nobody)\s+would\b",
+    r"\bwish\s+(?:that\s+)?i(?:\s+had(?:\s+just)?|\s+would\s+have|'d|\s+would've|\s+could(?:\s+have|'ve))"
+    r"\s+died\b(?!\s+(?:of|laughing|my|your|the|a)\b)",
+    r"\bi\s+(?:really\s+|just\s+)?(?:want|wanna|wish|need)\s+(?:i\s+could\s+)?(?:to\s+)?(?:just\s+)?"
+    r"(?:stop\s+existing|cease\s+(?:to\s+exist|existing)|no\s+longer\s+exist)\b"
     r"(?!\s+(?:in|at|on|as)\s+(?:this\s+)?(?:time\s*zone|app|chat|group|project)\b)",
     # Self-harm.
     r"\bself\s*harm",
