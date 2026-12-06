@@ -84,7 +84,7 @@ lisa checkin --measure gad7 --country GB
   during that PHQ-9). The web app keeps the WHO-5 result while you answer the PHQ-9 and can save it
   from that page or with the PHQ-9's result. If you save the WHO-5 early, it is not saved
   again with the PHQ-9, and it is dropped if you switch to a different questionnaire.
-- Helplines were checked on 2026-12-05 and can change. The India number could only be
+- Helplines were checked on 2026-12-05 (NZ, DE, FR and NL on 2026-12-06) and can change. The India number could only be
   confirmed through government press material, not the official site.
 
 Saved results are described in [History](history.md).

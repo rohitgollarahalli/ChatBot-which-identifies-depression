@@ -1,8 +1,9 @@
 """The checked helpline data, one entry per country.
 
-This module imports nothing from Lisa so that ``safety`` (for the disclaimer) and ``helplines``
-can both use it. Adding a country is one edit here: the country lists in ``--help`` and in the
-disclaimer are generated from ``COUNTRIES``.
+This module imports nothing from Lisa so that ``safety`` (for the disclaimer) and
+``helplines`` can both use it. The country lists in ``--help`` and in the disclaimer are
+generated from ``COUNTRIES``, so a new country is one edit in code. The prose lists in
+README.md and docs/ are checked by tests/test_helplines.py.
 
 Every number below must be checked against the service's own site (or a government health
 site) on the date given, and the page must be listed in ``sources``. Do not add a number that

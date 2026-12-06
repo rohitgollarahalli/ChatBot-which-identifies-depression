@@ -1,3 +1,5 @@
+import re
+
 import pytest
 
 from lisa_companion.helplines import (
@@ -144,4 +146,9 @@ def test_docs_name_every_country_code():
     for name in ("README.md", "docs/checkin.md"):
         text = (root / name).read_text(encoding="utf-8")
         for code in COUNTRIES:
-            assert f"{code}" in text, (name, code)
+            assert re.search(rf"\b{code}\b", text), (name, code)
+
+
+@pytest.mark.parametrize("code", list(COUNTRIES))
+def test_each_countrys_own_emergency_line_is_in_its_message(code):
+    assert COUNTRIES[code].emergency in crisis_message(code)

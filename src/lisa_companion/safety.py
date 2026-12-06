@@ -47,6 +47,8 @@ RESEARCH_NOTE = (
 
 
 def _or_list(items: list[str]) -> str:
+    if len(items) < 2:
+        return "".join(items)
     return f"{', '.join(items[:-1])} or {items[-1]}"
 
 
