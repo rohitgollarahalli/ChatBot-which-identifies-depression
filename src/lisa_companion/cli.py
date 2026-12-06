@@ -281,6 +281,27 @@ def build_parser() -> argparse.ArgumentParser:
         "--country", metavar="CC", help="Two-letter country code for the helplines reminder."
     )
 
+    remind = commands.add_parser(
+        "remind",
+        help="Opt-in local check-in reminder (shows what it would do unless --install).",
+        description="Prints a local reminder setup and changes nothing unless you pass "
+        "--install. It is one scheduled desktop notification from your own computer: no "
+        "network, no account, no background process of Lisa's. Turn it off with --off.",
+    )
+    remind.add_argument(
+        "--every",
+        default="2w",
+        metavar="1w|2w|4w",
+        help="1w weekly, 2w twice a month (default), 4w monthly.",
+    )
+    remind.add_argument(
+        "--platform",
+        choices=("linux", "macos", "windows"),
+        help="Preview the setup for another system. --install and --off only work for this one.",
+    )
+    remind.add_argument("--install", action="store_true", help="Install the reminder.")
+    remind.add_argument("--off", action="store_true", help="Remove the reminder.")
+
     web = commands.add_parser(
         "web",
         help="Run the local web app (needs: pip install 'lisa-companion[web]').",
@@ -533,6 +554,16 @@ def _breathe(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     )
 
 
+def _remind(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    from lisa_companion import remind
+
+    if args.install and args.off:
+        parser.error("--install and --off cannot be used together")
+    return remind.cmd_remind(
+        every=args.every, install=args.install, off=args.off, platform=args.platform
+    )
+
+
 def _history(args: argparse.Namespace) -> int:
     from lisa_companion import history
 
@@ -688,6 +719,8 @@ def main(argv: list[str] | None = None) -> int:
         return _report(args)
     if args.command == "breathe":
         return _breathe(args, parser)
+    if args.command == "remind":
+        return _remind(args, parser)
     if args.command == "history":
         return _history(args)
     if args.command == "safety-plan":

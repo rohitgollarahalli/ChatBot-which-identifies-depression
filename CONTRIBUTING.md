@@ -45,6 +45,7 @@ Code lives in `src/lisa_companion/`:
 - `safety.py`, `helplines.py`: the crisis screen and the country helplines
 - `vault.py`, `history.py`, `safety_plan.py`, `report.py`: the encrypted history, safety plan and report
 - `breathe.py`: breathing and grounding exercises
+- `remind.py`: the opt-in check-in reminder (`lisa remind`)
 - `research/`: corpora, preprocessing, classifier, saved models
 - `web/`: the local Streamlit app
 - `storage.py` and `cli.py`: transcript saving and the `lisa` command
