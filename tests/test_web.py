@@ -1,5 +1,7 @@
 """The Streamlit app, driven with Streamlit's own test harness (no browser, no network)."""
 
+import inspect
+
 import pytest
 
 pytest.importorskip("streamlit", reason="the web app needs the optional 'web' extra")
@@ -733,6 +735,100 @@ def test_idle_lock_also_applies_on_other_pages(fast_kdf, isolated_data_dir):
     assert "vault" not in at.session_state
 
 
+def _can_tick(at):
+    return (
+        hasattr(at, "_fragment_storage") and "fragment_id" in inspect.signature(at._run).parameters
+    )
+
+
+def idle_tick(at):
+    """What the browser does every few seconds while the history is unlocked: rerun the
+    idle-watch fragment only, with no user interaction. AppTest has no timers, so this uses its
+    private fragment store: tied to the Streamlit version in requirements-dev."""
+    if "fragment_id" not in inspect.signature(at._run).parameters:
+        pytest.skip("this Streamlit's AppTest cannot rerun a single fragment")
+    ids = list(at._fragment_storage._fragments)
+    assert len(ids) == 1, "exactly one idle-watch fragment while the history is unlocked"
+    at._run(fragment_id=ids[0])
+    assert not at.exception
+    return at
+
+
+def test_idle_watch_only_runs_while_the_history_is_unlocked(fast_kdf, isolated_data_dir):
+    make_history(fast_kdf, isolated_data_dir)
+    at = start("History")
+    if not _can_tick(at):
+        pytest.skip("needs AppTest fragment support")
+    assert not at._fragment_storage._fragments
+    unlock(at)
+    assert len(at._fragment_storage._fragments) == 1
+
+
+def test_history_locks_with_no_interaction_at_all(fast_kdf, isolated_data_dir):
+    make_history(fast_kdf, isolated_data_dir)
+    at = start("History")
+    unlock(at)
+    assert at.dataframe
+    CLOCK[0] += 601  # no click, no typing: only the timer fires
+    idle_tick(at)
+    assert "vault" not in at.session_state
+    assert not at.dataframe
+    assert not any(b.label == "Lock" for b in at.button)
+    assert any(b.label == "Unlock" for b in at.button)
+    assert any("locked" in i.value and "10 minutes" in i.value for i in [*at.info, *at.warning])
+    assert not at._fragment_storage._fragments  # nothing left running
+
+
+def test_idle_tick_before_the_timeout_keeps_it_open(fast_kdf, isolated_data_dir):
+    make_history(fast_kdf, isolated_data_dir)
+    at = start("History")
+    unlock(at)
+    CLOCK[0] += 599
+    idle_tick(at)
+    assert "vault" in at.session_state and at.dataframe
+
+
+def test_idle_ticks_do_not_count_as_activity(fast_kdf, isolated_data_dir):
+    make_history(fast_kdf, isolated_data_dir)
+    at = start("History")
+    unlock(at)
+    for _ in range(5):  # five ticks of 100 s: 500 s idle, still open
+        CLOCK[0] += 100
+        idle_tick(at)
+    assert "vault" in at.session_state
+    CLOCK[0] += 101  # 601 s since the last interaction, even though ticks kept coming
+    idle_tick(at)
+    assert "vault" not in at.session_state
+
+
+def test_idle_lock_keeps_the_chat_and_other_state(fast_kdf, isolated_data_dir):
+    make_history(fast_kdf, isolated_data_dir)
+    at = start("Chat")
+    at.chat_input[0].set_value("hello there").run()
+    messages = list(at.session_state.messages)
+    assert messages
+    at.sidebar.radio(key="page").set_value("History").run()
+    unlock(at)
+    CLOCK[0] += 601
+    idle_tick(at)
+    assert "vault" not in at.session_state
+    assert list(at.session_state.messages) == messages
+    assert at.sidebar.radio(key="page").value == "History"
+
+
+def test_idle_lock_on_another_page_hides_nothing_it_should_keep(fast_kdf, isolated_data_dir):
+    make_history(fast_kdf, isolated_data_dir)
+    at = start("History")
+    unlock(at)
+    at.sidebar.radio(key="page").set_value("Chat").run()
+    if not _can_tick(at):
+        pytest.skip("needs AppTest fragment support")
+    assert len(at._fragment_storage._fragments) == 1  # still watching on every page
+    CLOCK[0] += 601
+    idle_tick(at)
+    assert "vault" not in at.session_state
+
+
 def _who5_low(at):
     at.radio(key="measure").set_value("who5").run()
     for n in range(1, 6):
@@ -989,3 +1085,36 @@ def test_the_flag_is_per_questionnaire_so_gad7_gets_no_reminder():
     button(at, "Change my answers").click().run()
     at.radio(key="measure").set_value("phq9").run()
     assert len(crisis_boxes(at)) == 1  # PHQ-9 still remembers
+
+
+def test_idle_watch_is_set_to_tick_every_few_seconds():
+    assert 0 < guard.IDLE_CHECK_SECONDS <= 30
+    source = app_path().read_text()
+    assert "@st.fragment(run_every=guard.IDLE_CHECK_SECONDS)" in source
+
+
+def test_lock_notice_shows_on_the_page_the_user_is_on(fast_kdf, isolated_data_dir):
+    make_history(fast_kdf, isolated_data_dir)
+    at = start("History")
+    unlock(at)
+    at.sidebar.radio(key="page").set_value("Chat").run()
+    CLOCK[0] += 601
+    idle_tick(at)
+    assert any("locked" in i.value and "10 minutes" in i.value for i in at.info)
+
+
+def test_watcher_stops_when_the_key_goes_away_another_way(fast_kdf, isolated_data_dir):
+    make_history(fast_kdf, isolated_data_dir)
+    at = start("History")
+    unlock(at)
+    del at.session_state["vault"]
+    idle_tick(at)
+    assert not at._fragment_storage._fragments
+
+
+def test_real_clock_rises_with_and_without_boottime(monkeypatch):
+    monkeypatch.undo()  # the autouse fake clock off
+    first = guard.now()
+    assert guard.now() >= first
+    monkeypatch.delattr("time.CLOCK_BOOTTIME", raising=False)
+    assert isinstance(guard.now(), float)

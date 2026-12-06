@@ -37,6 +37,14 @@ lisa web --port 8600 --country GB --engine ollama
   the open session only ("Lock" forgets it, and it locks itself after 10 minutes without
   activity), shows a table, a chart per measure and the trend, and deletes the file after you
   type `DELETE` and prove you have the passphrase (unlocked history, or type it).
+- **Idle lock:** the open page checks the clock every 15 seconds, so an untouched tab
+  locks too, within about 10 minutes and 15 seconds (a browser may slow the timer of a
+  hidden tab, so it can take a little longer). Clicking or sending something restarts the
+  clock; typing a draft you have not sent does not, because the server cannot see it.
+  Locking hides the records and forgets the key; the chat, check-in answers and the page
+  you are on stay as they are. If the tab is closed the timer cannot run; the key lives only in the server's memory for
+  that session. While the computer sleeps nothing runs; on Linux that time counts as idle,
+  so the first check after waking locks, on other systems it may not be counted.
 - **Only reachable as this computer:** besides listening on `127.0.0.1` only, the app checks
   the request's Host header and shows nothing but a short "open it at
   http://127.0.0.1:PORT" note (and the helplines) unless the page was opened as

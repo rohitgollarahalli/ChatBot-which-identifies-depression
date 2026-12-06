@@ -576,9 +576,6 @@ def history_page(country: str) -> None:
     if message is not None:
         show = {"success": st.success, "info": st.info}.get(message[0], st.error)
         show(plain(message[1]))
-    notice = state.pop("lock_notice", None)
-    if notice:
-        st.info(notice)
     try:
         exists = vault.Vault.exists()
     except vault.VaultError as exc:
@@ -641,19 +638,36 @@ def _refuse(settings: Settings) -> None:
     st.text("\n".join(helpline_lines(_initial_country(settings))))
 
 
-def _auto_lock() -> None:
-    """Forget the unlocked history after ``guard.IDLE_LOCK_SECONDS`` without interaction.
-    Every script run is an interaction."""
+def _lock_if_idle() -> bool:
+    """Forget the unlocked history once ``guard.IDLE_LOCK_SECONDS`` have passed since the
+    last interaction. True when it just locked. Does not touch the activity clock."""
     state = st.session_state
-    current = guard.now()
     last = state.get("last_active")
-    if state.get("vault") is not None and last is not None and guard.is_idle(last, current):
-        state.pop("vault")
-        state.lock_notice = (
-            f"Your history was locked after {guard.IDLE_LOCK_SECONDS // 60} minutes "
-            "without activity. Enter your passphrase to open it again."
-        )
-    state.last_active = current
+    if state.get("vault") is None or last is None or not guard.is_idle(last, guard.now()):
+        return False
+    state.pop("vault")
+    state.lock_notice = (
+        f"Your history was locked after {guard.IDLE_LOCK_SECONDS // 60} minutes "
+        "without activity. Enter your passphrase to open it again."
+    )
+    return True
+
+
+def _auto_lock() -> None:
+    """Every full script run is an interaction (the user clicked or typed something), so it
+    first applies a pending lock, then restarts the clock."""
+    _lock_if_idle()
+    st.session_state.last_active = guard.now()
+
+
+@st.fragment(run_every=guard.IDLE_CHECK_SECONDS)
+def _idle_watch() -> None:
+    """Runs in the browser's timer with no user interaction, only while the history is
+    unlocked. Fragment reruns are not interactions, so they never restart the clock. When
+    the time is up the whole app reruns so the decrypted records leave the page; the chat
+    and check-in answers are kept in the session, so nothing else is lost."""
+    if _lock_if_idle() or st.session_state.get("vault") is None:
+        st.rerun()  # also when the key went away some other way: this watcher is then not needed
 
 
 def main() -> None:
@@ -663,8 +677,13 @@ def main() -> None:
         _refuse(settings)
         return
     _auto_lock()
+    if st.session_state.get("vault") is not None:
+        _idle_watch()
     page, country = sidebar(settings)
     st.title("Lisa")
+    notice = st.session_state.pop("lock_notice", None)
+    if notice:
+        st.info(notice)  # on every page: the lock can fire while the user is on another one
     if page == "Chat":
         chat_page(settings, country)
     elif page == "Check-in":

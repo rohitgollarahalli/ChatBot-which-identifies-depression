@@ -11,6 +11,7 @@ from __future__ import annotations
 import time
 
 IDLE_LOCK_SECONDS = 600  # 10 minutes without interaction forgets the unlocked history
+IDLE_CHECK_SECONDS = 15  # how often the open page checks the clock
 _LOCAL_NAMES = ("127.0.0.1", "localhost", "[::1]")
 
 
@@ -32,7 +33,10 @@ def request_host() -> str | None:
 
 
 def now() -> float:
-    return time.monotonic()
+    """Seconds on a clock that keeps counting while the computer sleeps where the system
+    offers one (Linux), so a long sleep counts as idle time; elsewhere the monotonic clock."""
+    boot = getattr(time, "CLOCK_BOOTTIME", None)
+    return time.clock_gettime(boot) if boot is not None else time.monotonic()
 
 
 def is_idle(last_active: float, current: float) -> bool:
