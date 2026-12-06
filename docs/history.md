@@ -30,7 +30,7 @@ lisa report --out summary.md --country GB     # Markdown; helplines for a countr
 appointment: the dated scores for each of the PHQ-9, GAD-7 and PHQ-2 with their severity
 band, the trend when there are two or more results, and the same band ranges Lisa uses
 everywhere else. If PHQ-9 item 9 (thoughts of being better off dead or of hurting yourself)
-was ever answered above 0, that is listed first, with helplines. The page says plainly that
+was ever answered above 0, that is listed first, with helplines. This looks at every saved result, so `--since` never hides it; older ones are marked "before this period", and the page says how many earlier results were left out. The page says plainly that
 it is a screening result, not a diagnosis.
 
 - Nothing is written unless you pass `--out FILE`. A `.html` name makes the web page,
@@ -38,5 +38,5 @@ it is a screening result, not a diagnosis.
   images or links, so it opens offline and prints cleanly.
 - **The written file is NOT encrypted.** Lisa warns you each time. Keep it private and
   delete it when you are done.
-- An existing file is never replaced unless you add `--force`.
+- An existing file is never replaced unless you add `--force`. Lisa will not write inside its own history folder.
 - No network is used.

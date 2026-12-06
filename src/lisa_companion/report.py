@@ -14,7 +14,7 @@ import os
 import re
 import secrets
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -56,7 +56,8 @@ class Row:
 @dataclass(frozen=True)
 class Flag:
     day: str
-    answer: str | None  # the option the person chose, when it can be looked up
+    answer: str | None = None  # the option the person chose, when it can be looked up
+    before: bool = False  # older than --since, so not among the rows shown
 
 
 @dataclass
@@ -82,6 +83,7 @@ class Report:
     country: str | None
     generated: date
     empty: bool
+    hidden: int = 0  # results older than --since, left out of the tables
 
 
 def parse_since(raw: str) -> date:
@@ -98,49 +100,74 @@ def _day(timestamp: str) -> date | None:
         return None
 
 
+def _today() -> date:
+    return datetime.now(timezone.utc).date()
+
+
+def _answer_label(q: Any, r: dict[str, Any]) -> str | None:
+    item = q.self_harm_item
+    if item is None or item >= len(r["answers"]):
+        return None
+    value = r["answers"][item]
+    return q.options[value] if 0 <= value < len(q.options) else None
+
+
+def _flagged(q: Any, r: dict[str, Any]) -> bool:
+    """The stored flag, or the item 9 answer itself, whichever says yes."""
+    item = q.self_harm_item
+    answered = item is not None and item < len(r["answers"]) and r["answers"][item] > 0
+    return bool(r["self_harm"]) or answered
+
+
 def build(
     records: list[dict[str, Any]],
     since: date | None = None,
     country: str | None = None,
     today: date | None = None,
 ) -> Report:
-    chosen = []
-    for r in records:
-        moment = _day(r["timestamp"])
-        if since is not None and moment is not None and moment < since:
-            continue
-        chosen.append((moment.isoformat() if moment else r["timestamp"], r))
-    sections: list[Section] = []
+    chosen: list[tuple[str, dict[str, Any]]] = []
     flags: list[Flag] = []
+    hidden = 0
+    for r in records:
+        q = MEASURES.get(r["measure"])
+        moment = _day(r["timestamp"])
+        label = moment.isoformat() if moment else r["timestamp"]
+        outside = since is not None and (moment is None or moment < since)
+        if q is not None and _flagged(q, r):
+            # Flags look at every result: a date filter must not hide them.
+            flags.append(Flag(label, _answer_label(q, r), before=outside))
+        if outside:
+            hidden += 1
+        else:
+            chosen.append((label, r))
+    sections: list[Section] = []
     for measure_id, q in MEASURES.items():
         section = Section(measure_id, q.name)
         for day, r in chosen:
             if r["measure"] != measure_id:
                 continue
-            label = None
-            if r["difficulty"] is not None and 0 <= r["difficulty"] < len(q.difficulty_options):
-                label = q.difficulty_options[r["difficulty"]]
-            section.rows.append(Row(day, r["total"], q.max_total, r["band"], label))
-            if r["self_harm"]:
-                answer = None
-                item = q.self_harm_item
-                if item is not None and item < len(r["answers"]):
-                    value = r["answers"][item]
-                    if 0 <= value < len(q.options):
-                        answer = q.options[value]
-                flags.append(Flag(day, answer))
+            level = r["difficulty"]
+            diff = (
+                q.difficulty_options[level]
+                if level is not None and 0 <= level < len(q.difficulty_options)
+                else None
+            )
+            section.rows.append(Row(day, r["total"], q.max_total, r["band"], diff))
         if section.rows:
             sections.append(section)
-    days = sorted(day for day, _ in chosen)
+    days = sorted(
+        d for r in records if (d := _day(r["timestamp"])) and (since is None or d >= since)
+    )
     return Report(
         sections=sections,
         flags=flags,
         since=since,
-        first_day=days[0] if days else None,
-        last_day=days[-1] if days else None,
+        first_day=days[0].isoformat() if days else None,
+        last_day=days[-1].isoformat() if days else None,
         country=country,
-        generated=today or date.today(),
-        empty=not chosen,
+        generated=today or _today(),
+        empty=not sections,
+        hidden=hidden,
     )
 
 
@@ -151,12 +178,23 @@ def _flag_item() -> str:
 
 
 def _flag_lines(report: Report) -> list[str]:
-    days = ", ".join(f.day + (f" (answer: {f.answer})" if f.answer else "") for f in report.flags)
+    def one(f: Flag) -> str:
+        text = f.day + (" (before this period)" if f.before else "")
+        return text + (f" (answer: {f.answer})" if f.answer else "")
+
+    days = ", ".join(one(f) for f in report.flags)
     return [
         f'PHQ-9 item 9 ("{_flag_item()}") was answered above 0 on: {days}.',
         "This does not mean a diagnosis. It does mean this is worth telling a health "
         "professional about, soon.",
     ]
+
+
+def _hidden_line(report: Report) -> str | None:
+    n = report.hidden
+    if not n:
+        return None
+    return f"{n} earlier result{'s' if n != 1 else ''} not shown (before {report.since})."
 
 
 def _period(report: Report) -> str:
@@ -192,6 +230,8 @@ def render_markdown(report: Report) -> str:
         out.append("")
     if report.empty:
         out += ["No saved results" + (" in this period." if report.since else "."), ""]
+    if (line := _hidden_line(report)) is not None:
+        out += [_md(line), ""]
     for s in report.sections:
         out += [f"## {_md(s.name)} results", ""]
         if s.trend:
@@ -199,7 +239,7 @@ def render_markdown(report: Report) -> str:
         out += ["| Date | Score | Band | Difficulty these problems cause |", "|---|---|---|---|"]
         for r in s.rows:
             score = f"{r.total} / {r.max_total}" if r.max_total else str(r.total)
-            out.append(f"| {r.day} | {score} | {_md(r.band)} | {_md(r.difficulty or '-')} |")
+            out.append(f"| {_md(r.day)} | {score} | {_md(r.band)} | {_md(r.difficulty or '-')} |")
         out.append("")
     out += ["## Severity bands used", ""]
     for name, bands in _band_rows():
@@ -253,6 +293,8 @@ def render_html(report: Report) -> str:
         out.append("</div>")
     if report.empty:
         out.append("<p>No saved results" + (" in this period." if report.since else ".") + "</p>")
+    if (line := _hidden_line(report)) is not None:
+        out.append(f"<p>{_h(line)}</p>")
     for s in report.sections:
         out.append(f"<h2>{_h(s.name)} results</h2>")
         if s.trend:
@@ -303,9 +345,18 @@ def _write_file(out: Path, data: bytes, force: bool) -> None:
     try:
         vault._write_new_file(tmp, data)
         os.replace(tmp, out)
-    except OSError as exc:
-        tmp.unlink(missing_ok=True)
-        raise VaultError(f"cannot write {out}: {vault._why(exc)}") from None
+    except BaseException as exc:
+        tmp.unlink(missing_ok=True)  # never leave a plaintext copy behind, even on Ctrl-C
+        if isinstance(exc, OSError):
+            raise VaultError(f"cannot write {out}: {vault._why(exc)}") from None
+        raise
+
+
+def _inside(path: Path, folder: Path) -> bool:
+    """Whether ``path`` (after following links) is the history folder or in it."""
+    target = Path(os.path.realpath(path))
+    root = Path(os.path.realpath(folder))
+    return target == root or root in target.parents
 
 
 def cmd_report(
@@ -321,12 +372,20 @@ def cmd_report(
     getpass = getpass or history._default_getpass
     if fmt is None:
         fmt = "html" if out is not None and out.suffix.lower() in (".html", ".htm") else "md"
+    if out is not None and str(out) == "-":
+        _err("--out needs a file name, not standard output; leave --out off to print on screen")
+        return 1
     if out is not None and not force and os.path.lexists(out):
         _err(f"{out} already exists; choose a new file name or use --force")
         return 1
     try:
+        if out is not None and _inside(out, directory or vault.default_data_dir()):
+            _err(f"{out} is in your history folder; choose a file somewhere else")
+            return 1
         if not Vault.exists(directory):
             write("No saved history yet. Use `lisa checkin --save` to start one.")
+            if out is not None:
+                write("No file was written.")
             return 0
         opened = _unlock(getpass, write, directory)
         if opened is None:

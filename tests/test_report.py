@@ -2,7 +2,7 @@ import os
 import socket
 import stat
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 import pytest
 
@@ -92,15 +92,92 @@ def test_severity_bands_come_from_the_screening_code(seeded, monkeypatch, capsys
         assert q.name in out
 
 
-def test_item_9_flag(fast_kdf, isolated_data_dir, monkeypatch, capsys):
-    _seed(PHQ9, [0] * 8 + [2], _at(3))
+@pytest.mark.parametrize("answer", [1, 2, 3])
+def test_item_9_flag(answer, fast_kdf, isolated_data_dir, monkeypatch, capsys):
+    _seed(PHQ9, [0] * 8 + [answer], _at(3))
     _pass(monkeypatch, PASS)
     assert cli.main(["report", "--country", "gb"]) == 0
     out = capsys.readouterr().out
     assert "item 9" in out.lower() and "2026-11-03" in out
     assert "Thoughts that you would be better off dead" in out
     assert "116 123" in out
+    assert PHQ9.options[answer] in out
     assert out.index("item 9") < out.index("PHQ-9 results")  # flag comes first
+
+
+def _rec(**over):
+    base = {
+        "measure": "phq9",
+        "timestamp": "2026-11-01T09:00:00+00:00",
+        "answers": [0] * 9,
+        "total": 0,
+        "band": "Minimal",
+        "self_harm": False,
+        "difficulty": None,
+    }
+    return {**base, **over}
+
+
+def test_flag_is_derived_from_the_answer_even_if_the_stored_flag_is_false():
+    rec = _rec(answers=[0] * 8 + [1], total=1, self_harm=False)
+    assert report.build([rec]).flags
+
+
+def test_since_does_not_hide_an_earlier_item_9_flag(
+    fast_kdf, isolated_data_dir, monkeypatch, capsys
+):
+    _seed(PHQ9, [0] * 8 + [2], _at(1))  # 2026-11-01, flagged
+    _seed(PHQ9, [1] * 8 + [0], _at(15))
+    _pass(monkeypatch, PASS)
+    assert cli.main(["report", "--since", "2026-11-02"]) == 0
+    out = capsys.readouterr().out
+    assert "item 9" in out and "2026-11-01" in out and "before this period" in out
+    assert out.index("item 9") < out.index("PHQ-9 results")
+    assert "1 earlier result not shown" in out
+    assert "8 / 27" in out
+
+
+def test_earlier_results_count_is_plural_and_absent_without_since(seeded, monkeypatch, capsys):
+    _pass(monkeypatch, PASS)
+    cli.main(["report", "--since", "2026-11-14"])
+    assert "3 earlier results not shown" in capsys.readouterr().out
+    _pass(monkeypatch, PASS)
+    cli.main(["report"])
+    assert "earlier result" not in capsys.readouterr().out
+
+
+def test_generated_date_is_utc_not_local(monkeypatch):
+    from datetime import timedelta
+
+    class Fake(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            # 23:30 on 5 Dec at UTC-5 is already 6 Dec in UTC
+            return datetime(2026, 12, 5, 23, 30, tzinfo=timezone(timedelta(hours=-5))).astimezone(
+                tz
+            )
+
+    monkeypatch.setattr(report, "datetime", Fake)
+    assert report.build([]).generated.isoformat() == "2026-12-06"
+
+
+def test_unparsable_timestamps_are_dropped_by_since_and_escaped():
+    rec = _rec(timestamp="not|a date")
+    assert report.build([rec], since=date(2026, 1, 1)).empty
+    shown = report.build([rec])
+    assert shown.first_day is None
+    assert "not\\|a date" in report.render_markdown(shown)
+
+
+def test_unknown_measure_only_shows_no_results_line():
+    page = report.render_markdown(report.build([_rec(measure="zzz")]))
+    assert "No saved results" in page
+    assert "<html" not in page
+
+
+def test_quotes_and_newlines_are_escaped_in_html():
+    page = report.render_html(report.build([_rec(band='a"b\n<b onload="x">c')]))
+    assert "<b onload" not in page and "&quot;" in page and "&lt;b onload" in page
 
 
 def test_no_flag_when_item_9_is_zero(seeded, monkeypatch, capsys):
@@ -262,3 +339,63 @@ def test_report_help_does_not_load_sklearn():
         "assert 'sklearn' not in sys.modules"
     )
     assert subprocess.run([sys.executable, "-c", code], capture_output=True).returncode == 0
+
+
+def test_out_may_not_be_the_vault_file_or_inside_the_data_dir(
+    seeded, isolated_data_dir, monkeypatch, capsys
+):
+    vault_file = next(p for p in isolated_data_dir.iterdir() if p.is_file())
+    before = vault_file.read_bytes()
+    for target in (vault_file, isolated_data_dir / "mine.md"):
+        _pass(monkeypatch, PASS)
+        assert cli.main(["report", "--out", str(target), "--force"]) == 1
+        assert "history folder" in capsys.readouterr().err
+    assert vault_file.read_bytes() == before
+    assert not (isolated_data_dir / "mine.md").exists()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks")
+def test_out_symlink_to_the_vault_is_refused(
+    seeded, isolated_data_dir, monkeypatch, capsys, tmp_path
+):
+    vault_file = next(p for p in isolated_data_dir.iterdir() if p.is_file())
+    link = tmp_path / "r.md"
+    os.symlink(vault_file, link)
+    _pass(monkeypatch, PASS)
+    assert cli.main(["report", "--out", str(link), "--force"]) == 1
+    assert "history folder" in capsys.readouterr().err
+
+
+def test_out_dash_is_refused(seeded, monkeypatch, capsys):
+    _pass(monkeypatch, PASS)
+    assert cli.main(["report", "--out", "-"]) == 1
+    assert "not standard output" in capsys.readouterr().err
+
+
+def test_no_history_with_out_says_no_file_was_written(capsys, tmp_path):
+    assert cli.main(["report", "--out", str(tmp_path / "r.md")]) == 0
+    assert "No file was written" in capsys.readouterr().out
+
+
+def test_no_temp_file_left_behind(seeded, monkeypatch, capsys, tmp_path):
+    out = tmp_path / "r.md"
+    out.write_text("old")
+    _pass(monkeypatch, PASS)
+    cli.main(["report", "--out", str(out), "--force"])
+    _pass(monkeypatch, PASS)
+    cli.main(["report", "--out", str(tmp_path), "--force"])
+    assert list(tmp_path.glob("*.tmp")) == [] and list(tmp_path.glob(".*.tmp")) == []
+
+
+def test_interrupt_while_writing_leaves_no_temp_file(seeded, monkeypatch, tmp_path):
+    out = tmp_path / "r.md"
+    out.write_text("old")
+
+    def interrupted(src, dst):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(os, "replace", interrupted)
+    _pass(monkeypatch, PASS)
+    assert cli.main(["report", "--out", str(out), "--force"]) == 1
+    assert out.read_text() == "old"
+    assert list(tmp_path.glob(".*.tmp")) == []
