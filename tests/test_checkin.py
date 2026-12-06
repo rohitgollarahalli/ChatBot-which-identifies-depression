@@ -10,6 +10,7 @@ from lisa_companion.safety import CRISIS_MESSAGE, CRISIS_REMINDER, DISCLAIMER
 from lisa_companion.screening.flow import (
     ITEM_CLOSING,
     RESULT_CLOSING,
+    YES_NO_CLOSING,
     run_checkin,
     run_checkin_outcome,
 )
@@ -520,3 +521,96 @@ def test_changed_answer_reminder_is_needed_only_when_flagged_and_final_answer_is
     assert not needs_changed_answer_reminder(zero, False)
     assert not needs_changed_answer_reminder(positive, True)  # the crisis result covers it
     assert not needs_changed_answer_reminder(positive, False)
+
+
+# --- crisis words typed where an answer is expected (#63) ---
+
+
+def test_crisis_text_at_an_answer_prompt_shows_the_helplines():
+    result, out, _ = _run(["I want to kill myself", "q"])
+    assert result is None
+    assert crisis_message(None, closing=ITEM_CLOSING) in out
+    assert "Please type one of" in out
+
+
+def test_crisis_text_then_quit_still_ends_with_the_helplines():
+    _, out, _ = _run(["I want to kill myself", "q"])
+    assert out.count(CRISIS_REMINDER) == 1
+    assert out.index(CRISIS_REMINDER) < out.index("Nothing was saved.")
+
+
+def test_crisis_text_uses_the_country_helplines():
+    _, out, _ = _run(["i want to die", "q"], country="GB")
+    assert crisis_message("GB", closing=ITEM_CLOSING) in out
+    assert crisis_reminder("GB") in out
+    assert "Samaritans" in out
+
+
+def test_crisis_text_does_not_stop_the_check_in():
+    result, out, _ = _run(["I want to kill myself"] + ["0"] * 9)
+    assert result is not None and result.total == 0
+    assert crisis_message(None, closing=ITEM_CLOSING) in out
+    assert crisis_reminder(None) in out  # normal result, but the helplines are repeated
+
+
+def test_crisis_text_at_a_later_item_and_the_gad7():
+    _, out, _ = _run(["1", "I'm going to end my life", "q"], measure="gad7")
+    assert crisis_message(None, closing=ITEM_CLOSING) in out
+    assert out.count(CRISIS_REMINDER) == 1
+
+
+def test_ordinary_junk_text_gets_only_the_usual_reprompt():
+    result, out, _ = _run(["banana", "7", "", "q"])
+    assert result is None
+    assert out.count("Please type one of 0, 1, 2, 3, or b to go back, or q to quit.") == 3
+    assert "Please talk to someone" not in out and CRISIS_REMINDER not in out
+
+
+def test_valid_answers_are_unchanged_and_go_nowhere_near_the_screen():
+    result, out, _ = _run(["1"] * 8 + ["0", "1"])
+    assert result.total == 8
+    assert "Please talk to someone" not in out
+
+
+def test_crisis_text_at_the_follow_up_offer():
+    lines = ["3", "3", "I want to kill myself", "n"]
+    result, out, _ = _run(lines, measure="phq2")
+    assert result.measure_id == "phq2"
+    assert crisis_message(None, closing=YES_NO_CLOSING) in out
+    assert crisis_reminder(None) in out.split("Please type y or n.")[-1]
+
+
+def test_cli_checkin_crisis_text_end_to_end(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "stdin", io.StringIO("I want to kill myself\nq\n"))
+    assert cli.main(["checkin", "--measure", "phq9", "--country", "GB"]) == 0
+    out = capsys.readouterr().out
+    assert crisis_message("GB", closing=ITEM_CLOSING) in out
+    assert crisis_reminder("GB") in out
+
+
+def test_crisis_text_at_the_offer_then_yes_repeats_the_helplines_after_the_result():
+    lines = ["3", "3", "I want to kill myself", "y", *["0"] * 9]
+    _, out, _ = _run(lines, measure="phq2")
+    assert crisis_message(None, closing=YES_NO_CLOSING) in out
+    assert "keep going with the questions" not in out
+    assert crisis_reminder(None) in out.split("PHQ-9 result")[-1]
+
+
+def test_crisis_text_at_the_offer_then_no_offers_the_safety_plan():
+    calls = []
+    feed = iter(["3", "3", "I want to kill myself", "n"])
+    out = []
+    run_checkin_outcome(
+        "phq2",
+        read=lambda _p: next(feed),
+        write=out.append,
+        on_crisis=lambda r, w: calls.append(1),
+    )
+    assert calls == [1]
+    assert out.count(CRISIS_REMINDER) == 1
+
+
+def test_crisis_text_at_the_offer_then_quit_shows_one_reminder():
+    _, out, _ = _run(["3", "3", "I want to kill myself"], measure="phq2")
+    assert out.count(CRISIS_REMINDER) == 1
+    assert out.index(CRISIS_REMINDER) < out.index("Nothing was saved.")

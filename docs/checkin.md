@@ -20,6 +20,12 @@ lisa checkin --measure gad7 --country GB
   your results, whatever the total, and the results then ask you to talk to someone
   today instead of giving the usual band advice. If you leave after such an answer, a
   short helpline reminder is shown before the exit.
+- **Typed words instead of a number?** If what you type at a question looks like crisis
+  language (for example "I want to kill myself"), the same crisis message as in the chat is
+  shown, with the helplines for your `--country`, and the question is asked again so you can
+  carry on or type `q`. Leaving after that also shows the short helpline reminder. Other
+  text just gets the usual "please type one of" line. The web app only offers choices, so
+  there is nothing to type there.
 - **Typed a wrong answer? Type `b` to go back one question** and answer it again (it also
   works from the "how difficult" question back to question 9, in every measure). At the
   first question `b` just says there is nothing to go back to. The final score uses your

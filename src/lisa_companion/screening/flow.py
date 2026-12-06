@@ -35,6 +35,7 @@ NOTHING_SAVED = "Nothing was saved."
 
 
 # The crisis message's last line differs here: the chat's "keep typing" does not fit.
+YES_NO_CLOSING = "You can answer y or n below, or type q to skip it."
 ITEM_CLOSING = "You can keep going with the questions, or stop at any time by typing q."
 RESULT_CLOSING = "Please reach out to one of them first."
 
@@ -66,7 +67,8 @@ class Outcome:
     results: tuple[Result, ...]
     quit: bool
     save_after_quit: bool = False
-    self_harm_seen: bool = False  # a self-harm answer above zero was given at any point
+    # a self-harm answer above zero was given, or crisis words were typed at a prompt
+    self_harm_seen: bool = False
 
     @property
     def result(self) -> Result | None:
@@ -93,9 +95,11 @@ def _ask(
     read: Callable[[str], str],
     write: Callable[[str], None],
     first: bool = False,
+    on_text: Callable[[str], None] | None = None,
 ) -> int:
     """Ask one question. Returns the answer, or ``_BACK`` if the user typed ``b`` (on the first
-    question there is nowhere to go, so it says so and asks again)."""
+    question there is nowhere to go, so it says so and asks again). Any other text goes to
+    ``on_text`` (the crisis screen) before the usual "please type one of" line."""
     valid = ", ".join(str(n) for n in range(top + 1))
     while True:
         try:
@@ -112,12 +116,25 @@ def _ask(
             return _BACK
         if len(raw) == 1 and raw in "0123456789"[: top + 1]:
             return int(raw)
+        if on_text is not None:
+            on_text(raw)
         write(f"Please type one of {valid}, or b to go back, or q to quit.")
 
 
 def _show_options(options: tuple[str, ...], write: Callable[[str], None]) -> None:
     for value, label in enumerate(options):
         write(f"    {value} = {label}")
+
+
+def _screen_text(
+    raw: str, country: str | None, write: Callable[[str], None], closing: str = ITEM_CLOSING
+) -> bool:
+    """Run text typed where an answer was expected through the chat's crisis screen. On a
+    match, show the same crisis message (country helplines) and return True."""
+    if not needs_crisis_reply(raw):
+        return False
+    write("\n" + crisis_message(country, closing=closing) + "\n")
+    return True
 
 
 def _ask_questionnaire(
@@ -135,6 +152,12 @@ def _ask_questionnaire(
     answers: list[int] = []  # answers[i] is item i+1; its length is the question being asked
     difficulty: int | None = None
     flagged = False
+
+    def on_text(raw: str) -> None:
+        nonlocal flagged
+        if _screen_text(raw, country, write):
+            flagged = True
+
     try:
         while True:
             step = len(answers)
@@ -148,7 +171,9 @@ def _ask_questionnaire(
                 top = len(q.difficulty_options) - 1
             else:
                 break
-            answer = _ask(f"Your answer (0-{top}, q to quit): ", top, read, write, step == 0)
+            answer = _ask(
+                f"Your answer (0-{top}, q to quit): ", top, read, write, step == 0, on_text
+            )
             if answer == _BACK:
                 answers.pop()  # step > 0 here, so there is an answer to drop
                 continue
@@ -239,7 +264,12 @@ def format_results(q: Questionnaire, result: Result, country: str | None) -> lis
     return out
 
 
-def _yes(read: Callable[[str], str], write: Callable[[str], None], prompt: str) -> bool:
+def _yes(
+    read: Callable[[str], str],
+    write: Callable[[str], None],
+    prompt: str,
+    on_text: Callable[[str], None] | None = None,
+) -> bool:
     while True:
         try:
             raw = read(prompt).strip().lower()
@@ -250,6 +280,8 @@ def _yes(read: Callable[[str], str], write: Callable[[str], None], prompt: str) 
             return True
         if raw in ("n", "no", QUIT):
             return False
+        if on_text is not None:
+            on_text(raw)
         write("Please type y or n.")
 
 
@@ -326,6 +358,13 @@ def run_checkin_outcome(
         write(crisis_reminder(country))
         offer()
 
+    typed_crisis_at_yes = False
+
+    def on_yes_text(raw: str) -> None:
+        nonlocal flagged_any, typed_crisis_at_yes
+        if _screen_text(raw, country, write, YES_NO_CLOSING):
+            flagged_any = typed_crisis_at_yes = True
+
     try:
         result, flagged = _ask_questionnaire(q, country, read, write)
         flagged_any = flagged_any or flagged
@@ -338,7 +377,11 @@ def run_checkin_outcome(
             _acknowledge_changed_answer()
         if result.offer_full is not None:
             full = MEASURES[result.offer_full]
-            if _yes(read, write, f"\nTake the {full.name} now? (y/n): "):
+            took = _yes(read, write, f"\nTake the {full.name} now? (y/n): ", on_yes_text)
+            if typed_crisis_at_yes and not took:
+                write(crisis_reminder(country))  # the helplines stay the last word
+                offer()
+            if took:
                 followed, flagged = _ask_questionnaire(full, country, read, write)
                 flagged_any = flagged_any or flagged
                 if not q.follow_up_keeps_result:
@@ -348,7 +391,7 @@ def run_checkin_outcome(
                     write(line)
                 if followed.self_harm:
                     offer()
-                elif needs_changed_answer_reminder(followed, flagged):
+                elif needs_changed_answer_reminder(followed, flagged or typed_crisis_at_yes):
                     _acknowledge_changed_answer()
         return Outcome(tuple(results), quit=False, self_harm_seen=flagged_any)
     except _Quit as quit_:
