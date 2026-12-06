@@ -15,19 +15,19 @@ is only a nudge. It is not a diagnosis and it does not watch over you.
 | `lisa remind --off` | Turns it off and deletes the files it made. Safe to run when there is no reminder. |
 | `lisa remind --platform windows` | Preview the setup for another system (preview only). |
 
-Run `lisa remind --install` again with another `--every` to change the schedule.
+Run `lisa remind --install` again with another `--every` to change the schedule. `--every` picks calendar days, not an exact number of weeks: `2w` is the 1st and 15th, so the gap is 14 to 17 days. `--off` always asks the scheduler to stop the job, even if the files are already gone, and says so if it cannot confirm.
 
 ## What it does on each system
 
 - **Linux:** two small files in `~/.config/systemd/user/` (`lisa-checkin.service` and
   `lisa-checkin.timer`), enabled with `systemctl --user`. The notification comes from
   `notify-send` (package `libnotify-bin` on Debian and Ubuntu, `libnotify` elsewhere); Lisa warns
-  if it is missing. `Persistent=true` means a reminder missed while the computer was off shows on
-  the next start. Needs a systemd user session.
+  if it is missing. `Persistent=true` means a reminder missed while you were logged out or the computer
+  was off shows at your next login. Needs a systemd user session.
 - **macOS:** one file, `~/Library/LaunchAgents/com.lisa.checkin.plist`, loaded with `launchctl`.
   The notification comes from `osascript`. macOS may ask whether to allow notifications.
 - **Windows:** Lisa never changes Task Scheduler itself. `lisa remind` prints a `schtasks`
-  command to paste into Command Prompt, and the one that removes it. These commands were written
+  command to paste into Command Prompt (two tasks for `2w`, since Windows allows one day of the month per task), and the ones that remove it. These commands were written
   from Microsoft's documentation and have not been tested on Windows.
 
 If you would rather not use any of this, a calendar reminder does the same job.
@@ -42,8 +42,9 @@ If you would rather not use any of this, a calendar reminder does the same job.
   check-ins.
 - Lisa does not know whether you did a check-in, and nothing is saved when you ignore a reminder.
   Dismiss it and nothing happens.
-- The files are plain text and contain only that sentence and the schedule. Remove them any time
+- The title and the files still say "Lisa", so someone who sees them can tell you use a
+  check-in tool. The files are plain text and contain only that sentence and the schedule. Remove them any time
   with `lisa remind --off`, or delete them by hand.
 
-If you are in crisis, a reminder is not what you need: run `lisa helplines --country CC` or call
-your local emergency number.
+If you are in crisis or thinking about harming yourself, please contact a helpline or emergency
+services now: `lisa helplines --country CC`, or your local emergency number.

@@ -33,7 +33,7 @@ class Schedule:
     describe: str
     systemd: str  # OnCalendar value
     launchd: tuple[dict[str, int], ...]
-    windows: str  # schtasks /SC and /MO arguments
+    windows: tuple[tuple[str, str], ...]  # (task name suffix, schtasks schedule arguments)
 
 
 SCHEDULES = {
@@ -42,21 +42,21 @@ SCHEDULES = {
         "every Monday at 10:00",
         "Mon *-*-* 10:00:00",
         ({"Weekday": 1, "Hour": 10, "Minute": 0},),
-        "/SC WEEKLY /D MON /MO 1",
+        (("", "/SC WEEKLY /D MON /MO 1"),),
     ),
     "2w": Schedule(
         "2w",
         "on the 1st and 15th of each month at 10:00",
         "*-*-01,15 10:00:00",
         ({"Day": 1, "Hour": 10, "Minute": 0}, {"Day": 15, "Hour": 10, "Minute": 0}),
-        "/SC MONTHLY /D 1,15",
+        (("-1", "/SC MONTHLY /D 1"), ("-15", "/SC MONTHLY /D 15")),
     ),
     "4w": Schedule(
         "4w",
         "on the 1st of each month at 10:00",
         "*-*-01 10:00:00",
         ({"Day": 1, "Hour": 10, "Minute": 0},),
-        "/SC MONTHLY /D 1",
+        (("", "/SC MONTHLY /D 1"),),
     ),
 }
 DEFAULT_EVERY = "2w"
@@ -144,15 +144,22 @@ def render_launchd(schedule: Schedule) -> str:
 """
 
 
-def windows_commands(schedule: Schedule) -> tuple[str, str]:
-    """(create, delete) commands to paste into a Command Prompt. Not run by Lisa."""
+def windows_commands(schedule: Schedule) -> tuple[list[str], list[str]]:
+    """(create, delete) commands to paste into a Command Prompt. Not run by Lisa.
+
+    schtasks allows one day of the month per task, so "twice a month" is two tasks.
+    """
     popup = (
         "powershell -NoProfile -WindowStyle Hidden -Command "
-        '"Add-Type -AssemblyName PresentationFramework; '
-        f"[System.Windows.MessageBox]::Show('{MESSAGE}','{TITLE}')\""
+        '\\"Add-Type -AssemblyName PresentationFramework; '
+        f"[System.Windows.MessageBox]::Show('{MESSAGE}','{TITLE}')\\\""
     )
-    create = f'schtasks /Create /TN "{UNIT}" {schedule.windows} /ST 10:00 /TR "{popup}"'
-    return create, f'schtasks /Delete /TN "{UNIT}" /F'
+    create, delete = [], []
+    for suffix, args in schedule.windows:
+        name = f"{UNIT}{suffix}"
+        create.append(f'schtasks /Create /F /TN "{name}" {args} /ST 10:00 /TR "{popup}"')
+        delete.append(f'schtasks /Delete /TN "{name}" /F')
+    return create, delete
 
 
 Runner = Callable[[list[str]], int]
@@ -218,14 +225,21 @@ def _windows(schedule: Schedule, off: bool, install: bool, write: Callable[[str]
         write(line)
     if off:
         write("Turn the reminder off by pasting this into Command Prompt:")
-        write(f"  {delete}")
+        for cmd in _all_deletes():
+            write(f"  {cmd}")
     else:
         write("To turn it on, paste this into Command Prompt:")
-        write(f"  {create}")
-        write("Turn it off later with:")
-        write(f"  {delete}")
+        for cmd in create:
+            write(f"  {cmd}")
+        write("Turn it off later with (the tasks are named lisa-checkin...):")
+        for cmd in _all_deletes():
+            write(f"  {cmd}")
     write("(These commands were written from Microsoft's documentation and not tested on Windows.)")
     return 0
+
+
+def _all_deletes() -> list[str]:
+    return [f'schtasks /Delete /TN "{UNIT}{n}" /F' for n in ("", "-1", "-15")]
 
 
 def _preview(target: str, schedule: Schedule, write: Callable[[str], None]) -> int:
@@ -252,6 +266,10 @@ def _install(target: str, schedule: Schedule, write: Callable[[str], None], run:
                 "Note: notify-send was not found, so no notification will appear until you "
                 "install it (package libnotify-bin or libnotify)."
             )
+        if shutil.which("systemctl") is None:
+            write("lisa: systemctl was not found, so no timer can be set up here. Nothing changed.")
+            write("You can use your calendar app instead.")
+            return 1
         service, timer = render_systemd(schedule)
         directory = systemd_dir()
         directory.mkdir(parents=True, exist_ok=True)
@@ -260,6 +278,7 @@ def _install(target: str, schedule: Schedule, write: Callable[[str], None], run:
         steps = [
             ["systemctl", "--user", "daemon-reload"],
             ["systemctl", "--user", "enable", "--now", f"{UNIT}.timer"],
+            ["systemctl", "--user", "restart", f"{UNIT}.timer"],  # pick up a changed schedule
         ]
     else:
         path = plist_path()
@@ -273,35 +292,40 @@ def _install(target: str, schedule: Schedule, write: Callable[[str], None], run:
     failed = False
     for step in steps:
         code = run(step)
+        if code != 0 and step[1] == "bootstrap":  # bootout may still be finishing; try once more
+            code = run(step)
         if code != 0 and step[1] != "bootout":
             failed = True
             write(f"lisa: `{' '.join(step)}` did not succeed (exit {code}).")
     if failed:
-        write("The reminder files were written, but the scheduler did not accept them.")
-        write("Remove them with: lisa remind --off")
+        write("The scheduler did not accept the reminder, so Lisa is removing its files again.")
+        _remove(target, lambda _line: None, run)
         return 1
     write("Reminder is on. Turn it off any time with: lisa remind --off")
     return 0
 
 
 def _remove(target: str, write: Callable[[str], None], run: Runner) -> int:
-    removed = False
+    """Stop the job, then delete its files. Say so plainly if the scheduler would not stop it."""
     if target == "linux":
         directory = systemd_dir()
         files = [directory / f"{UNIT}.timer", directory / f"{UNIT}.service"]
-        if any(f.exists() for f in files):
-            run(["systemctl", "--user", "disable", "--now", f"{UNIT}.timer"])
-        for f in files:
-            if f.exists():
-                f.unlink()
-                removed = True
-        if removed:
-            run(["systemctl", "--user", "daemon-reload"])
+        stop = ["systemctl", "--user", "disable", "--now", f"{UNIT}.timer"]
+        manual = " ".join(stop)
     else:
-        path = plist_path()
-        if path.exists():
-            run(["launchctl", "bootout", f"gui/{_uid()}/{LABEL}"])
-            path.unlink()
-            removed = True
-    write("Reminder turned off and its files removed." if removed else "No Lisa reminder found.")
+        files = [plist_path()]
+        stop = ["launchctl", "bootout", f"gui/{_uid()}/{LABEL}"]
+        manual = " ".join(stop)
+    existed = any(f.exists() for f in files)
+    stopped = run(stop) == 0
+    for f in files:
+        if f.exists():
+            f.unlink()
+    if target == "linux" and existed:
+        run(["systemctl", "--user", "daemon-reload"])
+    if existed and not stopped:
+        write("Lisa deleted the reminder files, but the scheduler would not confirm it stopped.")
+        write(f"To be sure, run: {manual}")
+        return 1
+    write("Reminder turned off and its files removed." if existed else "No Lisa reminder found.")
     return 0

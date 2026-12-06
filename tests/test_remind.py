@@ -13,6 +13,7 @@ def homes(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(home / ".config"))
+    monkeypatch.setattr(remind.shutil, "which", lambda n: f"/usr/bin/{n}")
     return home
 
 
@@ -71,6 +72,7 @@ def test_linux_install_writes_units_and_enables(homes, monkeypatch):
     assert run.calls == [
         ["systemctl", "--user", "daemon-reload"],
         ["systemctl", "--user", "enable", "--now", "lisa-checkin.timer"],
+        ["systemctl", "--user", "restart", "lisa-checkin.timer"],
     ]
     assert "lisa remind --off" in out
     assert not stat.S_IMODE((d / "lisa-checkin.timer").stat().st_mode) & 0o002
@@ -78,7 +80,9 @@ def test_linux_install_writes_units_and_enables(homes, monkeypatch):
 
 def test_linux_install_warns_without_notify_send(homes, monkeypatch):
     monkeypatch.setattr(remind, "detect_platform", lambda: "linux")
-    monkeypatch.setattr(remind.shutil, "which", lambda _n: None)
+    monkeypatch.setattr(
+        remind.shutil, "which", lambda n: "/bin/systemctl" if n == "systemctl" else None
+    )
     code, out, _ = go(install=True, platform="linux")
     assert code == 0 and "notify-send was not found" in out
 
@@ -87,16 +91,39 @@ def test_linux_scheduler_failure_is_reported_and_off_cleans_up(homes, monkeypatc
     monkeypatch.setattr(remind, "detect_platform", lambda: "linux")
     code, out, _ = go(install=True, platform="linux", run=Recorder(code=1))
     assert code == 1 and "did not accept" in out
+    assert not list((homes / ".config" / "systemd" / "user").iterdir())  # rolled back
+    assert go(install=True, platform="linux")[0] == 0
     code, out, run = go(off=True, platform="linux")
     assert code == 0 and "turned off" in out
     assert not list((homes / ".config" / "systemd" / "user").iterdir())
     assert ["systemctl", "--user", "disable", "--now", "lisa-checkin.timer"] in run.calls
 
 
-def test_off_when_nothing_installed(homes, monkeypatch):
+def test_off_says_so_when_the_scheduler_will_not_stop(homes, monkeypatch):
+    monkeypatch.setattr(remind, "detect_platform", lambda: "linux")
+    go(install=True, platform="linux")
+    code, out, _ = go(off=True, platform="linux", run=Recorder(code=1))
+    assert code == 1 and "systemctl --user disable --now lisa-checkin.timer" in out
+
+
+def test_off_still_asks_the_scheduler_when_files_are_gone(homes, monkeypatch):
     monkeypatch.setattr(remind, "detect_platform", lambda: "linux")
     code, out, run = go(off=True, platform="linux")
-    assert code == 0 and "No Lisa reminder found" in out and run.calls == []
+    assert code == 0 and "No Lisa reminder found" in out
+    assert ["systemctl", "--user", "disable", "--now", "lisa-checkin.timer"] in run.calls
+
+
+def test_install_without_systemctl_changes_nothing(homes, monkeypatch):
+    monkeypatch.setattr(remind, "detect_platform", lambda: "linux")
+    monkeypatch.setattr(remind.shutil, "which", lambda n: None)
+    code, out, run = go(install=True, platform="linux")
+    assert code == 1 and run.calls == [] and not (homes / ".config").exists()
+
+
+def test_off_when_nothing_installed(homes, monkeypatch):
+    monkeypatch.setattr(remind, "detect_platform", lambda: "linux")
+    code, out, _ = go(off=True, platform="linux")
+    assert code == 0 and "No Lisa reminder found" in out
 
 
 def test_macos_install_and_off(homes, monkeypatch):
@@ -114,7 +141,7 @@ def test_macos_install_and_off(homes, monkeypatch):
     assert ["launchctl", "bootstrap", "gui/501", str(path)] in run.calls
     code, out, run = go(off=True, platform="macos")
     assert code == 0 and not path.exists()
-    assert run.calls == [["launchctl", "bootout", "gui/501/com.lisa.checkin"]]
+    assert ["launchctl", "bootout", "gui/501/com.lisa.checkin"] in run.calls
 
 
 def test_macos_bootout_failure_on_first_install_is_not_an_error(homes, monkeypatch):
@@ -131,9 +158,14 @@ def test_windows_only_prints_instructions(homes, monkeypatch):
     monkeypatch.setattr(remind, "detect_platform", lambda: "windows")
     code, out, run = go(install=True, every="1w", platform="windows")
     assert code == 0 and run.calls == []
-    assert 'schtasks /Create /TN "lisa-checkin" /SC WEEKLY /D MON /MO 1' in out
-    assert 'schtasks /Delete /TN "lisa-checkin" /F' in out
     assert "never changes Task Scheduler" in out
+    assert 'schtasks /Create /F /TN "lisa-checkin" /SC WEEKLY /D MON /MO 1' in out
+    assert 'schtasks /Delete /TN "lisa-checkin" /F' in out
+    assert '-Command \\"Add-Type' in out and out.count('\\"') == 2  # inner quotes escaped
+    code, out, _ = go(every="2w", platform="windows")
+    assert '/TN "lisa-checkin-1" /SC MONTHLY /D 1 ' in out
+    assert '/TN "lisa-checkin-15" /SC MONTHLY /D 15 ' in out
+    assert "/D 1,15" not in out
 
 
 def test_cannot_install_for_another_platform(homes, monkeypatch):
