@@ -140,7 +140,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     checkin = commands.add_parser(
         "checkin",
-        help="Answer a validated screening questionnaire (PHQ-9, GAD-7 or PHQ-2).",
+        help="Answer a validated screening questionnaire (PHQ-9, GAD-7, PHQ-2 or WHO-5).",
         description="A short screening questionnaire with plain-language guidance. It is a "
         "screening score, not a diagnosis. Nothing is saved unless you use --save.",
     )

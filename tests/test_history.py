@@ -375,3 +375,19 @@ def test_declining_the_phq9_still_offers_to_save_the_phq2(monkeypatch, capsys):
     _stdin(monkeypatch, ["3", "3", "n", "n"])
     assert cli.main(["checkin", "--measure", "phq2", "--save"]) == 0
     assert "Save this result" in capsys.readouterr().out
+
+
+def test_who5_saves_and_shows_with_trend(monkeypatch, capsys, fast_kdf, isolated_data_dir):
+    _stdin(monkeypatch, ["3"] * 5 + ["y"])
+    _fake_getpass(monkeypatch, PASS, PASS)
+    assert cli.main(["checkin", "--measure", "who5", "--save"]) == 0
+    for answers in (["4"] * 5 + ["y"], ["2"] * 5 + ["n", "y"]):  # the low one is offered the PHQ-9
+        _stdin(monkeypatch, answers)
+        _fake_getpass(monkeypatch, PASS)
+        assert cli.main(["checkin", "--measure", "who5", "--save"]) == 0
+    capsys.readouterr()
+    _fake_getpass(monkeypatch, PASS)
+    assert cli.main(["history", "show", "--measure", "who5"]) == 0
+    out = capsys.readouterr().out
+    assert "WHO-5  15/25  Above the low-wellbeing cut-off" in out
+    assert "WHO-5: 15 → 20 → 10" in out

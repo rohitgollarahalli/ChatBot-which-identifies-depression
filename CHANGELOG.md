@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `lisa checkin --measure who5`: the WHO-5 Well-Being Index (5 positively worded items,
+  answers 0-5 over the last two weeks). The raw score (0-25) is shown with its 0-100
+  percentage (raw times 4). A score of 50 or below suggests low wellbeing and offers the
+  PHQ-9 (Topp et al., 2015, Psychother Psychosom 84:167-176); 28 or below is shown as "very
+  low". It is a screening score, not a diagnosis. Saved to the encrypted history and shown
+  in the trend and in the web app like the other measures (the history stores the raw score).
+
 ## [0.2.0] - 2026-12-05
 
 First tagged release. Lisa is a private, local mental-health check-in companion: a chat with

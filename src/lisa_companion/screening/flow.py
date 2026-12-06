@@ -122,12 +122,16 @@ def describe_results(q: Questionnaire, result: Result, country: str | None) -> R
     "few or no problems" or "recheck in 2 weeks" must never be shown to someone who reported
     thoughts of self-harm."""
     guidance = guidance_for(q.id, result.band)
+    percent = ""
+    if q.percent_multiplier is not None:
+        m = q.percent_multiplier
+        percent = f" ({result.total * m} out of {result.max_total * m})"
     difficulty = None
     if result.difficulty is not None:
         label = q.difficulty_options[result.difficulty]
         difficulty = f'Difficulty these problems cause (not part of the score): "{label}".'
     return ResultsView(
-        title=f"{q.name} result: {result.total} out of {result.max_total}, {result.band}",
+        title=f"{q.name} result: {result.total} out of {result.max_total}{percent}, {result.band}",
         not_a_diagnosis=NOT_A_DIAGNOSIS,
         difficulty_line=difficulty,
         meaning=SELF_HARM_MEANING if result.self_harm else guidance.meaning,

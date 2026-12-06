@@ -31,6 +31,10 @@ SELF_CARE_HEADINGS = {
     "gad7": (
         "General wellbeing tips (from NHS and NIMH pages on depression; many apply to anxiety too):"
     ),
+    "who5": (
+        "General wellbeing tips (from NHS and NIMH pages on depression; many apply to low "
+        "mood and wellbeing in general):"
+    ),
 }
 
 SELF_HARM_MEANING = (
@@ -110,6 +114,17 @@ _SEVERE = Guidance(
     _TALK_SOON,
 )
 
+_WHO5_TALK = (
+    "Consider taking the PHQ-9 depression questionnaire (Lisa can offer it next), and "
+    "talking to a doctor (a GP in the UK) or a mental-health professional about how you "
+    "have been feeling."
+)
+_WHO5_TALK_SOON = (
+    "Please take the PHQ-9 depression questionnaire (Lisa can offer it next), and talk to a "
+    "doctor (a GP in the UK) or a mental-health professional soon about how you have been "
+    "feeling."
+)
+
 _GUIDANCE: dict[tuple[str, str], Guidance] = {
     ("phq9", "Minimal"): _MINIMAL,
     ("phq9", "Mild"): _MILD,
@@ -120,6 +135,23 @@ _GUIDANCE: dict[tuple[str, str], Guidance] = {
     ("gad7", "Mild"): _MILD,
     ("gad7", "Moderate"): _MODERATE,
     ("gad7", "Severe"): _SEVERE,
+    ("who5", "Above the low-wellbeing cut-off"): Guidance(
+        "Your answers are above the WHO-5 score (50 out of 100) at or below which a "
+        "depression questionnaire is suggested. That points to better wellbeing over the "
+        "last two weeks.",
+        _RECHECK,
+    ),
+    ("who5", "Low wellbeing"): Guidance(
+        "Your answers are at or below 50 out of 100, the WHO-5 score at or below which a "
+        "depression questionnaire is suggested. That points to low wellbeing over the last "
+        "two weeks.",
+        _WHO5_TALK,
+    ),
+    ("who5", "Very low wellbeing"): Guidance(
+        "Your answers are at or below 28 out of 100, a very low WHO-5 score. That points to "
+        "very low wellbeing over the last two weeks.",
+        _WHO5_TALK_SOON,
+    ),
     ("phq2", "Below the cut-point"): Guidance(
         "Your two answers are below the score (3) at which the PHQ-2 suggests taking the "
         "full PHQ-9.",

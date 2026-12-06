@@ -323,3 +323,41 @@ def test_outcome_flags_a_quit_anywhere():
     assert _outcome(["1", "1"]).quit is False and _outcome(["1", "1"]).result is not None
     declined = _outcome(["3", "3", "n"])
     assert declined.quit is False and declined.result is not None
+
+
+def test_who5_flow_shows_percent_and_depression_screen_offer():
+    result, out, prompts = _run(["2", "2", "2", "2", "2", "n"], measure="who5")
+    assert result.measure_id == "who5" and result.total == 10 and result.band == "Low wellbeing"
+    assert "WHO-5 result: 10 out of 25 (40 out of 100), Low wellbeing" in out
+    assert "last two weeks" in out
+    assert "0 = At no time" in out and "5 = All of the time" in out
+    assert "I have felt cheerful and in good spirits" in out
+    assert "This is a screening score, not a diagnosis." in out
+    assert "Take the PHQ-9 now? (y/n)" in prompts[-1]
+    assert "Your answer (0-5, q to quit): " in prompts[0]
+    assert "Pfizer" not in out and "Topp" in out
+
+
+def test_who5_high_score_makes_no_offer_and_rejects_bad_input():
+    result, out, prompts = _run(["9", "6", "x", "5", "5", "5", "5", "5"], measure="who5")
+    assert result.total == 25 and result.offer_full is None
+    assert out.count("Please type one of 0, 1, 2, 3, 4, 5, or q to quit.") == 3
+    assert "WHO-5 result: 25 out of 25 (100 out of 100)" in out
+    assert not any("PHQ-9 now" in p for p in prompts)
+
+
+def test_who5_can_continue_into_the_phq9():
+    result, out, _ = _run(["1"] * 5 + ["y"] + ["0"] * 9, measure="who5")
+    assert result.measure_id == "phq9" and "WHO-5 result: 5 out of 25" in out
+
+
+def test_who5_quit_leaves_nothing():
+    feed = iter(["3", "q"])
+    outcome = run_checkin_outcome("who5", read=lambda _p: next(feed), write=lambda _t: None)
+    assert outcome.quit is True and outcome.result is None
+
+
+def test_who5_cli(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "stdin", io.StringIO("5\n5\n5\n5\n5\n"))
+    assert cli.main(["checkin", "--measure", "who5"]) == 0
+    assert "WHO-5 result: 25 out of 25 (100 out of 100)" in capsys.readouterr().out

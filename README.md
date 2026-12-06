@@ -6,7 +6,7 @@
 
 **Lisa is a chatbot that helps you assess your mental health.** You talk to it, and it
 checks in on how you are doing using the same short screening questionnaires doctors use
-for depression and anxiety (PHQ-9, GAD-7 or PHQ-2), then gives you a score and
+for depression, anxiety and wellbeing (PHQ-9, GAD-7, PHQ-2 or WHO-5), then gives you a score and
 plain-language next steps. It is a screening aid, not a diagnosis. It runs privately on
 your own computer and is named after ELIZA, the 1966 chat program its simple built-in
 engine is based on.
@@ -73,7 +73,7 @@ Hello. How are you feeling today?
 | --- | --- | --- |
 | `lisa chat` | A reflective chat with a crisis-language screen on every message and every reply. Optional: a language model that runs on your computer through Ollama. | [chat](docs/chat.md), [local model](docs/local-model.md) |
 | `lisa helplines` | Show the helplines Lisa has checked for your country (`--country CC`) without asking anything. | [check-in](docs/checkin.md) |
-| `lisa checkin` | PHQ-9 (depression), GAD-7 (anxiety) or PHQ-2 questions, a score band, what to do next, and helplines for `--country`. | [check-in](docs/checkin.md) |
+| `lisa checkin` | PHQ-9 (depression), GAD-7 (anxiety), PHQ-2 or WHO-5 (wellbeing) questions, a score band, what to do next, and helplines for `--country`. | [check-in](docs/checkin.md) |
 | `lisa checkin --save`, `lisa history` | Keep results in an encrypted file on your computer and see a trend. | [history](docs/history.md) |
 | `lisa web` | The same chat, check-in and history in a browser, served on `127.0.0.1` only (`pip install '.[web]'`). | [web app](docs/web-app.md) |
 | `lisa research` | An educational classical-NLP pipeline, and an honest look at why a text classifier cannot detect depression. | [research mode](docs/research.md) |

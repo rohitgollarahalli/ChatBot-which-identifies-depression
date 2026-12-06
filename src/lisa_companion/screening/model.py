@@ -7,6 +7,7 @@ The questionnaires built on it (PHQ-9, GAD-7, PHQ-2) are published instruments:
 - GAD-7: Spitzer RL, Kroenke K, Williams JBW, Loewe B. Arch Intern Med
   2006;166:1092-1097. https://jamanetwork.com/journals/jamainternalmedicine/fullarticle/410326
 - PHQ-2: Kroenke et al. Med Care 2003. https://pubmed.ncbi.nlm.nih.gov/14583691/
+- WHO-5 (a wellbeing index, not a symptom scale): see ``measures.py`` for its sources.
 
 A score here is a screening result, never a diagnosis.
 """
@@ -48,8 +49,13 @@ class Questionnaire:
     # Asked after the items, recorded, never added to the total.
     difficulty_question: str | None = None
     difficulty_options: tuple[str, ...] = ()
-    # (id of the longer measure, total at or above which it is offered)
+    # (id of the longer measure, total at which it is offered; see ``follow_up_when_low``)
     follow_up: tuple[str, int] | None = None
+    # False: the follow-up is offered at or above the threshold (PHQ-2). True: at or below
+    # it (WHO-5, where a low score means low wellbeing).
+    follow_up_when_low: bool = False
+    # Set when the published score is shown as a percentage (WHO-5: raw 0-25 times 4).
+    percent_multiplier: int | None = None
 
     @property
     def max_total(self) -> int:
@@ -78,7 +84,9 @@ class Questionnaire:
         total = sum(answers)
         self_harm = self.self_harm_item is not None and answers[self.self_harm_item] > 0
         offer = None
-        if self.follow_up is not None and total >= self.follow_up[1]:
+        if self.follow_up is not None and (
+            total <= self.follow_up[1] if self.follow_up_when_low else total >= self.follow_up[1]
+        ):
             offer = self.follow_up[0]
         return Result(
             measure_id=self.id,

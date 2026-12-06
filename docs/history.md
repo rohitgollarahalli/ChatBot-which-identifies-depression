@@ -8,7 +8,7 @@ forget the passphrase, the history cannot be read.** Only results are stored (me
 time, answers, total, band, the self-harm flag, the difficulty answer), never chat text.
 
 ```bash
-lisa history show [--measure phq9] [--country GB]   # dated list and a text trend
+lisa history show [--measure phq9|gad7|phq2|who5] [--country GB]   # dated list and a text trend
 lisa history export results.json    # NEW plaintext JSON file (not encrypted)
 lisa history passphrase             # change the passphrase
 lisa history delete                 # asks you to type DELETE (or use --yes)
