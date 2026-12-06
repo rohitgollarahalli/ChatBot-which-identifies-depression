@@ -9,7 +9,7 @@ from lisa_companion.helplines import (
     helpline_lines,
     normalize_country,
 )
-from lisa_companion.safety import CRISIS_MESSAGE, CRISIS_REMINDER
+from lisa_companion.safety import CRISIS_MESSAGE, CRISIS_REMINDER, DISCLAIMER
 
 
 def test_none_is_exactly_the_existing_message():
@@ -152,3 +152,76 @@ def test_docs_name_every_country_code():
 @pytest.mark.parametrize("code", list(COUNTRIES))
 def test_each_countrys_own_emergency_line_is_in_its_message(code):
     assert COUNTRIES[code].emergency in crisis_message(code)
+
+
+# --- #66: reminder formatting ---------------------------------------------------------
+
+_URL_FOLLOWED = re.compile(r"https?://\S+")
+
+
+def _urls(text):
+    return _URL_FOLLOWED.findall(text)
+
+
+def _no_punct_after_url(text):
+    for match in _URL_FOLLOWED.finditer(text):
+        assert not match.group().endswith((".", ",", ";", ":", ")")), match.group()
+
+
+def _all_texts():
+    for code in [None, "", "ZZ", *COUNTRIES]:
+        yield crisis_reminder(code)
+        yield crisis_message(code)
+    yield DISCLAIMER
+
+
+def test_no_url_is_followed_by_punctuation_anywhere():
+    for text in _all_texts():
+        _no_punct_after_url(text)
+
+
+def test_no_url_regex_guard_catches_a_trailing_dot():
+    with pytest.raises(AssertionError):
+        _no_punct_after_url("see https://example.org. More")
+
+
+@pytest.mark.parametrize("code", sorted(COUNTRIES))
+def test_reminder_has_every_helpline_and_the_emergency_line(code):
+    reminder = crisis_reminder(code)
+    for line in COUNTRIES[code].lines:
+        assert line in reminder
+    assert COUNTRIES[code].emergency in reminder
+    assert _urls(reminder).count("https://findahelpline.com") == 1
+
+
+def test_unknown_country_reminder_has_generic_emergency_line():
+    from lisa_companion.helpline_data import EMERGENCY
+
+    text = crisis_reminder("ZZ")
+    assert EMERGENCY in text and _urls(text).count("https://findahelpline.com") == 1
+
+
+def test_default_and_us_share_one_source():
+    from lisa_companion.safety import CRISIS_MESSAGE as default
+
+    first, *rest = COUNTRIES["US"].lines
+    assert first[0].lower() + first[1:] in default
+    assert all(line in default for line in rest)
+    us = crisis_message("US")
+    # the same 988 and Crisis Text Line facts in both texts
+    for needle in ("988", "https://988lifeline.org", "741741", "Crisis Text Line"):
+        assert needle in default and needle in us
+    assert "988lifeline.org/chat" not in default
+
+
+def test_no_input_error_puts_the_reminder_on_its_own_lines(monkeypatch, capsys):
+    import sys
+
+    from lisa_companion import cli
+
+    monkeypatch.setattr(sys, "stdin", None)
+    code = cli.main(["chat", "--country", "GB"])
+    err = capsys.readouterr().err
+    assert code == 2
+    assert "there is no input to read from.\nPlease remember, help is available:\n" in err
+    assert "Shout" in err and "999" in err

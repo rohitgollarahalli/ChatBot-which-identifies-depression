@@ -442,7 +442,7 @@ def _chat(args: argparse.Namespace) -> int:
     save: Path | None = args.save
     country = _country_arg(args.country)
     if sys.stdin is None:
-        _err(f"there is no input to read from. {crisis_reminder(country)}")
+        _err(f"there is no input to read from.\n{crisis_reminder(country)}")
         return 2
 
     from lisa_companion.conversation.eliza import ElizaEngine
@@ -546,7 +546,7 @@ def _web(args: argparse.Namespace) -> int:
 
 def _checkin(measure: str, country: str | None, save: bool = False) -> int:
     if sys.stdin is None:
-        _err(f"there is no input to read from. {crisis_reminder(country)}")
+        _err(f"there is no input to read from.\n{crisis_reminder(country)}")
         return 2
     for stream in (sys.stdin, sys.stdout):
         if isinstance(stream, io.TextIOWrapper):
