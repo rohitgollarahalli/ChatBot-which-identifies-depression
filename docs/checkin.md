@@ -29,7 +29,7 @@ lisa checkin --measure gad7 --country GB
   labelled as general wellbeing tips, many of which apply to anxiety too.
 - `--country` accepts `UK` as `GB`; an empty value is ignored, and an unsupported code
   prints a note on stderr and falls back to the generic message.
-- The questionnaires are public-domain instruments, shown with their original wording
+- The PHQ-9, GAD-7 and PHQ-2 are public-domain instruments, shown with their original wording
   and credit: developed by Drs. Robert L. Spitzer, Janet B.W. Williams, Kurt Kroenke and
   colleagues, with an educational grant from Pfizer Inc. No permission required to
   reproduce, translate, display or distribute. Sources: Kroenke, Spitzer & Williams 2001
@@ -48,10 +48,27 @@ lisa checkin --measure gad7 --country GB
   a diagnosis of depression. It has no self-harm question (helplines are still listed
   with the result; the PHQ-9 offer asks about it). Wording and scoring follow the WHO Regional
   Office for Europe form (1998), as reproduced
-  [here](https://m3ewb-research.media.uconn.edu/wp-content/uploads/sites/3234/2024/01/who5WellbeingIndex.pdf);
-  it is free to use when the source is named. Item 1 reads "cheerful and in good spirits"
-  as in the 2015 review; the 1998 form prints "cheerful in good spirits". If you take the
-  PHQ-9 from the offer, only the PHQ-9 can be saved, as with the PHQ-2.
+  [here](https://m3ewb-research.media.uconn.edu/wp-content/uploads/sites/3234/2024/01/who5WellbeingIndex.pdf),
+  and WHO's own 2024 document (WHO/UCN/MSD/MHE/2024.1, which also gives "below 50, or a raw
+  score below 13" as the cut-off for further assessment). Item 1 reads "cheerful and in good
+  spirits" as in the 2015 review; the 1998 form prints "cheerful in good spirits". Lisa uses
+  only the total-score cut-offs; it does not apply the separate rule, sometimes cited for
+  the WHO-5, of looking further when a single item is answered 0 or 1.
+- **WHO-5 licence.** The WHO-5 document is (c) World Health Organization 2024 and is
+  available under the Creative Commons Attribution-NonCommercial-ShareAlike 3.0 IGO licence
+  (CC BY-NC-SA 3.0 IGO, <https://creativecommons.org/licenses/by-nc-sa/3.0/igo>), checked
+  in the
+  [WHO PDF](https://cdn.who.int/media/docs/default-source/mental-health/who-5_english-original4da539d6ed4b49389e3afe47cda2326a.pdf)
+  on 2026-12-05. That means non-commercial use only, with credit, no suggestion that WHO
+  endorses Lisa, no WHO logo, and adaptations shared under the same or an equivalent
+  licence. Anyone using Lisa commercially (for example in a paid service) should check
+  those terms first. The PHQ-9, GAD-7 and PHQ-2 have a different, more open notice (above).
+- **Saving after a WHO-5.** If the WHO-5 offers the PHQ-9 and you take it, both results
+  are kept: at the end Lisa asks once ("Save these 2 results ...") and saves both. If you
+  leave during the PHQ-9, the WHO-5 can still be saved. This differs from the PHQ-2, whose
+  result is replaced by the PHQ-9 when you take it (and nothing is offered if you leave
+  during that PHQ-9). The web app does the same: the WHO-5 result is kept while you answer
+  the PHQ-9 and can be saved from that page or with the PHQ-9's result.
 - Helplines were checked on 2026-12-05 and can change. The India number could only be
   confirmed through government press material, not the official site.
 

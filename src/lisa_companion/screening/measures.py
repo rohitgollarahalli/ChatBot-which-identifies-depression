@@ -21,7 +21,17 @@ spirits", which is used here. The cut-offs are from Topp CW, Ostergaard SD, Sond
 Bech P. Psychother Psychosom 2015;84(3):167-176, doi:10.1159/000376585
 (https://karger.com/pps/article/84/3/167/282903/): a percentage score of 50 or below is
 recommended when screening for depression, and 28 or below is the level of well-being found
-in clinical depression. On the raw 0-25 scale that is 12 and 7. The official WHO-5 pages of
+in clinical depression. On the raw 0-25 scale that is 12 and 7.
+
+Licence (read from the PDF text, 2026-12-05): the WHO document "The World Health
+Organization-Five Well-Being Index (WHO-5)", WHO/UCN/MSD/MHE/2024.1, is (c) World Health
+Organization 2024 under CC BY-NC-SA 3.0 IGO: copy, redistribute and adapt for
+non-commercial purposes with citation, no suggestion that WHO endorses anyone, no WHO logo,
+adaptations under the same or an equivalent licence. The document is at
+https://cdn.who.int/media/docs/default-source/mental-health/
+(file who-5_english-original4da539d6ed4b49389e3afe47cda2326a.pdf).
+
+The official WHO-5 pages of
 the Psychiatric Centre North Zealand could not be fetched (bot check), so the wording rests
 on the two sources above. The WHO-5 has no self-harm item.
 """
@@ -120,6 +130,13 @@ PHQ2 = Questionnaire(
     follow_up=("phq9", PHQ2_CUTPOINT),
 )
 
+WHO5_NOTICE = (
+    "Licensed CC BY-NC-SA 3.0 IGO (non-commercial; see "
+    "https://creativecommons.org/licenses/by-nc-sa/3.0/igo). "
+    "Source: https://cdn.who.int/media/docs/default-source/mental-health/"
+    "who-5_english-original4da539d6ed4b49389e3afe47cda2326a.pdf. "
+    "WHO does not endorse Lisa."
+)
 WHO5_CUTOFF_RAW = 12  # 48 percent; 13 is 52, so "50 or below" is raw 12 or below
 WHO5_DEPRESSION_RANGE_RAW = 7  # 28 percent; 8 is 32
 WHO5 = Questionnaire(
@@ -149,12 +166,14 @@ WHO5 = Questionnaire(
     citation="WHO-5 Well-Being Index, WHO Regional Office for Europe 1998 (Bech P, QoL "
     "Newsletter 2004;32:15-16); cut-offs from Topp CW et al. Psychother Psychosom "
     "2015;84:167-176. https://karger.com/pps/article/84/3/167/282903/",
-    notice="Free to use when the source is named.",
-    credit="WHO-5 Well-Being Index, WHO Regional Office for Europe (1998). "
-    "Free to use when the source is named.",
+    notice=WHO5_NOTICE,
+    credit="The World Health Organization-Five Well-Being Index (WHO-5), WHO/UCN/MSD/MHE/2024.1, "
+    "(c) World Health Organization 2024. " + WHO5_NOTICE,
     follow_up=("phq9", WHO5_CUTOFF_RAW),
     follow_up_when_low=True,
     percent_multiplier=4,
+    follow_up_keeps_result=True,
+    higher_is_better=True,
 )
 
 MEASURES: dict[str, Questionnaire] = {q.id: q for q in (PHQ9, GAD7, PHQ2, WHO5)}

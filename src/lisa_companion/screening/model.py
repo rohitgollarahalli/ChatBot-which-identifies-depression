@@ -56,10 +56,19 @@ class Questionnaire:
     follow_up_when_low: bool = False
     # Set when the published score is shown as a percentage (WHO-5: raw 0-25 times 4).
     percent_multiplier: int | None = None
+    # True: a result from the longer follow-up is saved in addition to this one (WHO-5).
+    # False: the follow-up's result supersedes this one (PHQ-2).
+    follow_up_keeps_result: bool = False
+    # Trend direction: a rising WHO-5 is better, a rising PHQ-9 or GAD-7 is worse.
+    higher_is_better: bool = False
 
     @property
     def max_total(self) -> int:
         return (len(self.options) - 1) * len(self.items)
+
+    def percent(self, total: int) -> int | None:
+        """The 0-100 percentage of a raw ``total`` for measures published that way."""
+        return None if self.percent_multiplier is None else total * self.percent_multiplier
 
     @property
     def max_answer(self) -> int:

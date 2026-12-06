@@ -370,10 +370,10 @@ def _checkin(measure: str, country: str | None, save: bool = False) -> int:
         if isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(errors="replace")
     outcome = run_checkin_outcome(measure, country, will_offer_save=save)
-    if save and outcome.result is not None and not outcome.quit:
+    if save and outcome.offer_save:
         from lisa_companion.history import offer_save
 
-        offer_save(outcome.result)
+        offer_save(outcome.results)
     return 0
 
 

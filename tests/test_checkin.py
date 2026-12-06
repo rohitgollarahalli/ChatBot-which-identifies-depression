@@ -361,3 +361,31 @@ def test_who5_cli(monkeypatch, capsys):
     monkeypatch.setattr(sys, "stdin", io.StringIO("5\n5\n5\n5\n5\n"))
     assert cli.main(["checkin", "--measure", "who5"]) == 0
     assert "WHO-5 result: 25 out of 25 (100 out of 100)" in capsys.readouterr().out
+
+
+def test_outcome_carries_both_results_for_who5_and_one_for_phq2():
+    def outcome(measure, lines):
+        feed = iter(lines)
+        return run_checkin_outcome(measure, read=lambda _p: next(feed), write=lambda _t: None)
+
+    both = outcome("who5", ["1"] * 5 + ["y"] + ["0"] * 9)
+    assert [r.measure_id for r in both.results] == ["who5", "phq9"]
+    assert both.result.measure_id == "phq9" and both.quit is False and both.offer_save
+    cut = outcome("who5", ["1"] * 5 + ["y", "1", "q"])
+    assert [r.measure_id for r in cut.results] == ["who5"]
+    assert cut.quit is True and cut.offer_save  # the WHO-5 can still be saved
+    declined = outcome("who5", ["1"] * 5 + ["n"])
+    assert [r.measure_id for r in declined.results] == ["who5"] and declined.offer_save
+    phq2 = outcome("phq2", ["3", "3", "y"] + ["0"] * 9)
+    assert [r.measure_id for r in phq2.results] == ["phq9"]  # the PHQ-9 supersedes it
+    phq2_cut = outcome("phq2", ["3", "3", "y", "1", "q"])
+    assert phq2_cut.quit is True and not phq2_cut.offer_save
+    assert not outcome("who5", ["q"]).offer_save
+
+
+def test_who5_quit_during_follow_up_says_who5_can_still_be_saved():
+    feed = iter(["1"] * 5 + ["y", "1", "q"])
+    out = []
+    run_checkin_outcome("who5", read=lambda _p: next(feed), write=out.append, will_offer_save=True)
+    text = "\n".join(out)
+    assert "The PHQ-9 was not completed" in text and "Nothing was saved." not in text

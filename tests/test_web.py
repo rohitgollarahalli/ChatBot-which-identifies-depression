@@ -344,7 +344,7 @@ def test_save_then_unlock_history_round_trip(fast_kdf, isolated_data_dir):
     frame = at.dataframe[0].value
     assert list(frame["Total"]) == [8, 16]
     assert list(frame["Measure"]) == ["PHQ-9", "PHQ-9"]
-    assert any("PHQ-9: 8" in m.value and "16" in m.value for m in at.markdown)
+    assert any("PHQ-9 (lower is better): 8" in m.value and "16" in m.value for m in at.markdown)
     assert at.get("vega_lite_chart") or at.get("arrow_vega_lite_chart")  # the line chart
 
     button(at, "Lock").click().run()
@@ -668,3 +668,58 @@ def test_idle_lock_also_applies_on_other_pages(fast_kdf, isolated_data_dir):
     CLOCK[0] += 700
     at.sidebar.radio(key="page").set_value("Chat").run()
     assert "vault" not in at.session_state
+
+
+def _who5_low(at):
+    at.radio(key="measure").set_value("who5").run()
+    for n in range(1, 6):
+        at.radio(key=f"item-who5-{n}").set_value(1)
+    at.run()
+    button(at, "See my result").click().run()
+    assert not at.exception
+    return at
+
+
+def test_checkin_who5_follow_up_has_its_own_wording():
+    at = _who5_low(start("Check-in"))
+    text = main_text(at)
+    assert "WHO-5 result: 5 out of 25 (20 out of 100), Very low wellbeing" in text
+    assert any("worth following with a depression screen (PHQ-9)" in i.value for i in at.info)
+    assert not any("fuller picture" in i.value for i in at.info)
+
+
+def test_web_who5_and_phq9_follow_up_are_both_saved(fast_kdf, isolated_data_dir):
+    at = _who5_low(start("Check-in"))
+    button(at, "Take the PHQ-9 now").click().run()
+    assert at.radio(key="measure").value == "phq9"
+    # the WHO-5 can be saved from the form, before the PHQ-9 is finished
+    assert "Save to my encrypted history" in [e.label for e in at.expander]
+    finish_checkin(at, [0] * 9)
+    at.text_input[0].set_value(PASSPHRASE)
+    at.text_input[1].set_value(PASSPHRASE)
+    assert "Save these 2 results" in [b.label for b in at.button]
+    button(at, "Save these 2 results").click().run()
+    assert any("Saved to your encrypted history" in s.value for s in at.success)
+    records = vault.Vault.open(PASSPHRASE).records()
+    assert [r["measure"] for r in records] == ["who5", "phq9"]
+
+
+def test_web_who5_can_be_saved_while_the_phq9_is_unfinished(fast_kdf, isolated_data_dir):
+    at = _who5_low(start("Check-in"))
+    button(at, "Take the PHQ-9 now").click().run()
+    at.text_input[0].set_value(PASSPHRASE)
+    at.text_input[1].set_value(PASSPHRASE)
+    button(at, "Save this result").click().run()
+    assert [r["measure"] for r in vault.Vault.open(PASSPHRASE).records()] == ["who5"]
+
+
+def test_web_history_shows_who5_percent(fast_kdf, isolated_data_dir):
+    at = _who5_low(start("Check-in"))
+    at.text_input[0].set_value(PASSPHRASE)
+    at.text_input[1].set_value(PASSPHRASE)
+    button(at, "Save this result").click().run()
+    at.sidebar.radio(key="page").set_value("History").run()
+    at.text_input[0].set_value(PASSPHRASE)
+    button(at, "Unlock").click().run()
+    assert not at.exception
+    assert "20%" in str(at.dataframe[0].value.to_dict())

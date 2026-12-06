@@ -280,6 +280,9 @@ def test_who5_wording_is_pinned():
     assert "Topp" in WHO5.citation and "WHO" in WHO5.citation
     assert "Pfizer" not in WHO5.credit and "Spitzer" not in WHO5.credit
     assert MEASURES["who5"] is WHO5
+    assert "CC BY-NC-SA 3.0 IGO" in WHO5.notice and "2024" in WHO5.credit
+    assert "free to use" not in (WHO5.notice + WHO5.credit).lower()
+    assert WHO5.higher_is_better and not PHQ9.higher_is_better
 
 
 def test_who5_guidance_is_not_a_diagnosis_and_suggests_a_depression_screen():

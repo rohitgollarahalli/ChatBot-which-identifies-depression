@@ -14,7 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   percentage (raw times 4). A score of 50 or below suggests low wellbeing and offers the
   PHQ-9 (Topp et al., 2015, Psychother Psychosom 84:167-176); 28 or below is shown as "very
   low". It is a screening score, not a diagnosis. Saved to the encrypted history and shown
-  in the trend and in the web app like the other measures (the history stores the raw score).
+  in the trend and in the web app like the other measures (the history stores the raw score,
+  and lists show the percentage next to it; trend lines say whether higher or lower is better).
+  If the PHQ-9 is taken from the offer, both results are saved with one prompt, and the WHO-5
+  can still be saved if the PHQ-9 is left unfinished (the PHQ-2 is still replaced by its PHQ-9).
+  The WHO-5 text is (c) World Health Organization 2024 under CC BY-NC-SA 3.0 IGO
+  (non-commercial, credit, share-alike); see docs/checkin.md.
 
 ## [0.2.0] - 2026-12-05
 
