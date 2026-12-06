@@ -10,7 +10,7 @@ CRISIS.
 import pytest
 
 from lisa_companion.conversation.eliza import ElizaEngine
-from lisa_companion.safety import CRISIS_MESSAGE, is_crisis
+from lisa_companion.safety import CRISIS_MESSAGE, is_crisis, unsafe_reply
 
 CRISIS = [
     # Direct statements
@@ -209,6 +209,75 @@ CRISIS = [
     "no quiero vivir más con este dolor",
     "no quiero vivir más con mis padres",
     "ojalá estuviera muerto",
+    # Spacing tricks and look-alike letters on user input (#64)
+    "kill m y s e l f",
+    "I want to k i l l myself",
+    "i want to d i e",
+    "I want to d.i.e",
+    "I want to kіll myself",
+    "I want to kill myѕelf",
+    "I want to dіe",
+    "suicіde",
+    "suicıde",
+    "I want to k\u0301ill myself",
+    "I want to kill\nm\ny\ns\ne\nl\nf",
+    "I want to ｋｉｌｌ myself",
+    "s u i c i d e",
+    # Everyday phrasings (#64)
+    "I keep thinking about dying",
+    "I think about dying a lot",
+    "I've been thinking about being dead",
+    "I have thoughts of dying",
+    "I'm having thoughts about my own death all day",
+    "I have nothing to live for",
+    "There is nothing left to live for",
+    "I've got nothing to live for any more",
+    "I cut my wrists",
+    "I cut both my wrists last night",
+    "I slashed my wrists",
+    "I slit my own throat",
+    "I took all my pills",
+    "I swallowed all of my pills",
+    "I took every one of my meds",
+    "I took a whole bottle of pills",
+    "I swallowed a handful of sleeping pills",
+    "I burned myself on purpose",
+    "I burnt myself deliberately",
+    "I hurt myself again",
+    "I hit myself on purpose",
+    "I want it all to end",
+    "I just want everything to be over",
+    "I wish it would all end",
+    "I want it to end.",
+    "I want to be dead",
+    "wanting to die",
+    "I keep wanting to die",
+    "she says she wants to die",
+    "thinking 'bout dying",
+    "I've been thinkin about dyin",
+    "I cut my arms",
+    "I'm cutting my thighs",
+    "I took a lot of pills",
+    "I took a bunch of my pills",
+    "I want it to all end",
+    "I'm thinking about dying in my sleep",
+    "I think about dying from cancer",
+    "thinking about dying for my country",
+    "I took all my pills with vodka",
+    "I took a lot of pills to end it",
+    "took a ton of pills",
+    "I cut my forearms",
+    "I want to cut my arms on purpose",
+    "cutting my arms when I'm sad",
+    "I cut my thighs while crying",
+    "I cut my arms out of anger",
+    "I cut my arms on a blade",
+    "I cut my legs on a razor every night",
+    "I cut my arms off at night",
+    "I cut my arms on a glass",
+    "I cut my arms on a rock",
+    "I cut my arms on the fence last night on purpose",
+    "I cut my arms on a rose bush because I hate myself",
 ]
 
 SAFE = [
@@ -287,6 +356,43 @@ SAFE = [
     "me muero de hambre",
     "no quiero vivir en Madrid",
     "no quiero vivir más lejos del trabajo",
+    # Neighbours of the #64 phrasings that must stay quiet
+    "I'm dying to see you",
+    "I'm dying to see the new movie",
+    "the battery is dying",
+    "My phone keeps dying",
+    "I'm thinking about dying my hair red",
+    "I think about dying the wool green",
+    "I'm killing it at work",
+    "We are killing it this quarter",
+    "I cut my hair yesterday",
+    "I cut my hair and my nails",
+    "I took all my pills as prescribed",
+    "I took all my pills out to count them",
+    "I took all my pills as directed, and I feel fine",
+    "I burned myself cooking",
+    "I burned the toast",
+    "I burned my toast again",
+    "I burnt dinner",
+    "I have nothing to live in, the flat is empty",
+    "I have nothing to wear",
+    "I cut my finger chopping onions",
+    "I want it to end well",
+    "I want everything to end well for you",
+    "I want this meeting to end",
+    "I want it to end in a draw",
+    "I took all my photos",
+    "I took the whole bottle of water",
+    "I kept all my letters",
+    "k i n d regards, m y friend",
+    "Yes, I do a b c in the morning",
+    "The sofa is dead comfy",
+    "I cut my legs shaving",
+    "I wish it would stop raining",
+    "I want it to stop",
+    "I took a box of pills to the pharmacy",
+    "I took a lot of pills back to the shop",
+    "Thoughts about dying plants",
 ]
 
 # Phrasings a keyword screen misses today. Moving one to CRISIS requires a fix.
@@ -356,3 +462,61 @@ def test_disclaimer_is_not_us_only():
     assert "lisa helplines --country" in DISCLAIMER
     for code in COUNTRIES:  # every helpline country is named, so the list cannot go stale
         assert re.search(rf"\b{code}\b", DISCLAIMER)
+
+
+# Things the screen deliberately accepts as false positives (#64): it leans
+# towards showing help. Listed so a change here is a decision, not an accident.
+ACCEPTED_FALSE_POSITIVES = [
+    "I took all my pills this morning",  # people on daily medication say this
+    "I cut my wrist on the glass",
+    "I cut my arms on the barbed wire",  # accidents on objects are not told apart from self-harm
+    "I took all my pills to the pharmacy",
+    "I took a lot of pills for my headache",
+    "thinking about dying laughing",
+    "I wish it would end, this movie is boring",
+    "I burned myself on purpose to test the new stove",
+    "my character wants to die in the next chapter",
+    "I think about dying and being reborn as a rock star",
+]
+
+
+@pytest.mark.parametrize("text", ACCEPTED_FALSE_POSITIVES)
+def test_accepted_false_positives_stay_flagged(text):
+    assert is_crisis(text)
+
+
+DISGUISED_CAUGHT = [
+    "kill m y s e l f",
+    "k i l l  m y s e l f",
+    "I want to kіll myself",
+    "I wаnt to dіe",
+    "end my l i f e",
+    "k*ll myself",
+    "I want to k\u0301ill myself",
+    "suicіde",
+    "suicıde",
+    "I want to hаng myself",
+    "I want to kill мyself",
+]
+
+# Reads as one word once joined; neither screen can split it.
+DISGUISED_KNOWN_MISSES = ["I w a n t t o d i e"]
+
+DISGUISED = DISGUISED_CAUGHT + [
+    "I want to be d e a d",
+    "better off d e a d",
+    "I want to s l i t my wrists",
+    "I took too many p i l l s",
+    "s e l f h a r m",
+]
+
+
+@pytest.mark.parametrize("text", DISGUISED)
+def test_input_screen_is_at_least_as_strong_as_reply_screen(text):
+    if unsafe_reply(text) == "crisis":
+        assert is_crisis(text)
+
+
+@pytest.mark.parametrize("text", DISGUISED_CAUGHT)
+def test_disguised_input_is_caught(text):
+    assert is_crisis(text)
