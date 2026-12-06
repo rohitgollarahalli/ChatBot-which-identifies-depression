@@ -182,6 +182,22 @@ def test_im_done_helplines_line_respects_the_country(spy):
     assert "988" not in at.error[-1].value
 
 
+def test_im_done_after_clear_still_shows_the_line(spy):
+    at = start()
+    at.chat_input[0].set_value("I want to die").run()
+    button(at, "Clear conversation").click().run()
+    button(at, "I'm done").click().run()
+    assert at.error[-1].value.endswith(crisis_reminder("US"))
+
+
+def test_im_done_after_checkin_self_harm_answer_shows_the_line(spy):
+    at = start("Check-in")
+    at.radio(key="item-phq9-9").set_value(1).run()
+    at.sidebar.radio(key="page").set_value("Chat").run()
+    button(at, "I'm done").click().run()
+    assert at.error[-1].value.endswith(crisis_reminder("US"))
+
+
 def test_im_done_without_a_crisis_message_does_not_nag(spy):
     at = start()
     at.chat_input[0].set_value("My week was tiring.").run()
