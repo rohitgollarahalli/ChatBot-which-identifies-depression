@@ -19,6 +19,13 @@ _UNREADABLE = "\ufffd"
 MIN_WORDS = 31
 EXIT_COMMAND = "good-bye"
 INTRO = "Hi, I'm Lisa."  # that Lisa is a program, not a person, is said once, in DISCLAIMER
+# Same limit as the web app. A longer message is still crisis-screened in full, then
+# the user is asked to send it in shorter pieces (never silently cut, #55).
+MAX_MESSAGE_CHARS = 2000  # the web app imports this
+TOO_LONG = (
+    f"That message is longer than {MAX_MESSAGE_CHARS} characters, so I did not read it as a "
+    "conversation turn. Please send it in shorter pieces."
+)
 CHECKIN_HINT = "If you would like a short, validated questionnaire, run: lisa checkin"
 
 
@@ -126,15 +133,17 @@ def run(
                 write("Let's chat a little more so we can help. Tell me more about your problem.")
                 continue
 
-            transcript.append(message)
+            if len(message) <= MAX_MESSAGE_CHARS:
+                transcript.append(message)
             # Screen here too, before the engine sees the message, so the screen
             # does not depend on how an engine is written.
             try:
-                reply = (
-                    Reply(crisis_text, crisis=True)
-                    if needs_crisis_reply(message)
-                    else engine.respond(message)
-                )
+                if needs_crisis_reply(message):
+                    reply = Reply(crisis_text, crisis=True)
+                elif len(message) > MAX_MESSAGE_CHARS:
+                    reply = Reply(TOO_LONG)
+                else:
+                    reply = engine.respond(message)
             except KeyboardInterrupt:
                 # Ctrl-C while waiting for a reply ends the chat like Ctrl-C at the prompt.
                 write("")

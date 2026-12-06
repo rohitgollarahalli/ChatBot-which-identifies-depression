@@ -553,3 +553,12 @@ def test_text_lines_are_named_after_the_service_that_runs_them():
     for code, text in lines.items():
         if code != "US":
             assert "Crisis Text Line" not in text, code
+
+
+def test_predict_refuses_oversized_file_loudly(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "big.txt"
+    path.write_text("fine. " * 10)
+    monkeypatch.setattr(cli, "MAX_CLASSIFY_BYTES", 10)
+    assert cli.main(["research", "predict", str(path)]) == 2
+    err = capsys.readouterr().err
+    assert "cannot be checked" in err and CRISIS_REMINDER in err

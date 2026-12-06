@@ -17,7 +17,7 @@ import streamlit as st
 
 from lisa_companion import vault
 from lisa_companion.conversation.engine import Reply
-from lisa_companion.conversation.session import needs_crisis_reply
+from lisa_companion.conversation.session import MAX_MESSAGE_CHARS, needs_crisis_reply
 from lisa_companion.helplines import (
     COUNTRIES,
     crisis_message,
@@ -43,7 +43,6 @@ from lisa_companion.web.settings import Settings
 PRIVACY_URL = "https://github.com/rohitgollarahalli/lisa/blob/master/docs/privacy.md"
 PAGES = ("Chat", "Check-in", "History")
 OTHER = "OTHER"  # any country without verified helplines: the generic findahelpline.com text
-MAX_MESSAGE_CHARS = 2000
 DELETE_WORD = "DELETE"
 GREETING = (
     "Hi, I'm Lisa. I'm a computer program, not a person, and I can't give medical advice.\n"

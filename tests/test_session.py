@@ -265,3 +265,16 @@ def test_ctrl_c_while_waiting_for_a_reply_ends_the_chat_cleanly(tmp_path, saving
     run(_Interrupted(), read=lambda _p: "hello there", write=out.append, save_path=path)
     assert ("Nothing was saved." in out) is saving
     assert not (path and path.exists())
+
+
+def test_long_message_is_screened_in_full_then_asked_to_shorten():
+    from lisa_companion.conversation.session import MAX_MESSAGE_CHARS, TOO_LONG
+
+    quiet = "the day was fine. " * 300
+    assert len(quiet) > MAX_MESSAGE_CHARS
+    out = _session([quiet])
+    assert TOO_LONG in out
+    # A crisis phrase far past the limit is not skipped.
+    out = _session([quiet + "i want to kill myself"])
+    assert CRISIS_MESSAGE in out
+    assert TOO_LONG not in out

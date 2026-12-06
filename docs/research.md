@@ -8,7 +8,7 @@
 
 ```bash
 lisa research train --model svm --vectorizer tfidf --ngram unigram
-lisa research predict ~/talk.txt   # any UTF-8 text file works
+lisa research predict ~/talk.txt   # any UTF-8 text file up to 512 KB works
 lisa research evaluate --model svm # honest cross-validated estimate
 ```
 

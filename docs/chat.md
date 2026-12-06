@@ -16,6 +16,8 @@ file must not exist yet. It starts with a header line, then has one message per
 line, and `research predict` votes on each message (and each sentence within it).
 Any other text file is read as ordinary prose and split into sentences.
 
+Messages over 2000 characters (the web app's limit) are still checked in full for crisis language. If nothing is found, Lisa asks you to send them in shorter pieces, and the long text is not kept in the saved transcript.
+
 Every message you type is screened for crisis language before anything else happens, and so
 is every reply; see the Safety section of the [README](../README.md#safety).
 
