@@ -179,6 +179,21 @@ def test_ctypes_calls_are_blocked_even_inside_an_import(network_guard, tmp_path,
     assert ctypes  # imported above only to skip where ctypes is missing
 
 
+def test_a_raw_dlsym_function_pointer_is_refused(network_guard):
+    ctypes = pytest.importorskip("ctypes")
+    _ctypes = pytest.importorskip("_ctypes")
+    from conftest import NetworkBlocked
+
+    out = ctypes.c_void_p()
+    with pytest.raises(NetworkBlocked):
+        addr = _ctypes.dlsym(ctypes.pythonapi._handle, "getaddrinfo")
+        fn = ctypes.CFUNCTYPE(
+            ctypes.c_int, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_void_p
+        )(addr)
+        fn(b"nonexistent-host.invalid", b"80", None, ctypes.byref(out))
+    assert "ctypes.dlsym/handle" in network_guard.events
+
+
 def test_a_made_up_importlib_file_name_does_not_pass(network_guard, tmp_path):
     ctypes = pytest.importorskip("ctypes")
     from conftest import NetworkBlocked

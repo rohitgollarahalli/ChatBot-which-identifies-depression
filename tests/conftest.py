@@ -283,6 +283,7 @@ _PROGRAM_EVENTS = (
     "os.forkpty",
     "ctypes.dlopen",
     "ctypes.dlsym",
+    "ctypes.dlsym/handle",
     "ctypes.call_function",
 )
 

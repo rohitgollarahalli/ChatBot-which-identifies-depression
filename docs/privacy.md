@@ -51,10 +51,13 @@ library's audit events. While it is on, these are recorded and refused:
   `localhost.` are deliberately treated as non-local, so a test must write the address out);
 - starting a program or process: `subprocess`, `os.system`, exec, spawn, fork, `pty` and
   `multiprocessing`;
-- loading native code with `ctypes`, and looking up or calling a function in it. The one
-  exemption: while Python is importing a module, merely loading a library (`ctypes.CDLL`) is
-  allowed, because numpy does that when it is first imported. Looking up or calling a function
-  is refused even then.
+- loading native code with `ctypes` and looking up a function in it (`CDLL(...)`, attribute
+  lookups, `dlsym`). The one exemption: while Python is importing a module, merely loading a
+  library is allowed, because numpy does that when it is first imported.
+
+ctypes blocking is best effort. Audit hooks never see a call made through a function pointer,
+so the guard works by refusing the lookup that produces the pointer. Native code that was
+already loaded, or a pointer obtained some other way, is not caught.
 
 Unix sockets are not counted. The guard does not cover third-party C extensions that open
 sockets on their own, connections opened before the guard started, or threads that outlive the
@@ -62,9 +65,10 @@ test. It is a test, not a sandbox, and it does not cover what an Ollama server o
 operating system does on its own.
 
 With the guard on, the tests run `lisa chat` (normal and crisis lines), all four check-in
-measures, `lisa breathe`, `lisa safety-plan` (create, show, edit, delete), the crisis offer of the safety plan
-in chat and check-in, `lisa helplines`, `lisa history show` and `export`, and `lisa report`, and
-require zero attempts. The web app is run through Streamlit's test harness (`AppTest`), which
+measures, `lisa breathe`, `lisa safety-plan` (create, show, edit, delete), the crisis offer of
+the safety plan in chat and check-in, `lisa helplines`, `lisa history show` and `export`, and
+`lisa report`, and require zero attempts. The web app is run through Streamlit's test harness
+(`AppTest`), which
 runs Lisa's app code but not the web server; that Streamlit's usage statistics are off is
 ensured by the flag `lisa web` passes (`--browser.gatherUsageStats false`, tested in
 `tests/test_web_cli.py`), not by this test. Other tests show that with `--engine ollama` the
