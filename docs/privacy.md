@@ -42,12 +42,20 @@ input also leave nothing behind.
 
 The claims above are tested, not just written down.
 [`tests/test_no_network.py`](../tests/test_no_network.py) switches on a guard (`network_guard`
-in `tests/conftest.py`) built on Python's audit hooks. While it is on, any attempt to connect
-a network socket, send a datagram, look up a host name, or start another program (which could
-open a connection of its own) is recorded and refused. Connections to unix sockets, and lookups
-of `localhost` or a plain address, are not counted. The guard covers Python code in the
-process, including the C parts of the standard library; it is a test, not a sandbox, and does
-not cover what an Ollama server or your operating system does on its own.
+in `tests/conftest.py`) that watches the test's own Python process through the standard
+library's audit events. While it is on, these are recorded and refused:
+
+- connecting a network socket, and sending a datagram on one;
+- looking up a host name (the lookup of `localhost` or a plain address is not counted);
+- starting a program or process: `subprocess`, `os.system`, exec, spawn, fork, `pty` and
+  `multiprocessing`;
+- loading native code with `ctypes` (not while a module is being imported, because numpy does
+  that itself).
+
+Unix sockets are not counted. The guard does not cover third-party C extensions that open
+sockets on their own, connections opened before the guard started, or threads that outlive the
+test. It is a test, not a sandbox, and it does not cover what an Ollama server or your
+operating system does on its own.
 
 With the guard on, the tests run `lisa chat` (normal and crisis lines), all four check-in
 measures, `lisa safety-plan` (create, show, edit, delete), the crisis offer of the safety plan

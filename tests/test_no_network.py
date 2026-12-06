@@ -96,6 +96,53 @@ def test_the_guard_catches_subprocesses(network_guard):
     assert {"subprocess.Popen", "os.system"} <= set(network_guard.events)
 
 
+def test_the_guard_catches_spawn_fork_and_pty(network_guard):
+    import os
+    import pty
+
+    with pytest.raises(OSError):
+        os.spawnv(os.P_WAIT, "/bin/true", ["true"])
+    with pytest.raises(OSError):
+        os.spawnv(os.P_NOWAIT, "/bin/true", ["true"])
+    with pytest.raises(OSError):
+        os.fork()
+    with pytest.raises(OSError):
+        pty.spawn(["/bin/true"])
+    # On Linux os.spawnv is Python code: a fork, then an exec in the child (os.spawn is only
+    # emitted on Windows), so the fork is what is seen. pty.spawn uses forkpty.
+    assert {"os.fork", "os.forkpty"} <= set(network_guard.events)
+
+
+def test_the_guard_catches_multiprocessing(network_guard):
+    import multiprocessing
+
+    for method in ("spawn", "fork"):
+        try:
+            ctx = multiprocessing.get_context(method)
+        except ValueError:
+            continue
+        process = ctx.Process(target=print)
+        with pytest.raises(OSError):
+            process.start()
+    assert {"_posixsubprocess.fork_exec", "os.fork"} <= set(network_guard.events)
+
+
+def test_the_guard_catches_ctypes(network_guard):
+    ctypes = pytest.importorskip("ctypes")
+
+    with pytest.raises(OSError):
+        ctypes.CDLL(None)
+    assert "ctypes.dlopen" in network_guard.events
+
+
+def test_hosts_given_as_bytes_are_recorded_as_text(network_guard):
+    import socket
+
+    with pytest.raises(OSError):
+        socket.getaddrinfo(b"example.net", 80)
+    assert "example.net" in network_guard.hosts()
+
+
 def test_the_guard_is_off_when_the_fixture_is_not_used():
     import socket
 

@@ -2,6 +2,7 @@ import contextlib
 import ipaddress
 import sys
 from collections.abc import Iterator
+from types import FrameType
 
 import pytest
 
@@ -118,11 +119,22 @@ class NetworkBlocked(OSError):
     """Raised instead of making a network connection, name lookup or subprocess."""
 
 
+def _text(host: object) -> str:
+    """A host as text: bytes are decoded, so they are recorded as 'x.org', not "b'x.org'"."""
+    if isinstance(host, bytes | bytearray):
+        return bytes(host).decode("latin-1")
+    return str(host)
+
+
 def _literal_or_localhost(host: object) -> bool:
-    if host in ("localhost", None, b"localhost"):
+    # Deliberately strict: only the exact name "localhost" and addresses that ipaddress parses
+    # count as local. Other spellings of the same machine ("127.1", "localhost.", an IP given
+    # as bytes) are over-blocked on purpose; a guard that wrongly allows is worse than one that
+    # makes a test spell the address out.
+    if host is None or _text(host) == "localhost":
         return True
     try:
-        ipaddress.ip_address(str(host).split("%", 1)[0])
+        ipaddress.ip_address(_text(host).split("%", 1)[0])
     except ValueError:
         return False
     return True
@@ -130,10 +142,10 @@ def _literal_or_localhost(host: object) -> bool:
 
 def _is_loopback_name(host: object) -> bool:
     """For reverse lookups, where even an address literal goes to a DNS server unless local."""
-    if host in ("localhost", b"localhost"):
+    if _text(host) == "localhost":
         return True
     try:
-        return ipaddress.ip_address(str(host).split("%", 1)[0]).is_loopback
+        return ipaddress.ip_address(_text(host).split("%", 1)[0]).is_loopback
     except ValueError:
         return False
 
@@ -161,7 +173,7 @@ class NetworkGuard:
     def _address(self, address: object) -> tuple[str, int | None] | None:
         if isinstance(address, tuple) and len(address) >= 2:
             port = address[1] if isinstance(address[1], int) else None
-            return str(address[0]), port
+            return _text(address[0]), port
         return None  # a unix socket path (str or bytes), or something unexpected
 
     def handle(self, event: str, args: tuple) -> None:
@@ -182,7 +194,7 @@ class NetworkGuard:
                 return
             self.events.append(event)
             port = args[1] if event == "socket.getaddrinfo" and len(args) > 1 else None
-            self.attempts.append((str(host), port if isinstance(port, int) else None))
+            self.attempts.append((_text(host), port if isinstance(port, int) else None))
             raise NetworkBlocked(f"name lookup blocked: {event} {host}")
         elif event == "socket.getnameinfo":
             host_port = self._address(args[0] if args else None)
@@ -191,20 +203,51 @@ class NetworkGuard:
             self.events.append(event)
             self.attempts.append(host_port or ("?", None))
             raise NetworkBlocked(f"name lookup blocked: {event}")
-        elif event in ("subprocess.Popen", "os.system", "os.exec", "os.posix_spawn"):
+        elif event.startswith("ctypes.") and _importing():
+            return  # numpy and others load libc while being imported; see _importing
+        elif event in _PROGRAM_EVENTS:
+            # Starting a program, forking, or loading native code could open a connection that
+            # this hook cannot see (the child process or the C code has no hook).
             self.events.append(event)
             self.attempts.append((f"<{event}>", None))
-            raise NetworkBlocked(f"starting a program is blocked: {event}")
+            raise NetworkBlocked(f"starting a program or native code is blocked: {event}")
 
 
 _active_guard: NetworkGuard | None = None
 
 
+def _importing() -> bool:
+    """True while a module is being imported (any frame inside importlib).
+
+    numpy calls ctypes.CDLL(None) when it is first imported, and tests may be the first to import
+    it. Native-code events are therefore ignored during an import and blocked everywhere else,
+    including a ctypes call made by a module's own top-level code (a known, accepted gap).
+    """
+    frame: FrameType | None = sys._getframe(1)
+    while frame is not None:
+        if frame.f_code.co_filename.startswith("<frozen importlib"):
+            return True
+        frame = frame.f_back
+    return False
+
+
+_PROGRAM_EVENTS = (
+    "subprocess.Popen",
+    "os.system",
+    "os.exec",
+    "os.posix_spawn",
+    "os.spawn",
+    "os.fork",
+    "os.forkpty",
+    "ctypes.dlopen",
+    "ctypes.dlsym",
+    "ctypes.call_function",
+)
+
+
 def _audit_hook(event: str, args: tuple) -> None:
     guard = _active_guard
-    if guard is not None and event.startswith(
-        ("socket.", "subprocess.Popen", "os.system", "os.exec", "os.posix_spawn")
-    ):
+    if guard is not None and (event.startswith("socket.") or event in _PROGRAM_EVENTS):
         guard.handle(event, args)
 
 
@@ -214,10 +257,27 @@ sys.addaudithook(_audit_hook)
 
 
 @pytest.fixture
-def network_guard() -> Iterator[NetworkGuard]:
+def network_guard(monkeypatch: pytest.MonkeyPatch) -> Iterator[NetworkGuard]:
     """Block outbound connections, lookups and subprocesses for one test; record the attempts."""
     global _active_guard
     guard = NetworkGuard()
+
+    # subprocess.Popen emits an audit event, but multiprocessing's "spawn" start method calls
+    # _posixsubprocess.fork_exec directly and emits none, so that call is refused here too.
+    def refuse_fork_exec(*args: object, **kwargs: object) -> int:
+        guard.events.append("_posixsubprocess.fork_exec")
+        guard.attempts.append(("<_posixsubprocess.fork_exec>", None))
+        raise NetworkBlocked("starting a program is blocked: _posixsubprocess.fork_exec")
+
+    try:
+        import _posixsubprocess
+        import subprocess
+
+        monkeypatch.setattr(_posixsubprocess, "fork_exec", refuse_fork_exec)
+        if hasattr(subprocess, "_fork_exec"):
+            monkeypatch.setattr(subprocess, "_fork_exec", refuse_fork_exec)
+    except ImportError:  # Windows
+        pass
     _active_guard = guard
     try:
         yield guard
