@@ -159,6 +159,10 @@ def test_each_countrys_own_emergency_line_is_in_its_message(code):
 _URL_FOLLOWED = re.compile(r"https?://\S+")
 
 
+def _urls(text):
+    return _URL_FOLLOWED.findall(text)
+
+
 def _no_punct_after_url(text):
     for match in _URL_FOLLOWED.finditer(text):
         assert not match.group().endswith((".", ",", ";", ":", ")")), match.group()
@@ -187,14 +191,14 @@ def test_reminder_has_every_helpline_and_the_emergency_line(code):
     for line in COUNTRIES[code].lines:
         assert line in reminder
     assert COUNTRIES[code].emergency in reminder
-    assert "https://findahelpline.com" in reminder
+    assert "https://findahelpline.com" in _urls(reminder)
 
 
 def test_unknown_country_reminder_has_generic_emergency_line():
     from lisa_companion.helpline_data import EMERGENCY
 
     text = crisis_reminder("ZZ")
-    assert EMERGENCY in text and "https://findahelpline.com" in text
+    assert EMERGENCY in text and "https://findahelpline.com" in _urls(text)
 
 
 def test_default_and_us_share_one_source():
