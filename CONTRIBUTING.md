@@ -24,7 +24,7 @@ pre-commit install
 
 ## Checks
 
-Run these before opening a PR. CI runs the same four commands.
+Run these before opening a PR. CI runs the same four commands, plus CodeQL, dependency review, `pip-audit`, `actionlint` and secret scanning (these run in CI only).
 
 ```bash
 ruff check .             # lint
