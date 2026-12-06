@@ -57,7 +57,7 @@ define `respond`, which runs the crisis screen first.
 - Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`,
   `docs:`, `chore:`, `build:`, `test:`, `refactor:`).
 - Open pull requests against `master`, from a topic branch.
-- Start from an issue if there is none (a short one is fine), and say `Fixes #N` in the PR.
+- Open an issue first if there isn't one (a short one is fine), and say `Fixes #N` in the PR.
 - Fill in the PR template and keep PRs focused.
 - Update `CHANGELOG.md` under `[Unreleased]` for user-visible changes, and the docs if a command or option changes.
 

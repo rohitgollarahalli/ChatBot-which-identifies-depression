@@ -4,16 +4,16 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Lisa is a private check-in you run on your own computer.** You can talk to it, or
-answer a short questionnaire doctors use (PHQ-9 or PHQ-2 for low mood, GAD-7 for anxiety,
-WHO-5 for wellbeing). You get a score and plain-language next steps.
+**Lisa is a private check-in that helps you assess your mental health, on your own
+computer.** You can talk to it, or answer a short questionnaire doctors use (PHQ-9 or
+PHQ-2 for depression, GAD-7 for anxiety, WHO-5 for wellbeing). You get a score and plain-language next steps.
 
 - **It is a screening aid, not a diagnosis.** Only a doctor or mental-health professional
   can tell you what is going on.
 - **It is for you** if you want to put your feelings into words, or bring a concrete
   score to an appointment.
 - **It stays on your computer.** No account, no telemetry, and nothing is saved unless you
-  ask. Its simple built-in chat engine is ELIZA-style, after the 1966 chat program.
+  ask. Lisa is named after ELIZA, the 1966 chat program its built-in engine is based on.
 
 > **If you are struggling right now:** in the US, call or text **988** (Suicide &
 > Crisis Lifeline, free, 24/7). In Canada, the UK, Ireland, Australia and India,
