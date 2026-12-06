@@ -107,6 +107,8 @@ jobs:
           tar -xzf sdist/*.tar.gz -C unpacked --strip-components=1
           python -m venv sdist-venv
           cd unpacked
-          ../sdist-venv/bin/pip install . -r requirements-dev.txt
+          # requirements-dev.txt starts with "-e .[web]"; install the sdist for real instead.
+          grep -v '^-e ' requirements-dev.txt > ../dev-tools.txt
+          ../sdist-venv/bin/pip install ".[web]" -r ../dev-tools.txt
           # The corpora are not in the sdist, so their tests must skip, not fail.
           ../sdist-venv/bin/python -m pytest -q -rs -p no:cacheprovider
