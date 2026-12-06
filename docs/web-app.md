@@ -17,6 +17,9 @@ lisa web --port 8600 --country GB --engine ollama
   computer" notice, on every page.
 - **Chat:** every message goes through the same crisis screen as `lisa chat`; the
   conversation lives only in the open browser session ("Clear conversation" empties it).
+  "I'm done" shows a short goodbye; if a crisis message came up in the chat, it also shows
+  the same short helplines line for the chosen country that `lisa chat` ends with. It
+  clears and saves nothing.
 - **Check-in:** PHQ-9, GAD-7, PHQ-2 or WHO-5, all questions on one page with nothing pre-selected, kept if you visit another page and come back. If
   you answer the self-harm question (PHQ-9 item 9) above "Not at all", help is shown right
   below it, before you submit, and again at the top and bottom of the results. The results
