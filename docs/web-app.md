@@ -42,8 +42,9 @@ lisa web --port 8600 --country GB --engine ollama
   hidden tab, so it can take a little longer). Clicking or sending something restarts the
   clock; typing a draft you have not sent does not, because the server cannot see it.
   Locking hides the records and forgets the key; the chat, check-in answers and the page
-  you are on stay as they are. If the tab is closed or the computer sleeps the timer cannot
-  run; the key lives only in the server's memory for that session.
+  you are on stay as they are. If the tab is closed the timer cannot run; the key lives only in the server's memory for
+  that session. While the computer sleeps nothing runs; on Linux that time counts as idle,
+  so the first check after waking locks, on other systems it may not be counted.
 - **Only reachable as this computer:** besides listening on `127.0.0.1` only, the app checks
   the request's Host header and shows nothing but a short "open it at
   http://127.0.0.1:PORT" note (and the helplines) unless the page was opened as

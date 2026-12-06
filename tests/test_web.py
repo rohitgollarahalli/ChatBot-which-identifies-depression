@@ -1102,3 +1102,11 @@ def test_watcher_stops_when_the_key_goes_away_another_way(fast_kdf, isolated_dat
     del at.session_state["vault"]
     idle_tick(at)
     assert not at._fragment_storage._fragments
+
+
+def test_real_clock_rises_with_and_without_boottime(monkeypatch):
+    monkeypatch.undo()  # the autouse fake clock off
+    first = guard.now()
+    assert guard.now() >= first
+    monkeypatch.delattr("time.CLOCK_BOOTTIME", raising=False)
+    assert isinstance(guard.now(), float)
