@@ -78,6 +78,16 @@ def _add_engine_options(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _rounds(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError:
+        number = 0
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be a whole number, 1 or more")
+    return number
+
+
 def _since_date(value: str) -> date:
     from lisa_companion.report import parse_since
 
@@ -241,6 +251,34 @@ def build_parser() -> argparse.ArgumentParser:
         "--country",
         metavar="CC",
         help="Two-letter country code for the helplines listed on the page.",
+    )
+
+    breathe = commands.add_parser(
+        "breathe",
+        help="A guided breathing or grounding exercise (nothing is saved).",
+        description="A short guided exercise with a plain-text countdown. It may help you feel "
+        "calmer; it is not a treatment. Press Ctrl-C at any time to stop.",
+    )
+    breathe.add_argument(
+        "exercise",
+        nargs="?",
+        default="calm",
+        choices=("calm", "box", "4-7-8", "grounding"),
+        help="calm (NHS, the default), box (4-4-4-4), 4-7-8, or grounding (5-4-3-2-1).",
+    )
+    breathe.add_argument(
+        "--rounds",
+        type=_rounds,
+        metavar="N",
+        help="Number of breaths (default depends on exercise).",
+    )
+    breathe.add_argument(
+        "--no-animation",
+        action="store_true",
+        help="One line per step instead of a live countdown (better for screen readers).",
+    )
+    breathe.add_argument(
+        "--country", metavar="CC", help="Two-letter country code for the helplines reminder."
     )
 
     web = commands.add_parser(
@@ -468,7 +506,31 @@ def _checkin(measure: str, country: str | None, save: bool = False) -> int:
         from lisa_companion.history import offer_save
 
         offer_save(outcome.results)
+    from lisa_companion.breathe import OFFER_LINE, should_offer_after
+
+    if should_offer_after(outcome):
+        print(f"\n{OFFER_LINE}")
     return 0
+
+
+def _breathe(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    from lisa_companion import breathe
+
+    problem = breathe.rounds_problem(args.exercise, args.rounds)
+    if problem is not None:
+        parser.error(problem)
+    if sys.stdin is None:
+        _err("there is no input to read from.")
+        return 2
+    for stream in (sys.stdin, sys.stdout):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="replace")
+    return breathe.cmd_breathe(
+        args.exercise,
+        rounds=args.rounds,
+        animate=not args.no_animation,
+        country=_country_arg(args.country),
+    )
 
 
 def _history(args: argparse.Namespace) -> int:
@@ -624,6 +686,8 @@ def main(argv: list[str] | None = None) -> int:
         return _checkin(args.measure, _country_arg(args.country), args.save)
     if args.command == "report":
         return _report(args)
+    if args.command == "breathe":
+        return _breathe(args, parser)
     if args.command == "history":
         return _history(args)
     if args.command == "safety-plan":
