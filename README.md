@@ -122,7 +122,7 @@ Lisa is not HIPAA compliant or certified.
 - [History](docs/history.md): the encrypted history
 - [Web app](docs/web-app.md): `lisa web` and how it is locked to your computer
 - [Local language model](docs/local-model.md): Ollama setup and limits
-- [Research mode](docs/research.md): the classifier, what it really learns, your own data
+- [Research mode](docs/research.md): the classifier, what it really learns, your own data (also has the module map: which module owns safety, scoring and the vault)
 - [Privacy](docs/privacy.md) and [clinical deployment](docs/clinical-deployment.md)
 - [Contributing](CONTRIBUTING.md), [Changelog](CHANGELOG.md), [Security](SECURITY.md)
 

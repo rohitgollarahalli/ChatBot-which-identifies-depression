@@ -531,3 +531,16 @@ def test_helplines_unknown_country_says_so_and_still_helps(capsys):
     captured = capsys.readouterr()
     assert "no verified helplines for country 'ZZ'" in captured.err
     assert "https://findahelpline.com" in captured.out
+    assert "988" in captured.out  # same generic message as no --country
+
+
+def test_text_lines_are_named_after_the_service_that_runs_them():
+    from lisa_companion.helplines import COUNTRIES
+
+    lines = {code: " ".join(c.lines) for code, c in COUNTRIES.items()}
+    assert "Shout: text 85258" in lines["GB"]
+    assert "Text About It: text TALK to 50808" in lines["IE"]
+    assert "Kids Help Phone (young people): text CONNECT to 686868" in lines["CA"]
+    for code, text in lines.items():
+        if code != "US":
+            assert "Crisis Text Line" not in text, code

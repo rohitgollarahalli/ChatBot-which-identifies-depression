@@ -47,10 +47,11 @@ COUNTRIES: dict[str, Country] = {
         "Canada",
         (
             "Call or text 9-8-8 (Suicide Crisis Helpline, free, 24/7)",
-            "Crisis Text Line: text 686868 (free, 24/7)",
+            "Kids Help Phone (young people): text CONNECT to 686868 "
+            "or call 1-800-668-6868 (free, 24/7)",
         ),
         "If you are in immediate danger, call 911.",
-        ("https://988.ca/", "https://www.crisistextline.org/"),
+        ("https://988.ca/", "https://kidshelpphone.ca/"),
     ),
     # verified 2026-12-05
     "GB": Country(
@@ -58,13 +59,13 @@ COUNTRIES: dict[str, Country] = {
         "the UK",
         (
             "Samaritans: call 116 123 (free, 24 hours, every day)",
-            "Crisis Text Line: text 85258 (free, 24/7)",
+            "Shout: text 85258 (free, 24/7)",
             "NHS 111 (England) can arrange urgent mental-health support",
         ),
         "If you are in immediate danger or have hurt yourself, call 999 or go to A&E.",
         (
             "https://www.samaritans.org/how-we-can-help/contact-samaritan/",
-            "https://www.crisistextline.org/",
+            "https://giveusashout.org/",
             "https://www.nhs.uk/nhs-services/urgent-and-emergency-care-services/when-to-use-111/",
         ),
     ),
@@ -74,12 +75,12 @@ COUNTRIES: dict[str, Country] = {
         "Ireland",
         (
             "Samaritans: call 116 123 (free, 24 hours, every day)",
-            "Crisis Text Line: text 50808 (free, 24/7)",
+            "Text About It: text TALK to 50808 (free, 24/7)",
         ),
         EMERGENCY,
         (
             "https://www.samaritans.org/how-we-can-help/contact-samaritan/",
-            "https://www.crisistextline.org/",
+            "https://www.textaboutit.ie/",
         ),
     ),
     # verified 2026-12-05

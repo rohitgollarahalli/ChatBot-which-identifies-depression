@@ -276,8 +276,10 @@ def _country_arg(raw: str | None) -> str | None:
 
 def _helplines(args: argparse.Namespace) -> int:
     country = _country_arg(args.country)
+    if country not in COUNTRIES:
+        country = None  # unknown code: the same generic message as no --country
     print("\n".join(helpline_lines(country)))
-    if country is None or country not in COUNTRIES:
+    if country is None:
         print(f"\nChecked helplines are available for: {', '.join(COUNTRIES)} (--country CC).")
     return 0
 
