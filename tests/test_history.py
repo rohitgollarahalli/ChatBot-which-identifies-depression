@@ -146,7 +146,7 @@ def test_history_show_lists_and_trends(monkeypatch, capsys, fast_kdf):
     assert cli.main(["history", "show"]) == 0
     out = capsys.readouterr().out
     assert "PHQ-9" in out and "16/27" in out and "8/27" in out and "GAD-7" in out
-    assert "PHQ-9: 16 → 8" in out
+    assert "PHQ-9 (lower is better): 16 → 8" in out
     assert "GAD-7:" not in out.split("Trend")[1]  # one result is not a trend
     assert "not a diagnosis" in out
     assert "988" not in out  # no self-harm result, no crisis block
@@ -375,3 +375,52 @@ def test_declining_the_phq9_still_offers_to_save_the_phq2(monkeypatch, capsys):
     _stdin(monkeypatch, ["3", "3", "n", "n"])
     assert cli.main(["checkin", "--measure", "phq2", "--save"]) == 0
     assert "Save this result" in capsys.readouterr().out
+
+
+def test_who5_saves_and_shows_with_trend(monkeypatch, capsys, fast_kdf, isolated_data_dir):
+    _stdin(monkeypatch, ["3"] * 5 + ["y"])
+    _fake_getpass(monkeypatch, PASS, PASS)
+    assert cli.main(["checkin", "--measure", "who5", "--save"]) == 0
+    for answers in (["4"] * 5 + ["y"], ["2"] * 5 + ["n", "y"]):  # the low one is offered the PHQ-9
+        _stdin(monkeypatch, answers)
+        _fake_getpass(monkeypatch, PASS)
+        assert cli.main(["checkin", "--measure", "who5", "--save"]) == 0
+    capsys.readouterr()
+    _fake_getpass(monkeypatch, PASS)
+    assert cli.main(["history", "show", "--measure", "who5"]) == 0
+    out = capsys.readouterr().out
+    assert "WHO-5  15/25 (60%)  Above the low-wellbeing cut-off" in out
+    assert "WHO-5 (higher is better): 15 (60%) → 20 (80%) → 10 (40%)" in out
+
+
+def _saved_measures():
+    return [r["measure"] for r in Vault.open(PASS).records()]
+
+
+def test_who5_then_phq9_follow_up_saves_both_with_one_prompt(
+    monkeypatch, capsys, fast_kdf, isolated_data_dir
+):
+    _stdin(monkeypatch, ["1"] * 5 + ["y"] + ["0"] * 9 + ["y"])
+    _fake_getpass(monkeypatch, PASS, PASS)
+    assert cli.main(["checkin", "--measure", "who5", "--save"]) == 0
+    out = capsys.readouterr().out
+    assert out.count("Save these 2 results") == 1 and "Save this result" not in out
+    assert _saved_measures() == ["who5", "phq9"]
+
+
+def test_quitting_the_phq9_follow_up_still_lets_the_who5_be_saved(
+    monkeypatch, capsys, fast_kdf, isolated_data_dir
+):
+    _stdin(monkeypatch, ["1"] * 5 + ["y", "1", "q", "y"])
+    _fake_getpass(monkeypatch, PASS, PASS)
+    assert cli.main(["checkin", "--measure", "who5", "--save"]) == 0
+    out = capsys.readouterr().out
+    assert "PHQ-9 was not completed" in out and "Save this result" in out
+    assert _saved_measures() == ["who5"]
+
+
+def test_phq2_then_phq9_still_saves_only_the_phq9(monkeypatch, capsys, fast_kdf, isolated_data_dir):
+    _stdin(monkeypatch, ["3", "3", "y"] + ["1"] * 8 + ["0", "1", "y"])
+    _fake_getpass(monkeypatch, PASS, PASS)
+    assert cli.main(["checkin", "--measure", "phq2", "--save"]) == 0
+    assert _saved_measures() == ["phq9"]

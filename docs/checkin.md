@@ -4,7 +4,8 @@
 questionnaire, then shows your score, what that band means, what to do next, and a
 few self-care points with their sources (NHS and NIMH pages). `--measure gad7` asks the
 seven GAD-7 anxiety questions; `--measure phq2` asks the first two PHQ-9 questions and
-offers the full PHQ-9 if you score 3 or more. `--country CC` (US, CA, GB, IE, AU or IN)
+offers the full PHQ-9 if you score 3 or more. `--measure who5` asks the five WHO-5
+Well-Being Index questions (see below). `--country CC` (US, CA, GB, IE, AU or IN)
 adds helplines for your country.
 
 ```bash
@@ -28,7 +29,7 @@ lisa checkin --measure gad7 --country GB
   labelled as general wellbeing tips, many of which apply to anxiety too.
 - `--country` accepts `UK` as `GB`; an empty value is ignored, and an unsupported code
   prints a note on stderr and falls back to the generic message.
-- The questionnaires are public-domain instruments, shown with their original wording
+- The PHQ-9, GAD-7 and PHQ-2 are public-domain instruments, shown with their original wording
   and credit: developed by Drs. Robert L. Spitzer, Janet B.W. Williams, Kurt Kroenke and
   colleagues, with an educational grant from Pfizer Inc. No permission required to
   reproduce, translate, display or distribute. Sources: Kroenke, Spitzer & Williams 2001
@@ -36,6 +37,39 @@ lisa checkin --measure gad7 --country GB
   Kroenke, Williams & Loewe 2006 (GAD-7, Arch Intern Med 166:1092-1097,
   [JAMA](https://jamanetwork.com/journals/jamainternalmedicine/fullarticle/410326));
   Kroenke et al. 2003 (PHQ-2, [PubMed](https://pubmed.ncbi.nlm.nih.gov/14583691/)).
+- **WHO-5 Well-Being Index** (`--measure who5`). Five positively worded statements about
+  the last two weeks ("I have felt cheerful and in good spirits", and so on), each
+  answered from 0 ("At no time") to 5 ("All of the time"). The raw score (0 to 25) is
+  multiplied by 4 for a percentage (0 to 100). At 50 or below (raw 12 or below) Lisa says
+  your wellbeing looks low and offers the PHQ-9 depression questions; 28 or below (raw 7 or
+  below) is shown as "very low". These are the cut-offs in Topp, Ostergaard, Sondergaard &
+  Bech 2015 (Psychother Psychosom 84:167-176,
+  [Karger](https://karger.com/pps/article/84/3/167/282903/)). It is a wellbeing screen, not
+  a diagnosis of depression. It has no self-harm question (helplines are still listed
+  with the result; the PHQ-9 offer asks about it). Wording and scoring follow the WHO Regional
+  Office for Europe form (1998), as reproduced
+  [here](https://m3ewb-research.media.uconn.edu/wp-content/uploads/sites/3234/2024/01/who5WellbeingIndex.pdf),
+  and WHO's own 2024 document (WHO/UCN/MSD/MHE/2024.1, which also gives "below 50, or a raw
+  score below 13" as the cut-off for further assessment). Item 1 reads "cheerful and in good
+  spirits" as in the 2015 review; the 1998 form prints "cheerful in good spirits". Lisa uses
+  only the total-score cut-offs; it does not apply the separate rule, sometimes cited for
+  the WHO-5, of looking further when a single item is answered 0 or 1.
+- **WHO-5 licence.** The WHO-5 document is (c) World Health Organization 2024 and is
+  available under the Creative Commons Attribution-NonCommercial-ShareAlike 3.0 IGO licence
+  (CC BY-NC-SA 3.0 IGO, <https://creativecommons.org/licenses/by-nc-sa/3.0/igo>), checked
+  in the
+  [WHO PDF](https://cdn.who.int/media/docs/default-source/mental-health/who-5_english-original4da539d6ed4b49389e3afe47cda2326a.pdf)
+  on 2026-12-05. That means non-commercial use only, with credit, no suggestion that WHO
+  endorses Lisa, no WHO logo, and adaptations shared under the same or an equivalent
+  licence. Anyone using Lisa commercially (for example in a paid service) should check
+  those terms first. The PHQ-9, GAD-7 and PHQ-2 have a different, more open notice (above).
+- **Saving after a WHO-5.** If the WHO-5 offers the PHQ-9 and you take it, both results
+  are kept: at the end Lisa asks once ("Save these 2 results ...") and saves both. If you
+  leave during the PHQ-9, the WHO-5 can still be saved. This differs from the PHQ-2, whose
+  result is replaced by the PHQ-9 when you take it (and nothing is offered if you leave
+  during that PHQ-9). The web app keeps the WHO-5 result while you answer the PHQ-9 and can save it
+  from that page or with the PHQ-9's result. If you save the WHO-5 early, it is not saved
+  again with the PHQ-9, and it is dropped if you switch to a different questionnaire.
 - Helplines were checked on 2026-12-05 and can change. The India number could only be
   confirmed through government press material, not the official site.
 

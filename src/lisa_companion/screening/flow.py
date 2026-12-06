@@ -41,11 +41,24 @@ CrisisHook = Callable[[Callable[[str], str], Callable[[str], None]], str | None]
 
 @dataclass(frozen=True)
 class Outcome:
-    """What a check-in produced. ``quit`` is true if the user left (q, Ctrl-C or end of
-    input) at any point, even after a result was shown; the caller must not offer to save."""
+    """What a check-in produced, oldest first. ``quit`` is true if the user left (q, Ctrl-C
+    or end of input) at any point, even after a result was shown. After a quit nothing is
+    offered for saving, except the first result of a measure whose follow-up result is saved
+    in addition (``save_after_quit``: the WHO-5 when the PHQ-9 is left unfinished)."""
 
-    result: Result | None
+    results: tuple[Result, ...]
     quit: bool
+    save_after_quit: bool = False
+
+    @property
+    def result(self) -> Result | None:
+        """The last result shown, or ``None``."""
+        return self.results[-1] if self.results else None
+
+    @property
+    def offer_save(self) -> bool:
+        """Whether the caller should offer to save ``results`` (all of them, at once)."""
+        return bool(self.results) and (not self.quit or self.save_after_quit)
 
 
 class _Quit(Exception):
@@ -130,12 +143,16 @@ def describe_results(q: Questionnaire, result: Result, country: str | None) -> R
     "few or no problems" or "recheck in 2 weeks" must never be shown to someone who reported
     thoughts of self-harm."""
     guidance = guidance_for(q.id, result.band)
+    percent = ""
+    if q.percent_multiplier is not None:
+        m = q.percent_multiplier
+        percent = f" ({result.total * m} out of {result.max_total * m})"
     difficulty = None
     if result.difficulty is not None:
         label = q.difficulty_options[result.difficulty]
         difficulty = f'Difficulty these problems cause (not part of the score): "{label}".'
     return ResultsView(
-        title=f"{q.name} result: {result.total} out of {result.max_total}, {result.band}",
+        title=f"{q.name} result: {result.total} out of {result.max_total}{percent}, {result.band}",
         not_a_diagnosis=NOT_A_DIAGNOSIS,
         difficulty_line=difficulty,
         meaning=SELF_HARM_MEANING if result.self_harm else guidance.meaning,
@@ -211,17 +228,19 @@ def run_checkin_outcome(
 ) -> Outcome:
     """Run a check-in and show the result; return it with a flag for "the user left".
 
-    This function never saves the result. After a PHQ-2 at or above its cut-point the full PHQ-9 is
-    offered (``q`` at that prompt means no), and the PHQ-9 result is returned if it is taken.
-    If the user quits during that PHQ-9, the PHQ-2 result already shown is returned. If a
-    non-zero answer to the self-harm item was given and the user then quits, the crisis
-    reminder is shown before "Nothing was saved."
+    This function never saves anything. After a PHQ-2 at or above its cut-point, or a WHO-5 at
+    or below its cut-off, the full PHQ-9 is offered (``q`` at that prompt means no). If it is
+    taken, the PHQ-9 supersedes the PHQ-2 (``results`` holds only the PHQ-9), but the WHO-5 is
+    kept next to it (``results`` holds both, so the caller can save both at once). If the user
+    quits during that PHQ-9, the earlier result already shown is returned; for the WHO-5 it
+    can still be saved (``save_after_quit``), for the PHQ-2 nothing is offered. If a non-zero
+    answer to the self-harm item was given and the user then quits, the crisis reminder is
+    shown before the "not saved" line. Saving is done by the caller
+    (``lisa_companion.history``) when ``offer_save`` is true.
     ``on_crisis``, if given, is called once with ``read`` and ``write`` after the helplines of
     a self-harm result (or the reminder, when the user quit after answering the self-harm
     item) have been shown, so it can offer the user's own safety plan. It never changes the
     outcome, and an error in it is ignored.
-    Saving, when the user wants it, is done by the caller (``lisa_companion.history``), and only
-    when ``quit`` is false.
     """
     q = MEASURES[measure]
     write(DISCLAIMER)
@@ -231,7 +250,7 @@ def run_checkin_outcome(
         else "Nothing you answer is saved."
     )
     write(f"\n{NOT_A_DIAGNOSIS} {saved} Type q at any time to quit.")
-    result: Result | None = None
+    results: list[Result] = []
     offered = False
 
     def offer() -> None:
@@ -256,6 +275,7 @@ def run_checkin_outcome(
 
     try:
         result = _ask_questionnaire(q, country, read, write)
+        results.append(result)
         for line in format_results(q, result, country):
             write(line)
         if result.self_harm:
@@ -263,18 +283,26 @@ def run_checkin_outcome(
         if result.offer_full is not None:
             full = MEASURES[result.offer_full]
             if _yes(read, write, f"\nTake the {full.name} now? (y/n): "):
-                result = _ask_questionnaire(full, country, read, write)
-                for line in format_results(full, result, country):
+                followed = _ask_questionnaire(full, country, read, write)
+                if not q.follow_up_keeps_result:
+                    results.clear()
+                results.append(followed)
+                for line in format_results(full, followed, country):
                     write(line)
-                if result.self_harm:
+                if followed.self_harm:
                     offer()
-        return Outcome(result, quit=False)
+        return Outcome(tuple(results), quit=False)
     except _Quit as quit_:
-        if result is not None and result.offer_full is not None:
-            full_name = MEASURES[result.offer_full].name
+        first = results[0] if results else None
+        keep = first is not None and q.follow_up_keeps_result
+        if first is not None and first.offer_full is not None:
+            full_name = MEASURES[first.offer_full].name
             write(f"\nThe {full_name} was not completed. Your {q.name} result is above.")
-        if quit_.self_harm_answered or (result is not None and result.self_harm):
+        if quit_.self_harm_answered or any(r.self_harm for r in results):
             write(crisis_reminder(country))
             offer()
-        write(NOTHING_SAVED)
-        return Outcome(result, quit=True)
+        if keep and will_offer_save:
+            write(f"Your {q.name} result can still be saved.")
+        else:
+            write(NOTHING_SAVED)
+        return Outcome(tuple(results), quit=True, save_after_quit=keep)

@@ -205,8 +205,18 @@ def _forget_answers(prefix: str = "") -> None:
             state.pop(key, None)
 
 
-def _start_checkin(measure_id: str) -> None:
-    st.session_state.checkin_result = None
+def _start_checkin(measure_id: str, keep_current: bool = False) -> None:
+    """Start a questionnaire. ``keep_current`` holds on to the result on screen, for saving
+    later with the follow-up's (the WHO-5 before the PHQ-9)."""
+    state = st.session_state
+    stored = state.get("checkin_result")
+    # Not carried if it was already saved from its own results page.
+    carry = keep_current and not state.get("saved")
+    state.earlier_results = [stored[1]] if carry and stored is not None else []
+    state.earlier_for = measure_id
+    state.pop("saved", None)
+    state.pop("early_saved", None)
+    state.checkin_result = None
     st.session_state.measure = measure_id
     st.session_state.measure_choice = measure_id
     _forget_answers(measure_id)
@@ -217,6 +227,8 @@ def _new_checkin() -> None:
     _forget_answers()
     _start_checkin(state.get("measure_choice", "phq9"))
     state.pop("saved", None)
+    state.earlier_results = []
+    state.pop("early_saved", None)
 
 
 def _choice(
@@ -247,6 +259,19 @@ def checkin_page(country: str) -> None:
     if stored is not None:
         show_results(MEASURES[stored[0]], stored[1], country)
         return
+    # Streamlit drops the "measure" widget key while another page is shown; the choice is kept.
+    if state.get("measure", state.get("measure_choice")) != state.get("earlier_for"):
+        state.earlier_results = []  # another questionnaire: the held result does not follow it
+    earlier: list[Result] = state.get("earlier_results", [])
+    if state.get("early_saved") and not earlier:
+        st.success(state.early_saved)
+    if earlier:
+        st.info(
+            f"Your {MEASURES[earlier[0].measure_id].name} result is not saved yet. You can save "
+            "it now, or together with the result of the questionnaire below. Switching to another "
+            "questionnaire drops it."
+        )
+        save_section(earlier, early=True)
 
     st.write(
         f"{NOT_A_DIAGNOSIS} Nothing you answer is saved unless you choose to save the result "
@@ -300,8 +325,17 @@ def show_results(q: Questionnaire, result: Result, country: str) -> None:
     st.markdown(f"**What to do next:** {view.next_step}")
     if result.offer_full:
         full = MEASURES[result.offer_full]
-        st.info(f"This score suggests taking the full {full.name} for a fuller picture.")
-        st.button(f"Take the {full.name} now", on_click=_start_checkin, args=(result.offer_full,))
+        if q.follow_up_when_low:
+            st.info(
+                f"A low {q.name} score is worth following with a depression screen ({full.name})."
+            )
+        else:
+            st.info(f"This score suggests taking the full {full.name} for a fuller picture.")
+        st.button(
+            f"Take the {full.name} now",
+            on_click=_start_checkin,
+            args=(result.offer_full, q.follow_up_keeps_result),
+        )
     st.subheader("Looking after yourself")
     st.write(view.self_care_heading)
     st.markdown("\n".join(f"- {t.text} ([{t.source}]({t.url}))" for t in view.self_care))
@@ -312,7 +346,7 @@ def show_results(q: Questionnaire, result: Result, country: str) -> None:
     st.caption(view.credit)
     if view.crisis:
         crisis_box(view.crisis)
-    save_section(result)
+    save_section([*st.session_state.get("earlier_results", []), result])
     st.button("Start a new check-in", on_click=_new_checkin)
 
 
@@ -335,7 +369,7 @@ def _relock(exc: vault.VaultError) -> str:
     return f"{exc}. {RELOCK}"
 
 
-def _save(result: Result, passphrase: str, again: str | None) -> tuple[bool, str]:
+def _save(results: list[Result], passphrase: str, again: str | None) -> tuple[bool, str]:
     """Add ``result`` to the history, creating it if needed. ``(saved, message)``."""
     was_unlocked = st.session_state.get("vault") is not None
     try:
@@ -347,7 +381,8 @@ def _save(result: Result, passphrase: str, again: str | None) -> tuple[bool, str
             if problem:
                 return False, problem + " Nothing was saved."
             opened = vault.Vault.create(passphrase)
-        opened.add(result)
+        for item in results:
+            opened.add(item)
     except vault.WrongPassphraseError as exc:
         return False, f"{exc}. Nothing was saved. Your existing history was not changed."
     except vault.VaultError as exc:
@@ -357,8 +392,9 @@ def _save(result: Result, passphrase: str, again: str | None) -> tuple[bool, str
     return True, "Saved to your encrypted history on this computer."
 
 
-def save_section(result: Result) -> None:
-    if st.session_state.get("saved"):
+def save_section(results: list[Result], early: bool = False) -> None:
+    what = "this result" if len(results) == 1 else f"these {len(results)} results"
+    if not early and st.session_state.get("saved"):
         st.success(st.session_state.saved)
         return
     with st.expander("Save to my encrypted history"):
@@ -374,7 +410,7 @@ def save_section(result: Result) -> None:
         if unlocked:
             st.write("Your history is unlocked in this session, so no passphrase is needed.")
         elif exists:
-            st.write("Enter the passphrase of your existing history to add this result.")
+            st.write("Enter the passphrase of your existing history to add " + what + ".")
         else:
             st.write(
                 "This creates an encrypted history file on this computer, protected by a "
@@ -386,11 +422,15 @@ def save_section(result: Result) -> None:
                 passphrase = st.text_input("Passphrase", type="password")
                 if not exists:
                     again = st.text_input("Type the passphrase again", type="password")
-            submitted = st.form_submit_button("Save this result")
+            submitted = st.form_submit_button(f"Save {what}")
         if submitted:
-            saved, message = _save(result, passphrase or "", again)
+            saved, message = _save(results, passphrase or "", again)
             if saved:
-                st.session_state.saved = message
+                if early:  # the later save then covers only the questionnaire taken next
+                    st.session_state.early_saved = message
+                    st.session_state.earlier_results = []
+                else:
+                    st.session_state.saved = message
                 st.rerun()
             if st.session_state.get("vault") is None and unlocked:
                 st.session_state.save_problem = message  # redraw with the passphrase fields
@@ -461,6 +501,7 @@ def _show_records(records: list[dict[str, Any]], country: str) -> None:
                 "Measure": m.name if m else r["measure"],
                 "Total": r["total"],
                 "Out of": m.max_total if m else None,
+                "Percent": f"{m.percent(r['total'])}%" if m and m.percent_multiplier else "",
                 "Band": r["band"],
                 "Thoughts of self-harm reported": "Yes" if r["self_harm"] else "No",
             }
@@ -472,7 +513,10 @@ def _show_records(records: list[dict[str, Any]], country: str) -> None:
     for measure in MEASURES.values():
         part = frame[frame["Measure"] == measure.name]
         if len(part) >= 2:
-            st.write(f"{measure.name} total (0 to {measure.max_total}), oldest to newest")
+            direction = "higher is better" if measure.higher_is_better else "lower is better"
+            st.write(
+                f"{measure.name} total (0 to {measure.max_total}, {direction}), oldest to newest"
+            )
             st.line_chart(part, x="When (UTC)", y="Total")
     trend = trend_lines(records)
     if trend:

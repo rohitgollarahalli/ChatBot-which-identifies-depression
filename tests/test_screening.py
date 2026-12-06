@@ -1,6 +1,6 @@
 import pytest
 
-from lisa_companion.screening import GAD7, MEASURES, PHQ2, PHQ9
+from lisa_companion.screening import GAD7, MEASURES, PHQ2, PHQ9, WHO5
 from lisa_companion.screening.guidance import NOT_A_DIAGNOSIS, SELF_CARE, guidance_for
 from lisa_companion.screening.model import CREDIT, NOTICE
 
@@ -202,3 +202,91 @@ def test_self_care_has_sources():
         )
         assert "medicat" not in tip.text.lower()
     assert NOT_A_DIAGNOSIS == "This is a screening score, not a diagnosis."
+
+
+# --- WHO-5 Well-Being Index --------------------------------------------------------------
+
+
+def _who5_answers(total):
+    answers = [0] * 5
+    left = total
+    for i in range(5):
+        answers[i] = min(5, left)
+        left -= answers[i]
+    assert left == 0
+    return answers
+
+
+@pytest.mark.parametrize(
+    ("raw", "percent", "band"),
+    [
+        (0, 0, "Very low wellbeing"),
+        (7, 28, "Very low wellbeing"),  # 28 or below
+        (8, 32, "Low wellbeing"),
+        (12, 48, "Low wellbeing"),  # 50 or below
+        (13, 52, "Above the low-wellbeing cut-off"),
+        (25, 100, "Above the low-wellbeing cut-off"),
+    ],
+)
+def test_who5_bands_and_percent(raw, percent, band):
+    result = WHO5.score(_who5_answers(raw))
+    assert (result.total, result.max_total, result.band) == (raw, 25, band)
+    assert result.total * WHO5.percent_multiplier == percent
+    assert not result.self_harm
+
+
+def test_who5_offers_phq9_only_at_or_below_50_percent():
+    assert WHO5.score(_who5_answers(12)).offer_full == "phq9"
+    assert WHO5.score(_who5_answers(0)).offer_full == "phq9"
+    assert WHO5.score(_who5_answers(13)).offer_full is None
+    # PHQ-2 behaviour is unchanged: it offers at or above its cut-point.
+    assert PHQ2.score([1, 2]).offer_full == "phq9"
+    assert PHQ2.score([1, 1]).offer_full is None
+
+
+@pytest.mark.parametrize(
+    "bad", [[1] * 4, [1] * 6, [6] * 5, [-1] * 5, [True] * 5, [1.0] * 5, ["1"] * 5]
+)
+def test_who5_rejects_invalid_answers(bad):
+    with pytest.raises(ValueError):
+        WHO5.score(bad)
+
+
+def test_who5_has_no_difficulty_question_or_self_harm_item():
+    assert WHO5.self_harm_item is None and WHO5.difficulty_question is None
+    with pytest.raises(ValueError):
+        WHO5.score([0] * 5, difficulty=0)
+
+
+def test_who5_wording_is_pinned():
+    """WHO Regional Office for Europe 1998 form; see the citation in measures.py."""
+    assert WHO5.stem == "Please respond to each item regarding how you felt in the last two weeks."
+    assert WHO5.options == (
+        "At no time",
+        "Some of the time",
+        "Less than half of the time",
+        "More than half of the time",
+        "Most of the time",
+        "All of the time",
+    )
+    assert WHO5.items == (
+        "I have felt cheerful and in good spirits",
+        "I have felt calm and relaxed",
+        "I have felt active and vigorous",
+        "I woke up feeling fresh and rested",
+        "My daily life has been filled with things that interest me",
+    )
+    assert WHO5.percent_multiplier == 4
+    assert "Topp" in WHO5.citation and "WHO" in WHO5.citation
+    assert "Pfizer" not in WHO5.credit and "Spitzer" not in WHO5.credit
+    assert MEASURES["who5"] is WHO5
+    assert "CC BY-NC-SA 3.0 IGO" in WHO5.notice and "2024" in WHO5.credit
+    assert "free to use" not in (WHO5.notice + WHO5.credit).lower()
+    assert WHO5.higher_is_better and not PHQ9.higher_is_better
+
+
+def test_who5_guidance_is_not_a_diagnosis_and_suggests_a_depression_screen():
+    low = guidance_for("who5", "Low wellbeing")
+    assert "PHQ-9" in low.next_step and "doctor" in low.next_step
+    assert "PHQ-9" in guidance_for("who5", "Very low wellbeing").next_step
+    assert "diagnos" not in (low.meaning + low.next_step).lower()

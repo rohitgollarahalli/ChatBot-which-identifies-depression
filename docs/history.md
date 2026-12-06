@@ -8,7 +8,7 @@ forget the passphrase, the history cannot be read.** Only results are stored (me
 time, answers, total, band, the self-harm flag, the difficulty answer), never chat text.
 
 ```bash
-lisa history show [--measure phq9] [--country GB]   # dated list and a text trend
+lisa history show [--measure phq9|gad7|phq2|who5] [--country GB]   # dated list and a text trend
 lisa history export results.json    # NEW plaintext JSON file (not encrypted)
 lisa history passphrase             # change the passphrase
 lisa history delete                 # asks you to type DELETE (or use --yes); also removes a safety plan saved in the file
@@ -27,10 +27,14 @@ lisa report --out summary.md --country GB     # Markdown; helplines for a countr
 ```
 
 `lisa report` asks for your history passphrase, then builds a short page you can bring to an
-appointment: the dated scores for each of the PHQ-9, GAD-7 and PHQ-2 with their severity
-band, the trend when there are two or more results, and the same band ranges Lisa uses
-everywhere else. If PHQ-9 item 9 (thoughts of being better off dead or of hurting yourself)
-was ever answered above 0, that is listed first, with helplines. This looks at every saved result, so `--since` never hides it; older ones are marked "before this period", and the page says how many earlier results were left out. The page says plainly that
+appointment: the dated scores for each of the PHQ-9, GAD-7, PHQ-2 and WHO-5 with their severity
+band (the WHO-5 is also shown as a 0-100 percentage and marked "higher = better wellbeing",
+the opposite of the symptom scales, where higher means more symptoms), the trend when
+there are two or more results, and the same band ranges Lisa uses everywhere else. If PHQ-9
+item 9 (thoughts of being better off dead or of hurting yourself) was ever answered above 0,
+that is listed first, with helplines. This looks at every saved result, so `--since` never
+hides it; older ones are marked "before this period", and the page says how many earlier
+results were left out. The page says plainly that
 it is a screening result, not a diagnosis.
 
 - Nothing is written unless you pass `--out FILE`. A `.html` name makes the web page,

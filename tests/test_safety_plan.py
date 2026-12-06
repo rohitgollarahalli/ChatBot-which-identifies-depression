@@ -712,3 +712,17 @@ def test_clear_refuses_symlinked_file(fast_kdf, isolated_data_dir, tmp_path):
     with pytest.raises(vault.VaultError):
         v.clear_safety_plan()
     assert real.exists()
+
+
+def test_who5_then_phq9_item9_offers_plan_once(fast_kdf, isolated_data_dir):
+    make_plan(isolated_data_dir)
+    out = []
+    outcome = run_checkin_outcome(
+        "who5",
+        "US",
+        read=feeder(["0"] * 5 + ["y", *PHQ9_FLAG, "y"]),
+        write=out.append,
+        on_crisis=hook_with(isolated_data_dir, None, Passwords(PASS)),
+    )
+    assert [r.measure_id for r in outcome.results] == ["who5", "phq9"]
+    assert out.count(safety_plan.HEADER) == 1 and SECRET in "\n".join(out)
