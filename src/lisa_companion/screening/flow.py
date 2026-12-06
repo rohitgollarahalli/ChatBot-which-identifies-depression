@@ -35,6 +35,7 @@ NOTHING_SAVED = "Nothing was saved."
 
 
 # The crisis message's last line differs here: the chat's "keep typing" does not fit.
+YES_NO_CLOSING = "You can answer y or n below, or type q to skip it."
 ITEM_CLOSING = "You can keep going with the questions, or stop at any time by typing q."
 RESULT_CLOSING = "Please reach out to one of them first."
 
@@ -66,7 +67,8 @@ class Outcome:
     results: tuple[Result, ...]
     quit: bool
     save_after_quit: bool = False
-    self_harm_seen: bool = False  # a self-harm answer above zero was given at any point
+    # a self-harm answer above zero was given, or crisis words were typed at a prompt
+    self_harm_seen: bool = False
 
     @property
     def result(self) -> Result | None:
@@ -124,12 +126,14 @@ def _show_options(options: tuple[str, ...], write: Callable[[str], None]) -> Non
         write(f"    {value} = {label}")
 
 
-def _screen_text(raw: str, country: str | None, write: Callable[[str], None]) -> bool:
+def _screen_text(
+    raw: str, country: str | None, write: Callable[[str], None], closing: str = ITEM_CLOSING
+) -> bool:
     """Run text typed where an answer was expected through the chat's crisis screen. On a
     match, show the same crisis message (country helplines) and return True."""
     if not needs_crisis_reply(raw):
         return False
-    write("\n" + crisis_message(country, closing=ITEM_CLOSING) + "\n")
+    write("\n" + crisis_message(country, closing=closing) + "\n")
     return True
 
 
@@ -358,7 +362,7 @@ def run_checkin_outcome(
 
     def on_yes_text(raw: str) -> None:
         nonlocal flagged_any, typed_crisis_at_yes
-        if _screen_text(raw, country, write):
+        if _screen_text(raw, country, write, YES_NO_CLOSING):
             flagged_any = typed_crisis_at_yes = True
 
     try:
@@ -376,6 +380,7 @@ def run_checkin_outcome(
             took = _yes(read, write, f"\nTake the {full.name} now? (y/n): ", on_yes_text)
             if typed_crisis_at_yes and not took:
                 write(crisis_reminder(country))  # the helplines stay the last word
+                offer()
             if took:
                 followed, flagged = _ask_questionnaire(full, country, read, write)
                 flagged_any = flagged_any or flagged
@@ -386,7 +391,7 @@ def run_checkin_outcome(
                     write(line)
                 if followed.self_harm:
                     offer()
-                elif needs_changed_answer_reminder(followed, flagged):
+                elif needs_changed_answer_reminder(followed, flagged or typed_crisis_at_yes):
                     _acknowledge_changed_answer()
         return Outcome(tuple(results), quit=False, self_harm_seen=flagged_any)
     except _Quit as quit_:

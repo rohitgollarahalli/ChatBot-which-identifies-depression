@@ -10,6 +10,7 @@ from lisa_companion.safety import CRISIS_MESSAGE, CRISIS_REMINDER, DISCLAIMER
 from lisa_companion.screening.flow import (
     ITEM_CLOSING,
     RESULT_CLOSING,
+    YES_NO_CLOSING,
     run_checkin,
     run_checkin_outcome,
 )
@@ -575,7 +576,7 @@ def test_crisis_text_at_the_follow_up_offer():
     lines = ["3", "3", "I want to kill myself", "n"]
     result, out, _ = _run(lines, measure="phq2")
     assert result.measure_id == "phq2"
-    assert crisis_message(None, closing=ITEM_CLOSING) in out
+    assert crisis_message(None, closing=YES_NO_CLOSING) in out
     assert crisis_reminder(None) in out.split("Please type y or n.")[-1]
 
 
@@ -585,3 +586,31 @@ def test_cli_checkin_crisis_text_end_to_end(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert crisis_message("GB", closing=ITEM_CLOSING) in out
     assert crisis_reminder("GB") in out
+
+
+def test_crisis_text_at_the_offer_then_yes_repeats_the_helplines_after_the_result():
+    lines = ["3", "3", "I want to kill myself", "y", *["0"] * 9]
+    _, out, _ = _run(lines, measure="phq2")
+    assert crisis_message(None, closing=YES_NO_CLOSING) in out
+    assert "keep going with the questions" not in out
+    assert crisis_reminder(None) in out.split("PHQ-9 result")[-1]
+
+
+def test_crisis_text_at_the_offer_then_no_offers_the_safety_plan():
+    calls = []
+    feed = iter(["3", "3", "I want to kill myself", "n"])
+    out = []
+    run_checkin_outcome(
+        "phq2",
+        read=lambda _p: next(feed),
+        write=out.append,
+        on_crisis=lambda r, w: calls.append(1),
+    )
+    assert calls == [1]
+    assert out.count(CRISIS_REMINDER) == 1
+
+
+def test_crisis_text_at_the_offer_then_quit_shows_one_reminder():
+    _, out, _ = _run(["3", "3", "I want to kill myself"], measure="phq2")
+    assert out.count(CRISIS_REMINDER) == 1
+    assert out.index(CRISIS_REMINDER) < out.index("Nothing was saved.")
