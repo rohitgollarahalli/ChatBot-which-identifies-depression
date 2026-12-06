@@ -140,7 +140,8 @@ Exactly what is stored, the threat model and how to delete everything:
   shows crisis resources and replaces the usual advice with "talk to someone today",
   whatever the total score.
 - **It errs towards false positives.** Showing help to someone who did not need it costs
-  little; missing someone who did costs a lot.
+  little; missing someone who did costs a lot. It also reads through spacing tricks and
+  look-alike letters ("k i l l", "kіll"), but a determined misspelling can still get past it.
 - **Helplines are checked per country** (US, CA, GB, IE, AU, IN, NZ, DE, FR, NL), each with a date and
   sources in `src/lisa_companion/helpline_data.py`. They can change; the India number could
   only be confirmed through government press material. For other countries Lisa points to

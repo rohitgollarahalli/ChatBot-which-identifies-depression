@@ -20,6 +20,7 @@ Messages over 2000 characters (the web app's limit) are still checked in full fo
 
 Every message you type is screened for crisis language before anything else happens, and so
 is every reply; see the Safety section of the [README](../README.md#safety).
+Spaced-out letters ("k i l l") and look-alike letters from other alphabets are read as plain text before the check.
 The screen is English first: besides English it only knows a short list of common phrases in German,
 French, Dutch and Spanish, and misses many other ways of saying the same. A message in any
 other language gets no crisis check.

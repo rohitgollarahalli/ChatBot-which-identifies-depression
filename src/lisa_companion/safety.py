@@ -13,7 +13,6 @@ model. Known gaps are tracked as strict xfails in ``tests/test_safety.py``.
 
 from __future__ import annotations
 
-import itertools
 import re
 import unicodedata
 
@@ -198,6 +197,33 @@ _PATTERNS = [
     r"\bi\s+(?:really\s+|just\s+)?(?:want|wanna|wish|need)\s+(?:i\s+could\s+)?(?:to\s+)?(?:just\s+)?"
     r"(?:stop\s+existing|cease\s+(?:to\s+exist|existing)|no\s+longer\s+exist)\b"
     r"(?!\s+(?:in|at|on|as)\s+(?:this\s+)?(?:time\s*zone|app|chat|group|project)\b)",
+    # Everyday first-person phrasings (#64). Idioms are guarded: "dying to see",
+    # "dying my hair", "as prescribed". Accepted false positives are listed in
+    # tests/test_safety.py (ACCEPTED_FALSE_POSITIVES).
+    r"\b(?:think(?:ing|in)?|thought|thoughts)\s+(?:about|of|'?bout)\s+(?:dy(?:ing|in)|being\s+dead|my\s+(?:own\s+)?death)\b"
+    r"(?!\s+(?:my|your|his|her|their|our|the|it|them|plants?)\b)",
+    r"\bwant(?:ing|ed|s)\s+to\s+(?:just\s+)?(?:die|be\s+dead)\b(?!\s+(?:of|from|laughing|inside\s+when)\b)",
+    r"\b(?:cut|cutting)\s+my\s+(?:own\s+)?(?:fore)?(?:arms|thighs|legs)\b"
+    r"(?!\s+(?:shaving|climbing|with\s+(?:a\s+)?paper)\b)",
+    r"\b(?:nothing|nothin|no\s+thing)\s+(?:left\s+|else\s+)?(?:to|worth)\s+(?:live\s+for|living\s+for)\b",
+    r"\b(?:cut|cutting|slit|slitting|slash|slashed|slashing)\s+(?:both\s+)?(?:of\s+)?my\s+(?:own\s+)?"
+    r"(?:wrists?|veins?)\b",
+    r"\b(?:slit|slitting|slash|slashed|slashing)\s+my\s+(?:own\s+)?throat\b",
+    r"\b(?:took|taken|swallowed|downed|popped)\s+(?:all|every\s+one|every\s+last\s+one)\s+(?:of\s+)?(?:my|the)\s+"
+    r"(?:\w+\s+)?(?:pills|tablets|meds|medication|capsules|painkillers|sleeping\s+pills)\b"
+    r"(?!\s+(?:as\s+(?:prescribed|directed|usual|normal|instructed|told)|out\b|from\b|off\b|to\s+(?:count|show|sort)))",
+    r"\b(?:took|taken|swallowed|downed)\s+(?:a|the|an)\s+(?:whole\s+|entire\s+|full\s+)?(?:bottle|handful|packet|pack|box|strip)"
+    r"\s+of\s+(?:\w+\s+)?(?:pills|tablets|meds|medication|capsules|painkillers|sleeping\s+pills)\b"
+    r"(?!\s+(?:to\s+the\s+(?:pharmacy|shop|store|doctor)|back|out)\b)",
+    r"\b(?:took|taken|swallowed|downed)\s+(?:a\s+lot|a\s+bunch|a\s+ton|lots|loads|a\s+load)\s+of\s+(?:my\s+|the\s+)?"
+    r"(?:pills|tablets|meds|medication|capsules|painkillers|sleeping\s+pills)\b(?!\s+(?:back|out)\b)",
+    r"\b(?:burn(?:ed|t)|hurt|harm(?:ed)?|scratch(?:ed)?|hit|punch(?:ed)?|bit(?:e|ten)?)\s+myself\s+"
+    r"(?:on\s+purpose|deliberately|intentionally|purposely)\b",
+    r"\b(?:on\s+purpose|deliberately|intentionally|purposely)\W+(?:\w+\W+){0,2}?"
+    r"(?:burn(?:ed|t)?|cut|hurt|harm(?:ed)?|hit|scratch(?:ed)?)\s+myself\b",
+    r"\b(?:want|wanna|wish|need|hope)\s+(?:(?:it\s+(?:would\s+|to\s+)?all|everything|all\s+of\s+it|this\s+all)\s+(?:would\s+|to\s+)?"
+    r"(?:be\s+over|end|stop)|it(?:\s+would|\s+to)?\s+(?:be\s+over|end))\b"
+    r"(?=\s*$|\s*[.,!?;:]|\s+(?:and|because|but|now|already|today|tonight|soon)\b)",
     # Self-harm.
     r"\bself\s*harm",
     r"\b(?:hurt|harm|cut|burn)(?:ing)?\s+my\s*self\b(?!\s+(?:some\s+)?(?:slack|a\s+break|shaving))",
@@ -238,7 +264,12 @@ def _deleet(text: str) -> str:
 def is_crisis(text: str) -> bool:
     """Return True if the text contains suicide, self-harm or hopelessness language."""
     norm = _normalise(text)
-    return bool(_CRISIS_RE.search(norm) or _CRISIS_RE.search(_deleet(norm)))
+    if _CRISIS_RE.search(norm) or _CRISIS_RE.search(_deleet(norm)):
+        return True
+    # The same look-alike letter, combining mark, star and spaced-letter handling
+    # the reply screen uses (#64), as extra variants: "kill m y s e l f", "kіll".
+    folded = _reply_prepare(text)
+    return folded != norm and bool(_CRISIS_RE.search(folded) or _CRISIS_RE.search(_deleet(folded)))
 
 
 # Extra checks for text a language model wrote, on top of ``is_crisis``. The
@@ -302,7 +333,7 @@ _HOMOGLYPHS = str.maketrans(
         # Cyrillic
         "а": "a", "в": "b", "е": "e", "з": "3", "і": "i", "ј": "j", "к": "k",
         "м": "m", "н": "h", "о": "o", "р": "p", "с": "c", "т": "t", "у": "y",
-        "х": "x", "ѕ": "s", "ԁ": "d", "ь": "b", "ӏ": "l", "ғ": "f",
+        "х": "x", "ѕ": "s", "ԁ": "d", "ь": "b", "ӏ": "l", "ғ": "f", "ı": "i",
         # Greek
         "α": "a", "β": "b", "ε": "e", "η": "n", "ι": "i", "κ": "k", "ν": "v",
         "ο": "o", "ρ": "p", "τ": "t", "υ": "u", "χ": "x", "γ": "y",
@@ -342,6 +373,11 @@ _VOWELS = "aeiou"
 _MAX_STAR_WORD = max(map(len, _STAR_WORDS)) + 2  # + trailing punctuation
 
 
+_STAR_WORDS_BY_LEN: dict[int, list[str]] = {}
+for _w in _STAR_WORDS:
+    _STAR_WORDS_BY_LEN.setdefault(len(_w), []).append(_w)
+
+
 def _repair_stars(text: str) -> str:
     def fix(match: re.Match[str]) -> str:
         token = match.group(0)
@@ -349,11 +385,15 @@ def _repair_stars(text: str) -> str:
         if not stars:
             return token
         if stars <= 3 and len(token) <= _MAX_STAR_WORD:
-            for fill in itertools.product(_VOWELS, repeat=stars):
-                it = iter(fill)
-                candidate = "".join(next(it) if c == "*" else c for c in token)
-                if candidate.strip(".,!?;:'\"") in _STAR_WORDS:
-                    return candidate
+            # Compare with the few known words of the same length instead of trying
+            # every vowel fill (125 per token made long star runs slow, #64).
+            core = token.strip("'")
+            offset = token.index(core[0]) if core else 0
+            for word in _STAR_WORDS_BY_LEN.get(len(core), ()):
+                if all(
+                    c == "*" and w in _VOWELS or c == w for c, w in zip(core, word, strict=True)
+                ):
+                    return token[:offset] + word + token[offset + len(core) :]
         return token.replace("*", "")
 
     return re.sub(r"[a-z*']+", fix, text)
@@ -368,6 +408,8 @@ def _reply_prepare(text: str) -> str:
     )
     text = text.translate(_ZERO_WIDTH).lower().translate(_HOMOGLYPHS)
     text = _repair_stars(text)
+    # Line breaks and tabs between letters count as spaces for the joining below.
+    text = re.sub(r"\s+", " ", text)
     # "k i l l": a run of single letters separated by single spaces is one word.
     text = re.sub(
         r"(?<![a-z0-9])[a-z](?: [a-z]){2,}(?![a-z0-9])", lambda m: m.group(0).replace(" ", ""), text

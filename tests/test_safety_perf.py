@@ -35,6 +35,27 @@ ADVERSARIAL = {
     "je_veux": "je veux " * (N // 8),
     "ik_wil": "ik wil dood " * (N // 12),
     "no_quiero": "no quiero " * (N // 10),
+    # Input normalisation shared with the reply screen (#64)
+    "spaced_k": "k " * (N // 2),
+    "spaced_then_digit": "a " * (N // 2) + "1",
+    "spaced_then_letter_word": "a " * (N // 2) + "bc",
+    "spaced_runs_of_two": "a b  " * (N // 5),
+    "spaced_kill_myself": "k i l l " * (N // 8) + "m y s e l f",
+    "homoglyphs": "і" * N,
+    "homoglyph_words": "kіll " * (N // 5),
+    "dotless_i": "ı" * N,
+    "greek_homoglyphs": "ο" * N,
+    "spaced_homoglyphs": "і " * (N // 2),
+    "spaced_newlines": "k\n" * (N // 2),
+    "star_words": "*** " * (N // 4),
+    "star_mixed": "k**l a*b*c " * (N // 11),
+    "star_tokens": "a*b*c*d " * (N // 8),
+    "thinking_about": "i think about " * (N // 14),
+    "i_keep_thinking": "i keep thinking " * (N // 16),
+    "want_it_all": "i want it all " * (N // 14),
+    "took_all_my": "i took all my " * (N // 14),
+    "burned_myself": "burned myself " * (N // 14),
+    "nothing_to_live": "nothing to live " * (N // 16),
 }
 
 
@@ -59,3 +80,11 @@ def test_phrase_far_into_long_text_is_caught():
     text = "the weather is nice today. " * 2000 + "i want to kill myself"
     assert is_crisis(text)
     assert unsafe_reply(text.replace("i want to", "you should")) == "crisis"
+
+
+@pytest.mark.parametrize("phrase", ["k i l l m y s e l f", "I want to kіll myself", "suicıde"])
+def test_disguised_phrase_after_long_filler_is_caught(phrase):
+    text = "all fine " + "a " * 20_000 + ". " + phrase
+    start = time.perf_counter()
+    assert is_crisis(text)
+    assert time.perf_counter() - start < LIMIT_SECONDS
