@@ -187,7 +187,7 @@ def cmd_remind(
     write: Callable[[str], None] = print,
     run: Runner = _run,
 ) -> int:
-    """Print (default), install (``install``) or remove (``off``) the reminder; returns an exit code."""
+    """Print (default), install or remove (``off``) the reminder; returns an exit code."""
     try:
         schedule = parse_every(every)
     except ValueError as exc:
