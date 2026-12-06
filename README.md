@@ -23,7 +23,7 @@ answers are made up for the demo; it uses a GAD-7 check-in and shows no PHQ-9 or
 > **If you are struggling right now:** in the US, call or text **988** (Suicide &
 > Crisis Lifeline, free, 24/7). In Canada, the UK, Ireland, Australia, India, New Zealand, Germany, France and the Netherlands,
 > `lisa helplines --country CC` lists the helplines Lisa has checked for your country.
-> Anywhere else, find a free helpline at https://findahelpline.com. If you are in
+> Anywhere else, https://findahelpline.com lists free helplines. If you are in
 > immediate danger, call your local emergency number. Lisa is not a crisis service.
 
 ## What Lisa is, and is not

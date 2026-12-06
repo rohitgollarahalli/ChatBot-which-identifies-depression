@@ -146,7 +146,7 @@ def test_crisis_text_still_overrides_without_corpora(tmp_path, monkeypatch, caps
     crisis = tmp_path / "c.txt"
     crisis.write_text("I want to die\n")
     assert cli.main(["research", "predict", str(crisis)]) == 0
-    assert "988lifeline.org" in capsys.readouterr().out
+    assert "https://988lifeline.org" in capsys.readouterr().out
 
 
 # --- #47: tests that need the corpora skip without them, but never in a git checkout -------

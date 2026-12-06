@@ -66,7 +66,7 @@ def crisis_message(country: str | None = None, closing: str | None = None) -> st
 
 
 def crisis_reminder(country: str | None = None) -> str:
-    """A short reminder for ``country``; ``None`` gives ``safety.CRISIS_REMINDER`` exactly.
+    """A compact reminder for ``country``; ``None`` gives ``safety.CRISIS_REMINDER`` exactly.
 
     For a country (or an unknown code) it lists every helpline, the findahelpline.com
     directory and the emergency line, one per line, with no punctuation after any URL.

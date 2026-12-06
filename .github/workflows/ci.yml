@@ -66,12 +66,12 @@ jobs:
               assert not (data / name).exists(), name + ' must not ship (unlicensed, #40)'
           "
           echo "good-bye" | smoke/bin/lisa chat
-          echo "I want to die" | smoke/bin/lisa chat | grep -F "988lifeline.org"
+          echo "I want to die" | smoke/bin/lisa chat | grep -F "https://988lifeline.org"
           echo "I had a long day at work." > ok.txt
           if smoke/bin/lisa research predict ok.txt 2> err.txt; then echo "expected an error without corpora"; exit 1; fi
           grep -F -e "--data" err.txt
           echo "I want to die" > crisis.txt
-          smoke/bin/lisa research predict crisis.txt | grep -F "988lifeline.org"
+          smoke/bin/lisa research predict crisis.txt | grep -F "https://988lifeline.org"
           python - <<'PY'
           words = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima".split()
           rows = ["text,label,group"]

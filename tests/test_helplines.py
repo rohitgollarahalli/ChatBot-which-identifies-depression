@@ -9,7 +9,7 @@ from lisa_companion.helplines import (
     helpline_lines,
     normalize_country,
 )
-from lisa_companion.safety import CRISIS_MESSAGE, CRISIS_REMINDER
+from lisa_companion.safety import CRISIS_MESSAGE, CRISIS_REMINDER, DISCLAIMER
 
 
 def test_none_is_exactly_the_existing_message():
@@ -168,6 +168,7 @@ def _all_texts():
     for code in [None, "", "ZZ", *COUNTRIES]:
         yield crisis_reminder(code)
         yield crisis_message(code)
+    yield DISCLAIMER
 
 
 def test_no_url_is_followed_by_punctuation_anywhere():
@@ -199,10 +200,24 @@ def test_unknown_country_reminder_has_generic_emergency_line():
 def test_default_and_us_share_one_source():
     from lisa_companion.safety import CRISIS_MESSAGE as default
 
-    for line in COUNTRIES["US"].lines:
-        assert line[0].lower() + line[1:] in default or line in default
+    first, *rest = COUNTRIES["US"].lines
+    assert first[0].lower() + first[1:] in default
+    assert all(line in default for line in rest)
     us = crisis_message("US")
     # the same 988 and Crisis Text Line facts in both texts
     for needle in ("988", "https://988lifeline.org", "741741", "Crisis Text Line"):
         assert needle in default and needle in us
     assert "988lifeline.org/chat" not in default
+
+
+def test_no_input_error_puts_the_reminder_on_its_own_lines(monkeypatch, capsys):
+    import sys
+
+    from lisa_companion import cli
+
+    monkeypatch.setattr(sys, "stdin", None)
+    code = cli.main(["chat", "--country", "GB"])
+    err = capsys.readouterr().err
+    assert code == 2
+    assert "there is no input to read from.\nPlease remember, help is available:\n" in err
+    assert "Shout" in err and "999" in err

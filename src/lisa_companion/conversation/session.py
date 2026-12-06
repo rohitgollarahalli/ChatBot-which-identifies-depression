@@ -153,7 +153,7 @@ def run(
             text = reply.text
             first_crisis = False
             if reply.crisis:
-                # Full message once; a short reminder after, so reassurances
+                # Full message once; a reminder after, so reassurances
                 # ("I'm not suicidal") don't get the same wall of text.
                 text = reminder if crisis_seen else crisis_text
                 first_crisis = not crisis_seen

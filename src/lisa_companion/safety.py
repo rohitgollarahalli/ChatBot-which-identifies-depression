@@ -62,9 +62,9 @@ DISCLAIMER = (
     "Lisa is a self-help program, not a person and not a medical device. It cannot diagnose "
     "depression or any other condition. If you're struggling, please talk to a doctor or a "
     "mental-health professional. In a crisis, call or text 988 if you are in the US. In other "
-    "countries, use the helplines for your country (run: lisa helplines --country CC, for "
-    f"{_or_list(list(COUNTRIES))}) or find a free one at https://findahelpline.com. If you are "
-    "in immediate danger, call your local emergency number."
+    "countries, find a free helpline at https://findahelpline.com or use the helplines for "
+    f"your country (run: lisa helplines --country CC, for {_or_list(list(COUNTRIES))}). If you "
+    "are in immediate danger, call your local emergency number."
 )
 
 _ZERO_WIDTH = dict.fromkeys(map(ord, "​‌‍⁠﻿­"), None)

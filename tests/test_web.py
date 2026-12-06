@@ -168,7 +168,9 @@ def test_chat_crisis_reply_uses_selected_country(spy):
 def ends_with_reminder(value, code):
     """The page shows the reminder as Markdown (bullets, blank lines), so compare line by line."""
     lines = [line.strip().removeprefix("- ") for line in crisis_reminder(code).splitlines()]
-    return all(line in value for line in lines) and value.endswith(lines[-1])
+    bullets = [f"- {line}" for line in lines[1:]]
+    positions = [value.find(piece) for piece in [lines[0], *bullets]]
+    return min(positions) >= 0 and positions == sorted(positions) and value.endswith(lines[-1])
 
 
 def test_im_done_after_a_crisis_message_shows_the_helplines_line(spy):
