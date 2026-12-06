@@ -39,6 +39,6 @@ lisa checkin --measure gad7 --country GB
 - Helplines were checked on 2026-12-05 and can change. The India number could only be
   confirmed through government press material, not the official site.
 
-Research mode:
-
 Saved results are described in [History](history.md).
+
+Just need a helpline? `lisa helplines --country CC` prints them at once, without the questions.

@@ -508,3 +508,26 @@ def test_chat_ollama_unreachable_falls_back(monkeypatch, capsys):
     assert cli.main(["chat", "--engine", "ollama", "--ollama-url", f"http://127.0.0.1:{port}"]) == 0
     out = capsys.readouterr().out
     assert out.count("The local model isn't available (connection refused)") == 1
+
+
+def test_helplines_lists_a_countrys_helplines_without_asking_anything(capsys):
+    assert cli.main(["helplines", "--country", "GB"]) == 0
+    out = capsys.readouterr().out
+    assert "Samaritans: call 116 123" in out
+    assert "https://findahelpline.com" in out
+    assert "999" in out
+
+
+def test_helplines_without_a_country_shows_the_generic_help_and_every_country_code(capsys):
+    assert cli.main(["helplines"]) == 0
+    out = capsys.readouterr().out
+    assert "988" in out and "https://findahelpline.com" in out
+    for code in ("US", "CA", "GB", "IE", "AU", "IN"):
+        assert code in out
+
+
+def test_helplines_unknown_country_says_so_and_still_helps(capsys):
+    assert cli.main(["helplines", "--country", "ZZ"]) == 0
+    captured = capsys.readouterr()
+    assert "no verified helplines for country 'ZZ'" in captured.err
+    assert "https://findahelpline.com" in captured.out

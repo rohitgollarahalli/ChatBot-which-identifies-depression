@@ -8,7 +8,7 @@ build-backend = "hatchling.build"
 [project]
 name = "lisa-companion"
 version = "0.2.0"
-description = "Lisa: a private, local mental-health check-in companion (ELIZA-style chat, PHQ-9 and GAD-7 check-ins, a crisis-language safety screen). Not a medical device."
+description = "Lisa: a private, local chatbot that helps you assess your mental health (PHQ-9 depression and GAD-7 anxiety screening, ELIZA-style chat, a crisis-language safety screen). Not a medical device."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "src/lisa_companion/research/data/LICENSE-GoEmotions.txt"]

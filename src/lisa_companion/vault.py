@@ -223,12 +223,12 @@ def default_data_dir() -> Path:
         global _legacy_variable_warned
         name, override = LEGACY_DATA_DIR_VARIABLE, os.environ[LEGACY_DATA_DIR_VARIABLE]
         if not _legacy_variable_warned:
-            _legacy_variable_warned = True
             warnings.warn(
                 f"{LEGACY_DATA_DIR_VARIABLE} is deprecated; set LISA_DATA_DIR instead",
                 FutureWarning,
                 stacklevel=2,
             )
+            _legacy_variable_warned = True  # after warn(): under -W error it is not "used up"
     if override:
         path = Path(override)
         if not path.is_absolute():

@@ -17,6 +17,8 @@ release; see the rename entry under Changed.
 
 ### Polish (since the rename)
 
+- `lisa helplines [--country CC]`: shows the verified helplines for a country (or the US line
+  and findahelpline.com) at once, without the questionnaire.
 - README rewritten: what Lisa is and is not, quick start, features, privacy, safety. The
   long reference sections moved into `docs/` (`chat.md`, `checkin.md`, `history.md`,
   `web-app.md`, `local-model.md`, `research.md`).
@@ -24,14 +26,14 @@ release; see the rename entry under Changed.
   wording or helpline information); the bug and feature templates are reworded.
 - Dependabot for pip and GitHub Actions; every GitHub Action is pinned to a full commit SHA.
 - The disclaimer is no longer US-only: it keeps 988 for the US and points to the verified
-  country helplines (`lisa checkin --country CC`) and https://findahelpline.com.
+  country helplines (`lisa helplines --country CC`) and https://findahelpline.com.
 - `lisa chat` says that Lisa is a program, not a person, once at the start instead of twice.
 - The `MOODCHECK_DATA_DIR` deprecation warning shows once per process.
 - The finished improvement plan moved to `plans/done/`.
 
 ### Added
 
-- `lisa web`: a local Streamlit app (optional extra: `pip install 'lisa-companion[web]'`;
+- `lisa web`: a local Streamlit app (optional extra: `pip install '.[web]'`;
   without it the command says how to install and exits 2) with Chat, Check-in and History
   pages. It listens on 127.0.0.1 only (no option for anything else), runs headless with
   `browser.gatherUsageStats=false`, XSRF protection on, uploads limited to 1 MB and

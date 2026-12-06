@@ -47,8 +47,8 @@ DISCLAIMER = (
     "Lisa is a self-help program, not a person and not a medical device. It cannot diagnose "
     "depression or any other condition. If you're struggling, please talk to a doctor or a "
     "mental-health professional. In a crisis, call or text 988 if you are in the US. In other "
-    "countries, use the helplines for your country (run: lisa checkin --country CC; it knows "
-    "US, CA, GB, IE, AU and IN) or find a free one at https://findahelpline.com. If you are in "
+    "countries, use the helplines for your country (run: lisa helplines --country CC, for "
+    "US, CA, GB, IE, AU or IN) or find a free one at https://findahelpline.com. If you are in "
     "immediate danger, call your local emergency number."
 )
 

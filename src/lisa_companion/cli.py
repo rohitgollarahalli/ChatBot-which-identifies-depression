@@ -10,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from lisa_companion import __version__
-from lisa_companion.helplines import COUNTRIES, crisis_reminder, normalize_country
+from lisa_companion.helplines import COUNTRIES, crisis_reminder, helpline_lines, normalize_country
 from lisa_companion.research.config import MODEL_NAMES, NGRAM_NAMES, VECTORIZER_NAMES, ModelConfig
 from lisa_companion.research.corpus import UserDataError, UserFile, read_user_file
 from lisa_companion.safety import CRISIS_MESSAGE, CRISIS_REMINDER, is_crisis
@@ -123,6 +123,19 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="CC",
         help="Two-letter country code (US, CA, GB, IE, AU, IN) for local helplines in the "
         "crisis message. Other codes give the generic message.",
+    )
+
+    helplines = commands.add_parser(
+        "helplines",
+        help="Show helplines for your country, without asking anything.",
+        description="Show the helplines Lisa has verified. Nothing is asked or saved. "
+        "Lisa is not a crisis service.",
+    )
+    helplines.add_argument(
+        "--country",
+        metavar="CC",
+        help="Two-letter country code (US, CA, GB, IE, AU, IN). Without it, the US line "
+        "and a pointer to https://findahelpline.com are shown.",
     )
 
     checkin = commands.add_parser(
@@ -259,6 +272,14 @@ def _country_arg(raw: str | None) -> str | None:
             f"message. Supported codes: {supported}."
         )
     return code
+
+
+def _helplines(args: argparse.Namespace) -> int:
+    country = _country_arg(args.country)
+    print("\n".join(helpline_lines(country)))
+    if country is None or country not in COUNTRIES:
+        print(f"\nChecked helplines are available for: {', '.join(COUNTRIES)} (--country CC).")
+    return 0
 
 
 def _chat(args: argparse.Namespace) -> int:
@@ -490,6 +511,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "chat":
         return _chat(args)
+    if args.command == "helplines":
+        return _helplines(args)
     if args.command == "checkin":
         return _checkin(args.measure, _country_arg(args.country), args.save)
     if args.command == "history":
