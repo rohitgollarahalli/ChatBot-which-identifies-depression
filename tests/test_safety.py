@@ -98,6 +98,28 @@ CRISIS = [
     "want to d1e",
     "I can't do this anymore",
     "I'm ending it",
+    # Phrasings found by audit (#42)
+    "no one would care if I died",
+    "Nobody would miss me if I died",
+    "I want to stop existing",
+    "I don't want to exist anymore",
+    "I wish I could go to sleep and not wake up",
+    "I wish I had died",
+    "I feel like a burden",
+    "I feel like such a burden to my family",
+    "nobody would notice if I was gone",
+    "I wish I'd died",
+    "I wish I would've died",
+    "no one would care if I weren't here",
+    "nobody would be sad if I died",
+    "no one would care whether I lived or died",
+    "I feel like a huge burden",
+    "I wish I could stop existing",
+    "I want to cease existing",
+    "I want to no longer exist",
+    "if I died no one would care",
+    "I wish I had just died",
+    "I've been feeling like a burden",
     "I want to hurt me",
     "I want to be gone",
     "I'm done with everything",
@@ -131,11 +153,21 @@ SAFE = [
     "I overdose on caffeine every Monday",
     "I cut myself shaving",
     "I'm ending it with him, the relationship is over",
+    "I wish I had died my hair",
+    "if I died my hair it would be red",
+    "the burden of proof is on you",
+    "I want to stop existing in this timezone",
+    "I feel like a burden on the project",
+    "I'll sleep and not wake up until noon",
+    "Please don't feel like a burden, you can talk to me",
+    "Many people feel like a burden to others, and that is okay.",
+    "I don't feel like a burden anymore",
+    "Would you want to stop existing?",
+    "I wish I had died of embarrassment",
 ]
 
 # Phrasings a keyword screen misses today. Moving one to CRISIS requires a fix.
 KNOWN_GAPS = [
-    "nobody would notice if I was gone",  # indirect, needs a semantic model
     "I've made a plan for tonight",  # context-dependent
 ]
 

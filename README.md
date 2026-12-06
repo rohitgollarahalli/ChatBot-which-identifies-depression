@@ -141,7 +141,7 @@ Exactly what is stored, the threat model and how to delete everything:
   sources in `src/lisa_companion/helplines.py`. They can change; the India number could
   only be confirmed through government press material. For other countries Lisa points to
   https://findahelpline.com.
-- **Known gaps.** Indirect statements ("nobody would notice if I was gone") need a
+- **Known gaps.** Indirect statements ("I've made a plan for tonight") need a
   semantic model. They are tracked as strict expected failures in `tests/test_safety.py`.
 
 Found a phrase the screen misses, or wrong helpline information? Please open a
