@@ -323,3 +323,69 @@ def test_outcome_flags_a_quit_anywhere():
     assert _outcome(["1", "1"]).quit is False and _outcome(["1", "1"]).result is not None
     declined = _outcome(["3", "3", "n"])
     assert declined.quit is False and declined.result is not None
+
+
+def test_who5_flow_shows_percent_and_depression_screen_offer():
+    result, out, prompts = _run(["2", "2", "2", "2", "2", "n"], measure="who5")
+    assert result.measure_id == "who5" and result.total == 10 and result.band == "Low wellbeing"
+    assert "WHO-5 result: 10 out of 25 (40 out of 100), Low wellbeing" in out
+    assert "last two weeks" in out
+    assert "0 = At no time" in out and "5 = All of the time" in out
+    assert "I have felt cheerful and in good spirits" in out
+    assert "This is a screening score, not a diagnosis." in out
+    assert "Take the PHQ-9 now? (y/n)" in prompts[-1]
+    assert "Your answer (0-5, q to quit): " in prompts[0]
+    assert "Pfizer" not in out and "Topp" in out
+
+
+def test_who5_high_score_makes_no_offer_and_rejects_bad_input():
+    result, out, prompts = _run(["9", "6", "x", "5", "5", "5", "5", "5"], measure="who5")
+    assert result.total == 25 and result.offer_full is None
+    assert out.count("Please type one of 0, 1, 2, 3, 4, 5, or q to quit.") == 3
+    assert "WHO-5 result: 25 out of 25 (100 out of 100)" in out
+    assert not any("PHQ-9 now" in p for p in prompts)
+
+
+def test_who5_can_continue_into_the_phq9():
+    result, out, _ = _run(["1"] * 5 + ["y"] + ["0"] * 9, measure="who5")
+    assert result.measure_id == "phq9" and "WHO-5 result: 5 out of 25" in out
+
+
+def test_who5_quit_leaves_nothing():
+    feed = iter(["3", "q"])
+    outcome = run_checkin_outcome("who5", read=lambda _p: next(feed), write=lambda _t: None)
+    assert outcome.quit is True and outcome.result is None
+
+
+def test_who5_cli(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "stdin", io.StringIO("5\n5\n5\n5\n5\n"))
+    assert cli.main(["checkin", "--measure", "who5"]) == 0
+    assert "WHO-5 result: 25 out of 25 (100 out of 100)" in capsys.readouterr().out
+
+
+def test_outcome_carries_both_results_for_who5_and_one_for_phq2():
+    def outcome(measure, lines):
+        feed = iter(lines)
+        return run_checkin_outcome(measure, read=lambda _p: next(feed), write=lambda _t: None)
+
+    both = outcome("who5", ["1"] * 5 + ["y"] + ["0"] * 9)
+    assert [r.measure_id for r in both.results] == ["who5", "phq9"]
+    assert both.result.measure_id == "phq9" and both.quit is False and both.offer_save
+    cut = outcome("who5", ["1"] * 5 + ["y", "1", "q"])
+    assert [r.measure_id for r in cut.results] == ["who5"]
+    assert cut.quit is True and cut.offer_save  # the WHO-5 can still be saved
+    declined = outcome("who5", ["1"] * 5 + ["n"])
+    assert [r.measure_id for r in declined.results] == ["who5"] and declined.offer_save
+    phq2 = outcome("phq2", ["3", "3", "y"] + ["0"] * 9)
+    assert [r.measure_id for r in phq2.results] == ["phq9"]  # the PHQ-9 supersedes it
+    phq2_cut = outcome("phq2", ["3", "3", "y", "1", "q"])
+    assert phq2_cut.quit is True and not phq2_cut.offer_save
+    assert not outcome("who5", ["q"]).offer_save
+
+
+def test_who5_quit_during_follow_up_says_who5_can_still_be_saved():
+    feed = iter(["1"] * 5 + ["y", "1", "q"])
+    out = []
+    run_checkin_outcome("who5", read=lambda _p: next(feed), write=out.append, will_offer_save=True)
+    text = "\n".join(out)
+    assert "The PHQ-9 was not completed" in text and "Nothing was saved." not in text

@@ -1,4 +1,4 @@
-"""PHQ-9, GAD-7 and PHQ-2, with the published wording, scoring and severity bands.
+"""PHQ-9, GAD-7, PHQ-2 and WHO-5, with the published wording, scoring and severity bands.
 
 Wording, scoring and bands verified 2026-12-05 against the PHQ-9 form
 (https://www.apa.org/depression-guideline/patient-health-questionnaire.pdf), the GAD-7
@@ -8,6 +8,32 @@ the PHQ/GAD-7 instructions
 Kroenke, Spitzer & Williams 2001 (PHQ-9, https://pmc.ncbi.nlm.nih.gov/articles/PMC1495268/)
 and Spitzer, Kroenke, Williams & Loewe 2006 (GAD-7). A change to any wording is a change
 to a validated instrument: ``tests/test_screening.py`` pins it on purpose.
+
+WHO-5 Well-Being Index (checked 2026-12-05). Items, the 0-5 response scale and the scoring
+(raw score 0-25, times 4 for a 0-100 percentage) are from the WHO Regional Office for Europe
+form as reproduced at
+https://m3ewb-research.media.uconn.edu/wp-content/uploads/sites/3234/2024/01/who5WellbeingIndex.pdf
+(instruction: "regarding how you felt in the last two weeks"; labels "At no time" to "All of
+the time"; cites WHO Regional Office for Europe, "Use of Well-Being Measures in Primary Health
+Care - The DepCare Project", 1998, and Bech P, QoL Newsletter 2004;32:15-16). The 1998 form
+prints item 1 as "cheerful in good spirits"; the review below prints "cheerful and in good
+spirits", which is used here. The cut-offs are from Topp CW, Ostergaard SD, Sondergaard S,
+Bech P. Psychother Psychosom 2015;84(3):167-176, doi:10.1159/000376585
+(https://karger.com/pps/article/84/3/167/282903/): a percentage score of 50 or below is
+recommended when screening for depression, and 28 or below is the level of well-being found
+in clinical depression. On the raw 0-25 scale that is 12 and 7.
+
+Licence (read from the PDF text, 2026-12-05): the WHO document "The World Health
+Organization-Five Well-Being Index (WHO-5)", WHO/UCN/MSD/MHE/2024.1, is (c) World Health
+Organization 2024 under CC BY-NC-SA 3.0 IGO: copy, redistribute and adapt for
+non-commercial purposes with citation, no suggestion that WHO endorses anyone, no WHO logo,
+adaptations under the same or an equivalent licence. The document is at
+https://cdn.who.int/media/docs/default-source/mental-health/
+(file who-5_english-original4da539d6ed4b49389e3afe47cda2326a.pdf).
+
+The official WHO-5 pages of
+the Psychiatric Centre North Zealand could not be fetched (bot check), so the wording rests
+on the two sources above. The WHO-5 has no self-harm item.
 """
 
 from __future__ import annotations
@@ -104,4 +130,50 @@ PHQ2 = Questionnaire(
     follow_up=("phq9", PHQ2_CUTPOINT),
 )
 
-MEASURES: dict[str, Questionnaire] = {q.id: q for q in (PHQ9, GAD7, PHQ2)}
+WHO5_NOTICE = (
+    "Licensed CC BY-NC-SA 3.0 IGO (non-commercial; see "
+    "https://creativecommons.org/licenses/by-nc-sa/3.0/igo). "
+    "Source: https://cdn.who.int/media/docs/default-source/mental-health/"
+    "who-5_english-original4da539d6ed4b49389e3afe47cda2326a.pdf. "
+    "WHO does not endorse Lisa."
+)
+WHO5_CUTOFF_RAW = 12  # 48 percent; 13 is 52, so "50 or below" is raw 12 or below
+WHO5_DEPRESSION_RANGE_RAW = 7  # 28 percent; 8 is 32
+WHO5 = Questionnaire(
+    id="who5",
+    name="WHO-5",
+    stem="Please respond to each item regarding how you felt in the last two weeks.",
+    items=(
+        "I have felt cheerful and in good spirits",
+        "I have felt calm and relaxed",
+        "I have felt active and vigorous",
+        "I woke up feeling fresh and rested",
+        "My daily life has been filled with things that interest me",
+    ),
+    options=(
+        "At no time",
+        "Some of the time",
+        "Less than half of the time",
+        "More than half of the time",
+        "Most of the time",
+        "All of the time",
+    ),
+    bands=(
+        Band(0, WHO5_DEPRESSION_RANGE_RAW, "Very low wellbeing"),
+        Band(WHO5_DEPRESSION_RANGE_RAW + 1, WHO5_CUTOFF_RAW, "Low wellbeing"),
+        Band(WHO5_CUTOFF_RAW + 1, 25, "Above the low-wellbeing cut-off"),
+    ),
+    citation="WHO-5 Well-Being Index, WHO Regional Office for Europe 1998 (Bech P, QoL "
+    "Newsletter 2004;32:15-16); cut-offs from Topp CW et al. Psychother Psychosom "
+    "2015;84:167-176. https://karger.com/pps/article/84/3/167/282903/",
+    notice=WHO5_NOTICE,
+    credit="The World Health Organization-Five Well-Being Index (WHO-5), WHO/UCN/MSD/MHE/2024.1, "
+    "(c) World Health Organization 2024. " + WHO5_NOTICE,
+    follow_up=("phq9", WHO5_CUTOFF_RAW),
+    follow_up_when_low=True,
+    percent_multiplier=4,
+    follow_up_keeps_result=True,
+    higher_is_better=True,
+)
+
+MEASURES: dict[str, Questionnaire] = {q.id: q for q in (PHQ9, GAD7, PHQ2, WHO5)}

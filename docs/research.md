@@ -46,7 +46,7 @@ browser ──► `web/streamlit_app/app.py` ──► the modules in the table 
 | Module | Job |
 | --- | --- |
 | `src/lisa_companion/safety.py` | Crisis-language screen and help resources |
-| `src/lisa_companion/screening/` | PHQ-9, GAD-7 and PHQ-2: wording, scoring, bands, guidance, the check-in flow |
+| `src/lisa_companion/screening/` | PHQ-9, GAD-7, PHQ-2 and WHO-5: wording, scoring, bands, guidance, the check-in flow |
 | `src/lisa_companion/helplines.py` | Verified helplines per country and the country-aware crisis message |
 | `src/lisa_companion/conversation/` | Engine interface (screens input and output), ELIZA engine, optional local Ollama engine with ELIZA fallback, chat loop |
 | `src/lisa_companion/research/` | Corpus loading, preprocessing, classifier, saved models |
@@ -172,7 +172,7 @@ Full details, sources, licensing and known biases:
 
 | Option      | Choices / description                                             | Default  |
 | ----------- | ----------------------------------------------------------------- | -------- |
-| `--measure` | `phq9`, `gad7`, `phq2`                                            | `phq9`   |
+| `--measure` | `phq9`, `gad7`, `phq2`, `who5`                                    | `phq9`   |
 | `--country` | Country code for helplines; an unknown code gives the generic message | *(US and findahelpline.com)* |
 | `--save`    | After the results, offer to save them to the encrypted history | off |
 
@@ -180,7 +180,7 @@ Full details, sources, licensing and known biases:
 
 | Option      | Description                                                            | Default |
 | ----------- | ---------------------------------------------------------------------- | ------- |
-| `--measure` | `show` only: `phq9`, `gad7`, `phq2` | *(all)* |
+| `--measure` | `show` only: `phq9`, `gad7`, `phq2`, `who5` | *(all)* |
 | `--country` | `show` only: country code for helplines, shown if any result reported self-harm | *(US and findahelpline.com)* |
 | `--yes`     | `delete` only: skip typing `DELETE` | off |
 
