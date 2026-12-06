@@ -4,3 +4,4 @@ pytest-cov
 ruff==0.17.6  # keep in sync with .pre-commit-config.yaml
 mypy==2.4.1
 pre-commit
+hatchling==1.33.0

@@ -1,6 +1,6 @@
 # Data card: research-mode corpora
 
-These three files train the research-mode classifier (`lisa research`). They
+These three files (git checkout only, not in the pip package) train the research-mode classifier (`lisa research`). They
 are small and were put together for a 2018 student project. This card records
 what is known about them, what is not, and why the classifier trained on them
 **does not detect depression**.
@@ -96,7 +96,7 @@ Fine-Grained Emotions", ACL 2020 (https://arxiv.org/abs/2005.00547; data at
 https://github.com/google-research/google-research/tree/master/goemotions). It is
 58k English Reddit comments annotated with 27 emotions or neutral. GoEmotions is
 licensed under Apache-2.0; the full text and a modification notice are in
-`LICENSE-GoEmotions.txt` next to this file.
+`LICENSE-GoEmotions.txt` in this folder of the git repository (left out of the pip package together with the subset).
 
 **How the subset was selected.** `scripts/build_neutral_subset.py` downloads
 `data/train.tsv` and `data/emotions.txt`, then keeps comments whose only label is
@@ -277,8 +277,10 @@ how a dataset confound produces a model that looks accurate and is wrong.
   hiring, insurance, moderation.
 - Publishing the corpora or models trained on them as a depression dataset or
   detector.
-- Redistributing the text outside this repository. For this reason the package
-  is marked `Private :: Do Not Upload` and is not published to PyPI.
+- Redistributing the text outside this repository. For this reason the three corpora
+  are excluded from the sdist and the wheel (`pyproject.toml`, checked by
+  `tests/test_packaging.py` and the release workflow). They are only in a git checkout;
+  an installed package needs `--data` for research mode.
 
 ## Removal requests
 

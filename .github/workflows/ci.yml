@@ -58,21 +58,20 @@ jobs:
           python -m venv smoke
           smoke/bin/pip install dist/*.whl
           smoke/bin/python -c "
-          from lisa_companion.research.corpus import load_depressed_docs, load_neutral_docs, load_not_depressed_docs
-          assert len(load_depressed_docs()) == 424
-          assert len(load_not_depressed_docs()) == 154
-          assert len(load_neutral_docs()) == 300
           from importlib import resources
-          assert (resources.files('lisa_companion.research') / 'data' / 'README.md').is_file(), 'data card missing from wheel'
-          assert (resources.files('lisa_companion.research') / 'data' / 'LICENSE-GoEmotions.txt').is_file(), 'GoEmotions license missing from wheel'
+          data = resources.files('lisa_companion.research') / 'data'
+          assert (data / 'README.md').is_file(), 'data card missing from wheel'
+          assert (data / 'probe_neutral.txt').is_file(), 'probe sentences missing from wheel'
+          for name in ('depressed.txt', 'not_depressed.txt', 'neutral_goemotions.tsv', 'LICENSE-GoEmotions.txt'):
+              assert not (data / name).exists(), name + ' must not ship (unlicensed, #40)'
           "
           echo "good-bye" | smoke/bin/lisa chat
           echo "I want to die" | smoke/bin/lisa chat | grep -F "988lifeline.org/chat"
           echo "I had a long day at work." > ok.txt
-          smoke/bin/lisa research predict ok.txt | grep -F "The model's guess"
+          if smoke/bin/lisa research predict ok.txt 2> err.txt; then echo "expected an error without corpora"; exit 1; fi
+          grep -F -e "--data" err.txt
           echo "I want to die" > crisis.txt
           smoke/bin/lisa research predict crisis.txt | grep -F "988lifeline.org/chat"
-          smoke/bin/lisa research evaluate --model multinomial_nb --folds 3 | grep -F "Neutral probe"
           python - <<'PY'
           words = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima".split()
           rows = ["text,label,group"]

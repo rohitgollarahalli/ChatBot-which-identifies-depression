@@ -50,6 +50,10 @@ class UserDataError(ValueError):
     """The user-supplied CSV is missing, unreadable or invalid."""
 
 
+class BundledDataMissing(UserDataError):
+    """The bundled training corpora are not installed (pip packages leave them out)."""
+
+
 @dataclass(frozen=True)
 class Dataset:
     """Aligned lists: one entry per document."""
@@ -60,8 +64,21 @@ class Dataset:
     sources: list[str]  # reddit_depression | happydb | goemotions_neutral | user
 
 
+def _data_root():  # noqa: ANN202 - an importlib Traversable
+    return resources.files(_PACKAGE) / "data"
+
+
 def _read_bytes(name: str) -> bytes:
-    return (resources.files(_PACKAGE) / "data" / name).read_bytes()
+    try:
+        return (_data_root() / name).read_bytes()
+    except FileNotFoundError:
+        raise BundledDataMissing(
+            f"the bundled training corpus {name} is not installed. The Reddit and HappyDB text "
+            "has no redistribution licence (and the GoEmotions subset is only useful with them), "
+            "so the pip package leaves all three out; it is only in a "
+            "source checkout (git clone, then pip install -e .). Pass your own labelled CSV "
+            "with --data PATH instead."
+        ) from None
 
 
 def read_corpus_text(name: str) -> str:

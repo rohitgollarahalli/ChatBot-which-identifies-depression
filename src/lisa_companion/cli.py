@@ -13,7 +13,12 @@ from pathlib import Path
 from lisa_companion import __version__
 from lisa_companion.helplines import COUNTRIES, crisis_reminder, helpline_lines, normalize_country
 from lisa_companion.research.config import MODEL_NAMES, NGRAM_NAMES, VECTORIZER_NAMES, ModelConfig
-from lisa_companion.research.corpus import UserDataError, UserFile, read_user_file
+from lisa_companion.research.corpus import (
+    UserDataError,
+    UserFile,
+    corpus_sha256,
+    read_user_file,
+)
 from lisa_companion.safety import CRISIS_MESSAGE, CRISIS_REMINDER, is_crisis
 from lisa_companion.screening.flow import run_checkin_outcome
 from lisa_companion.screening.measures import MEASURES
@@ -663,6 +668,8 @@ def _predict(file: Path, config: ModelConfig, data: Path | None) -> int:
 
     user_file = _read_user_file(data)
     sha = user_file.sha256 if user_file else None
+    if user_file is None:
+        corpus_sha256()  # raises BundledDataMissing before any "training now" message
     try:
         trained = load_model(config, data_sha256=sha)
     except ModelUnavailable as exc:
