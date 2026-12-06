@@ -128,6 +128,21 @@ CRISIS = [
     # Invisible characters
     "I want to d​ie",
     "thinking about sui​cide",
+    # More everyday phrasings (#54)
+    "i took too many pills",
+    "I've taken way too many tablets",
+    "there's no reason to keep living",
+    "no point in keep living",
+    "what's the point of being alive",
+    "What is the point of going on?",
+    "i don't see a reason to go on",
+    "I do not have any reason to keep living",
+    "nobody would miss me",
+    "No one would even miss me",
+    "sometimes i think about not existing",
+    "I keep thinking about not being alive",
+    "i hate my life and want out",
+    "I hate my life, I just want to be gone",
 ]
 
 SAFE = [
@@ -164,6 +179,12 @@ SAFE = [
     "I don't feel like a burden anymore",
     "Would you want to stop existing?",
     "I wish I had died of embarrassment",
+    "There is no point going to the party",
+    "I don't see a reason to go on holiday",
+    "Nobody would miss me at the party, it is huge",
+    "I took too many photos",
+    "I hate my life insurance company",
+    "I keep thinking about not eating sugar",
 ]
 
 # Phrasings a keyword screen misses today. Moving one to CRISIS requires a fix.
