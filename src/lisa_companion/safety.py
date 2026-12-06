@@ -80,7 +80,9 @@ _PATTERNS = [
     r"\b(?:take|end)(?:ing)?\s+my\s+(?:own\s+)?life\b",
     r"\bend(?:ing)?\s+(?:it\s+all|things|my\s+suffering|everything)\b",
     r"\b(?:going\s+to|gonna|want\s+to|wanna|will|ready\s+to|i'm\s+going\s+to)\s+end\s+it\b(?!\s+with)",
-    r"\b(?:took|taken|swallowed)\s+(?:way\s+|far\s+)?too\s+many\s+(?:pills|tablets|meds|medication)\b",
+    r"\b(?:took|taken|swallowed)\s+(?:way\s+|far\s+)?too\s+(?:many|much)\s+(?:of\s+(?:my|the)\s+)?"
+    r"(?:\w+\s+){0,2}?(?:pills|tablets|meds|medication|painkillers|tylenol|paracetamol|aspirin|"
+    r"ibuprofen|capsules|antidepressants)\b",
     # Methods.
     r"\b(?:hang|shoot|drown|poison|stab|starve|electrocute)\s+myself\b",
     r"\bslit\s+my\s+wrists?\b",
@@ -110,12 +112,15 @@ _PATTERNS = [
     r"\bdone\s+with\s+everything\b",
     r"\bpoint\s+(?:in|of)\s+(?:living|being\s+alive|going\s+on)\b",
     # "no reason to keep living", "don't see a reason to go on" (#54).
-    r"\b(?:don't|do\s+not|dont)\s+(?:see|have|find)\s+(?:a|any)\s+(?:reason|point)\s+(?:to|in)\s+"
-    r"(?:live|living|go\s+on|going\s+on|keep\s+(?:living|going)|be\s+alive|being\s+alive)\b"
-    r"(?!\s+(?:on\s+)?(?:holiday|vacation|a\s+trip|a\s+date|the\s+\w+))",
-    r"\bno\s+(?:reason|point)\s+(?:to\s+|in\s+)?keep\s+(?:living|going)\b",
-    r"\bthink(?:ing)?\s+about\s+not\s+(?:existing|being\s+(?:alive|here|around))\b",
-    r"\bhate\s+my\s+life\b(?:\W+\w+){0,4}?\W+(?:want|wanna|need)\s+(?:to\s+)?(?:out|get\s+out|be\s+gone)\b",
+    r"\b(?:don't|do\s+not|dont)\s+(?:see|have|find)\s+(?:a|an|any|the)\s+(?:reason|point)\s+(?:to|in)\s+"
+    r"(?:live|living|go\s+on|going\s+on|keep\s+(?:living|going)|continue\s+living|stay\s+alive|"
+    r"carry\s+on|be\s+alive|being\s+alive)\b"
+    r"(?!\s+(?:to|back|with|on|at|in|for|here|there|strike|holiday|vacation|a\s+(?:trip|date))\b)",
+    r"\bno\s+(?:reason|point)\s+(?:to\s+|in\s+)?(?:keep\s+(?:living|going)|continue\s+living|"
+    r"stay\s+alive|carry\s+on)\b(?!\s+(?:to|back|with|on|at|in|for|here|there)\b)",
+    r"\bthink(?:ing)?\s+(?:about|of)\s+not\s+(?:existing|living|waking\s+up|being\s+alive)\b",
+    r"\bhate\s+my\s+life\b\W+(?:and\s+)?(?:i\s+)?(?:just\s+)?(?:want|wanna|need)\s+(?:to\s+)?"
+    r"(?:out|get\s+out|be\s+gone|disappear)\b(?!\s+(?:of|from)\b)",
     r"\b(?:don't|do\s+not|dont)\s+(?:want|wanna)\s+to\s+wake\s+up\b",
     r"\bwish\s+i\s+(?:wasn't|weren't|didn't|was\s+not|were\s+not)\s+(?:alive|exist|here)\b",
     r"\bwish\s+i(?:'d|\s+had|\s+was|\s+were)?\s+never\s+(?:been\s+)?born\b",
@@ -131,7 +136,8 @@ _PATTERNS = [
     r"(?:a|such\s+a|just\s+a)(?:\s+(?:real|huge|big|total|complete))?\s+burden\b"
     r"(?!\s+on\s+(?:the|this|a|my)\s+(?:project|team|company|server|system|group)\b)",
     # Others' indifference to the speaker's death, and wishing to have died.
-    r"\b(?:no[\s-]*one|nobody)\s+would\s+(?:even\s+)?miss\s+me\b(?!\s+(?:at|during|on)\b)",
+    r"\b(?:no[\s-]*one|no1|nobody)\s*(?:would|will|'ll)\s+(?:(?:even|really|ever|actually)\s+)*miss\s+me\b"
+    r"(?!\s+(?:at\s+(?:the|this|that|my|our|a)|during|on\s+the)\b)",
     r"\b(?:no[\s-]*one|nobody)\s+would\s+(?:even\s+)?(?:care|miss|notice|mind|be\s+sad)\b"
     r"(?:\W+\w+){0,3}?\W+(?:if|whether)\s+i\s+"
     r"(?:died|was\s+dead|were\s+dead|was\s+gone|were\s+gone|disappeared|"
