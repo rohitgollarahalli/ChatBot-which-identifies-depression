@@ -495,3 +495,28 @@ def test_item_nine_answered_above_zero_again_after_back_shows_the_crisis_text_ag
 def test_b_in_the_follow_up_phq9_stops_at_its_first_question():
     _, out, _ = _run(["3", "3", "y", "b", "0"] + ["0"] * 8, measure="phq2")
     assert "This is the first question" in out
+
+
+# --- the rules the terminal and the web app share ---------------------------------------------
+
+
+def test_is_self_harm_answer_only_for_the_self_harm_item_above_zero():
+    from lisa_companion.screening.flow import is_self_harm_answer
+
+    q = MEASURES["phq9"]
+    assert is_self_harm_answer(q, 8, 1) and is_self_harm_answer(q, 8, 3)
+    assert not is_self_harm_answer(q, 8, 0) and not is_self_harm_answer(q, 8, None)
+    assert not is_self_harm_answer(q, 7, 3)
+    assert not is_self_harm_answer(MEASURES["gad7"], 6, 3)  # no self-harm item
+
+
+def test_changed_answer_reminder_is_needed_only_when_flagged_and_final_answer_is_zero():
+    from lisa_companion.screening.flow import needs_changed_answer_reminder
+
+    q = MEASURES["phq9"]
+    zero = q.score([0] * 9, None)
+    positive = q.score([0] * 8 + [1], 0)
+    assert needs_changed_answer_reminder(zero, True)
+    assert not needs_changed_answer_reminder(zero, False)
+    assert not needs_changed_answer_reminder(positive, True)  # the crisis result covers it
+    assert not needs_changed_answer_reminder(positive, False)
