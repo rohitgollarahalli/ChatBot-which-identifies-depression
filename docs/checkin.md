@@ -5,7 +5,7 @@ questionnaire, then shows your score, what that band means, what to do next, and
 few self-care points with their sources (NHS and NIMH pages). `--measure gad7` asks the
 seven GAD-7 anxiety questions; `--measure phq2` asks the first two PHQ-9 questions and
 offers the full PHQ-9 if you score 3 or more. `--measure who5` asks the five WHO-5
-Well-Being Index questions (see below). `--country CC` (US, CA, GB, IE, AU or IN)
+Well-Being Index questions (see below). `--country CC` (US, CA, GB, IE, AU, IN, NZ, DE, FR or NL)
 adds helplines for your country.
 
 ```bash

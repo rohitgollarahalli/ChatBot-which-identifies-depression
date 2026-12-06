@@ -1,106 +1,12 @@
-"""Verified helplines per country and the crisis message built from them.
-
-Every entry below was verified on 2026-12-05 against the source named beside it. Do not add a
-number that was not checked against a primary or official source.
-"""
+"""The crisis message built from the checked helplines in ``helpline_data``."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
+from lisa_companion.helpline_data import COUNTRIES, EMERGENCY, Country
 from lisa_companion.safety import CRISIS_MESSAGE, CRISIS_REMINDER
 
 FIND_A_HELPLINE = "https://findahelpline.com"  # free directory run by ThroughLine
-EMERGENCY = "If you are in immediate danger, call your local emergency number."
 _CLOSING = "Please reach out to one of them first. I'm still here if you want to keep typing."
-
-
-@dataclass(frozen=True)
-class Country:
-    code: str
-    name: str
-    lines: tuple[str, ...]
-    emergency: str  # shown instead of the generic emergency line when verified
-    sources: tuple[str, ...]
-
-
-COUNTRIES: dict[str, Country] = {
-    # verified 2026-12-05
-    "US": Country(
-        "US",
-        "the US",
-        (
-            "Call or text 988 (Suicide & Crisis Lifeline, free, 24/7), or chat at "
-            "https://988lifeline.org",
-            "Crisis Text Line: text HOME to 741741 (free, 24/7)",
-        ),
-        "If you are in immediate danger, call 911.",
-        (
-            "https://www.samhsa.gov/mental-health/988/key-messages",
-            "https://www.nimh.nih.gov/health/publications/depression",
-            "https://www.crisistextline.org/",
-        ),
-    ),
-    # verified 2026-12-05
-    "CA": Country(
-        "CA",
-        "Canada",
-        (
-            "Call or text 9-8-8 (Suicide Crisis Helpline, free, 24/7)",
-            "Kids Help Phone (young people): text CONNECT to 686868 "
-            "or call 1-800-668-6868 (free, 24/7)",
-        ),
-        "If you are in immediate danger, call 911.",
-        ("https://988.ca/", "https://kidshelpphone.ca/"),
-    ),
-    # verified 2026-12-05
-    "GB": Country(
-        "GB",
-        "the UK",
-        (
-            "Samaritans: call 116 123 (free, 24 hours, every day)",
-            "Shout: text 85258 (free, 24/7)",
-            "NHS 111 (England) can arrange urgent mental-health support",
-        ),
-        "If you are in immediate danger or have hurt yourself, call 999 or go to A&E.",
-        (
-            "https://www.samaritans.org/how-we-can-help/contact-samaritan/",
-            "https://giveusashout.org/",
-            "https://www.nhs.uk/nhs-services/urgent-and-emergency-care-services/when-to-use-111/",
-        ),
-    ),
-    # verified 2026-12-05
-    "IE": Country(
-        "IE",
-        "Ireland",
-        (
-            "Samaritans: call 116 123 (free, 24 hours, every day)",
-            "Text About It: text TALK to 50808 (free, 24/7)",
-        ),
-        EMERGENCY,
-        (
-            "https://www.samaritans.org/how-we-can-help/contact-samaritan/",
-            "https://www.textaboutit.ie/",
-        ),
-    ),
-    # verified 2026-12-05
-    "AU": Country(
-        "AU",
-        "Australia",
-        ("Lifeline: call 13 11 14, or text 0477 13 11 14 (24/7)",),
-        "If your life is in danger, call 000.",
-        ("https://www.lifeline.org.au/",),
-    ),
-    # verified 2026-12-05 (partial: the official site could not be fetched; the number is
-    # consistently cited by government sources)
-    "IN": Country(
-        "IN",
-        "India",
-        ("Tele-MANAS: call 14416 or 1-800-891-4416 (free, 24/7, many languages)",),
-        EMERGENCY,
-        ("https://pib.gov.in/PressReleasePage.aspx?PRID=2022057",),
-    ),
-}
 
 
 _ALIASES = {"UK": "GB"}

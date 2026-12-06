@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Verified helplines for New Zealand (1737, Lifeline Aotearoa, Suicide Crisis Helpline), Germany (Telefonseelsorge), France (3114) and the Netherlands (113), each checked against the service's own site on 2026-12-06 with the source URL beside the entry (#44). The country list in `--help` and in the disclaimer is now generated from the data, so a new country needs one edit. The data moved to `src/lisa_companion/helpline_data.py`.
+
 - `lisa checkin`: type `b` to go back one question and fix a mistyped answer, for every measure (#45). The final score uses the final answers; a crisis message already shown stays shown, and a short helpline reminder follows the result if a self-harm answer was later changed to zero. The web app is unchanged.
 - `LISA_COUNTRY` sets the default country for `--country` on every command, so helplines are local without typing the flag each time (#43). `--country` still wins, a blank value is ignored, and an unsupported value prints one line naming the variable and gets the same generic message (findahelpline.com, local emergency number) as an unsupported `--country`. `lisa history show` now also reports an unsupported `--country` on stderr like the other commands.
 

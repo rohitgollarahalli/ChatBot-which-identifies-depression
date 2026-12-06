@@ -30,6 +30,8 @@ RESEARCH_NOTE = (
     "screening tool and cannot tell you whether anyone is depressed."
 )
 
+_CODES = ", ".join(COUNTRIES)  # generated: adding a country needs one edit
+
 
 def _err(message: str) -> None:
     print(f"lisa: {message}", file=sys.stderr)
@@ -146,7 +148,7 @@ def build_parser() -> argparse.ArgumentParser:
     chat.add_argument(
         "--country",
         metavar="CC",
-        help="Two-letter country code (US, CA, GB, IE, AU, IN) for local helplines in the "
+        help=f"Two-letter country code ({_CODES}) for local helplines in the "
         "crisis message. Other codes give the generic message.",
     )
 
@@ -159,7 +161,7 @@ def build_parser() -> argparse.ArgumentParser:
     helplines.add_argument(
         "--country",
         metavar="CC",
-        help="Two-letter country code (US, CA, GB, IE, AU, IN). Without it, the US line "
+        help=f"Two-letter country code ({_CODES}). Without it, the US line "
         "and a pointer to https://findahelpline.com are shown.",
     )
 
@@ -173,7 +175,7 @@ def build_parser() -> argparse.ArgumentParser:
     checkin.add_argument(
         "--country",
         metavar="CC",
-        help="Two-letter country code (US, CA, GB, IE, AU, IN) for local helplines.",
+        help=f"Two-letter country code ({_CODES}) for local helplines.",
     )
     checkin.add_argument(
         "--save",
@@ -222,8 +224,7 @@ def build_parser() -> argparse.ArgumentParser:
         sub.add_argument(
             "--country",
             metavar="CC",
-            help="Two-letter country code (US, CA, GB, IE, AU, IN) for the helplines "
-            "listed in the plan.",
+            help=f"Two-letter country code ({_CODES}) for the helplines listed in the plan.",
         )
     plan_delete = plan_commands.add_parser("delete", help="Overwrite and remove the safety plan.")
     plan_delete.add_argument("--yes", action="store_true", help="Do not ask for confirmation.")
@@ -319,7 +320,7 @@ def build_parser() -> argparse.ArgumentParser:
     web.add_argument(
         "--country",
         metavar="CC",
-        help="Two-letter country code (US, CA, GB, IE, AU, IN) to start with; it can be "
+        help=f"Two-letter country code ({_CODES}) to start with; it can be "
         "changed in the app. Other codes give the generic helplines.",
     )
 

@@ -21,7 +21,7 @@ PHQ-2 for depression, GAD-7 for anxiety, WHO-5 for wellbeing). You get a score a
 answers are made up for the demo; it uses a GAD-7 check-in and shows no PHQ-9 or crisis-screen content.</sub>
 
 > **If you are struggling right now:** in the US, call or text **988** (Suicide &
-> Crisis Lifeline, free, 24/7). In Canada, the UK, Ireland, Australia and India,
+> Crisis Lifeline, free, 24/7). In Canada, the UK, Ireland, Australia, India, New Zealand, Germany, France and the Netherlands,
 > `lisa helplines --country CC` lists the helplines Lisa has checked for your country.
 > Anywhere else, find a free helpline at https://findahelpline.com. If you are in
 > immediate danger, call your local emergency number. Lisa is not a crisis service.
@@ -141,8 +141,8 @@ Exactly what is stored, the threat model and how to delete everything:
   whatever the total score.
 - **It errs towards false positives.** Showing help to someone who did not need it costs
   little; missing someone who did costs a lot.
-- **Helplines are checked per country** (US, CA, GB, IE, AU, IN), each with a date and
-  sources in `src/lisa_companion/helplines.py`. They can change; the India number could
+- **Helplines are checked per country** (US, CA, GB, IE, AU, IN, NZ, DE, FR, NL), each with a date and
+  sources in `src/lisa_companion/helpline_data.py`. They can change; the India number could
   only be confirmed through government press material. For other countries Lisa points to
   https://findahelpline.com.
 - **Known gaps.** Indirect statements ("I've made a plan for tonight") need a
