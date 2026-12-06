@@ -2,7 +2,7 @@
 # configuration. Install with `pip install .`; dev tools: requirements-dev.txt.
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling==1.33.0"]  # keep in sync with requirements-dev.txt
 build-backend = "hatchling.build"
 
 [project]
@@ -41,8 +41,9 @@ lisa = "lisa_companion.cli:main"
 [tool.hatch.build.targets.wheel]
 packages = ["src/lisa_companion"]
 
-# The research corpora are third-party text with no redistribution licence (Reddit posts,
-# a HappyDB slice, Reddit comments from GoEmotions); they stay in git checkouts only.
+# The research corpora are third-party text: Reddit posts and a HappyDB slice have no
+# redistribution licence; the GoEmotions comments are Apache-2.0 but only useful with the
+# others, so they stay out too. All stay in git checkouts only.
 # tests/test_packaging.py builds both artifacts and fails if any of them gets in.
 [tool.hatch.build]
 exclude = [

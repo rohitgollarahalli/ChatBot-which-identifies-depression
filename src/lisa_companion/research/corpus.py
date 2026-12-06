@@ -74,7 +74,8 @@ def _read_bytes(name: str) -> bytes:
     except FileNotFoundError:
         raise BundledDataMissing(
             f"the bundled training corpus {name} is not installed. The Reddit and HappyDB text "
-            "has no redistribution licence, so the pip package leaves it out; it is only in a "
+            "has no redistribution licence (and the GoEmotions subset is only useful with them), "
+            "so the pip package leaves all three out; it is only in a "
             "source checkout (git clone, then pip install -e .). Pass your own labelled CSV "
             "with --data PATH instead."
         ) from None

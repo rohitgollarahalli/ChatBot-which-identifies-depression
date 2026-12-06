@@ -78,12 +78,12 @@ SHIPPABLE_DATA = {"README.md", "probe_neutral.txt"}
 
 @pytest.fixture(scope="module")
 def artifacts(tmp_path_factory):
+    pytest.importorskip("hatchling")
     out = tmp_path_factory.mktemp("dist")
     subprocess.run(
-        [sys.executable, "-m", "hatchling", "build", "-d", str(out)],
+        [sys.executable, "-m", "hatchling", "build", "-t", "sdist", "-t", "wheel", "-d", str(out)],
         cwd=ROOT,
         check=True,
-        capture_output=True,
     )
     wheel = next(out.glob("*.whl"))
     sdist = next(out.glob("*.tar.gz"))
@@ -134,7 +134,9 @@ def test_cli_reports_missing_corpora_without_a_traceback(tmp_path, monkeypatch, 
         ["research", "predict", str(note)],
     ):
         assert cli.main(argv) == 2
-        assert "--data" in capsys.readouterr().err
+        err = capsys.readouterr().err
+        assert "--data" in err
+        assert "training a model now" not in err
 
 
 def test_crisis_text_still_overrides_without_corpora(tmp_path, monkeypatch, capsys):

@@ -108,7 +108,7 @@ Hello. How are you feeling today?
 | `lisa breathe [calm\|box\|4-7-8\|grounding]` | A guided breathing or 5-4-3-2-1 grounding exercise with a plain-text countdown (`--no-animation` for one line per step). May help you feel calmer; not a treatment. Nothing is saved. | [breathe](docs/breathe.md) |
 | `lisa remind` | An optional, off-by-default check-in reminder: `lisa remind` shows what it would do, `--install` sets up a local desktop notification (systemd on Linux, launchd on macOS, `schtasks` instructions on Windows), `--off` removes it. No network, no account. | [reminders](docs/remind.md) |
 | `lisa web` | The same chat, check-in and history in a browser, served on `127.0.0.1` only (`pip install '.[web]'`). | [web app](docs/web-app.md) |
-| `lisa research` | An educational classical-NLP pipeline, and an honest look at why a text classifier cannot detect depression. | [research mode](docs/research.md) |
+| `lisa research` | An educational classical-NLP pipeline, and an honest look at why a text classifier cannot detect depression. | [research mode](docs/research.md) (needs a git checkout or `--data`) |
 
 ## Privacy
 

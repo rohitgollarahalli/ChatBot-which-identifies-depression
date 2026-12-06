@@ -70,7 +70,7 @@ phrasings that should and should not trigger the screen.
 
 ## Publishing to PyPI
 
-Not done yet. One thing stands in the way, and it is the owner's call:
+Not done yet. The corpus question is settled; one step is left, and it is the owner's call:
 
 1. **The corpora (settled, #40).** The Reddit, HappyDB and GoEmotions research text has no
    redistribution licence, so `pyproject.toml` excludes it from the sdist and wheel and

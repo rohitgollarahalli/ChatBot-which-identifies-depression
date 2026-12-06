@@ -211,7 +211,7 @@ Passphrases are only ever typed at the hidden prompt in an interactive terminal.
 | `--model`      | `svm`, `multinomial_nb`, `gaussian_nb`, `random_forest`, `mlp`   | `svm`     |
 | `--vectorizer` | `tfidf`, `count`                                                 | `tfidf`   |
 | `--ngram`      | `unigram`, `bigram`                                              | `unigram` |
-| `--data`       | Path to your own CSV (`text`, `label`[, `group`]); `train`, `predict` and `evaluate` | *(bundled corpora)* |
+| `--data`       | Path to your own CSV (`text`, `label`[, `group`]); `train`, `predict` and `evaluate` | *(bundled corpora, git checkout only)* |
 
 `lisa research evaluate` only:
 

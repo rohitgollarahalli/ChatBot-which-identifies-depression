@@ -96,7 +96,7 @@ Fine-Grained Emotions", ACL 2020 (https://arxiv.org/abs/2005.00547; data at
 https://github.com/google-research/google-research/tree/master/goemotions). It is
 58k English Reddit comments annotated with 27 emotions or neutral. GoEmotions is
 licensed under Apache-2.0; the full text and a modification notice are in
-`LICENSE-GoEmotions.txt` next to this file.
+`LICENSE-GoEmotions.txt` in this folder of the git repository (left out of the pip package together with the subset).
 
 **How the subset was selected.** `scripts/build_neutral_subset.py` downloads
 `data/train.tsv` and `data/emotions.txt`, then keeps comments whose only label is
