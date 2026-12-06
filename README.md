@@ -15,6 +15,11 @@ PHQ-2 for depression, GAD-7 for anxiety, WHO-5 for wellbeing). You get a score a
 - **It stays on your computer.** No account, no telemetry, and nothing is saved unless you
   ask. Lisa is named after ELIZA, the 1966 chat program its built-in engine is based on.
 
+![A terminal session: lisa chat shows that Lisa is a program, not a person; then lisa checkin --measure gad7 asks seven questions and shows a score of 7 out of 21 (Mild), "a screening score, not a diagnosis", next steps and helplines.](docs/demo/lisa-demo.gif)
+
+<sub>A real session, recorded by [`docs/demo/record_demo.py`](docs/demo/record_demo.py). The
+answers are made up for the demo; it shows no self-harm content.</sub>
+
 > **If you are struggling right now:** in the US, call or text **988** (Suicide &
 > Crisis Lifeline, free, 24/7). In Canada, the UK, Ireland, Australia and India,
 > `lisa helplines --country CC` lists the helplines Lisa has checked for your country.
@@ -41,8 +46,18 @@ Lisa **is not**:
 
 ## Quick start
 
-You need Python 3.10 or newer and git. Lisa is not published to PyPI, so install it from a
-clone. This takes a couple of minutes:
+You need Python 3.10 or newer. Lisa is not on PyPI yet (see
+[Publishing to PyPI](CONTRIBUTING.md#publishing-to-pypi)), so install it straight from GitHub.
+With [pipx](https://pipx.pypa.io/) (it puts `lisa` on your PATH in its own environment, and
+needs git installed):
+
+```bash
+pipx install git+https://github.com/rohitgollarahalli/lisa
+```
+
+Lisa needs scikit-learn and NLTK, so expect about 200 MB on disk. To upgrade later, run
+`pipx upgrade lisa-companion`; to remove it, `pipx uninstall lisa-companion`. Without pipx,
+install from a clone:
 
 ```bash
 git clone https://github.com/rohitgollarahalli/lisa.git

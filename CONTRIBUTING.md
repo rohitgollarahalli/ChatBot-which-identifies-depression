@@ -67,6 +67,21 @@ Anything that touches crisis detection (`src/lisa_companion/safety.py`) or how t
 crisis language must add or update tests in `tests/test_safety.py`, including
 phrasings that should and should not trigger the screen.
 
+## Publishing to PyPI
+
+Not done yet. Two things stand in the way, and both are the owner's call:
+
+1. **The corpora.** The wheel bundles research-mode training text with no licence (Reddit
+   posts, a HappyDB slice; see `src/lisa_companion/research/data/README.md`). That is why
+   `pyproject.toml` carries the `Private :: Do Not Upload` classifier: PyPI rejects such uploads and
+   `release.yml` refuses to build with it. Before publishing, either leave those files out of
+   the wheel (and make research mode fetch or accept user data) or get permission to
+   redistribute them, then remove the classifier.
+2. **A PyPI trusted publisher.** On pypi.org, add a pending publisher for project
+   `lisa-companion`: owner `rohitgollarahalli`, repository `lisa`, workflow `release.yml`,
+   environment `pypi`. In GitHub, create an environment named `pypi` (add a required reviewer).
+   No API token is needed. Then run the "Release to PyPI" workflow by hand.
+
 ## Reporting problems
 
 Use the [issue forms](https://github.com/rohitgollarahalli/lisa/issues/new/choose). If the
