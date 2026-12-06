@@ -4,12 +4,16 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Lisa is a chatbot that helps you assess your mental health.** You talk to it, and it
-checks in on how you are doing using the same short screening questionnaires doctors use
-for depression, anxiety and wellbeing (PHQ-9, GAD-7, PHQ-2 or WHO-5), then gives you a score and
-plain-language next steps. It is a screening aid, not a diagnosis. It runs privately on
-your own computer and is named after ELIZA, the 1966 chat program its simple built-in
-engine is based on.
+**Lisa is a private check-in that helps you assess your mental health, on your own
+computer.** You can talk to it, or answer a short questionnaire doctors use (PHQ-9 or
+PHQ-2 for depression, GAD-7 for anxiety, WHO-5 for wellbeing). You get a score and plain-language next steps.
+
+- **It is a screening aid, not a diagnosis.** Only a doctor or mental-health professional
+  can tell you what is going on.
+- **It is for you** if you want to put your feelings into words, or bring a concrete
+  score to an appointment.
+- **It stays on your computer.** No account, no telemetry, and nothing is saved unless you
+  ask. Lisa is named after ELIZA, the 1966 chat program its built-in engine is based on.
 
 > **If you are struggling right now:** in the US, call or text **988** (Suicide &
 > Crisis Lifeline, free, 24/7). In Canada, the UK, Ireland, Australia and India,
@@ -33,22 +37,29 @@ Lisa **is not**:
 - a crisis service. Its safety screen is a keyword check: it catches clearly worded crisis
   language and misses indirect statements;
 - a dataset. The research mode's training text is third-party writing without a licence
-  (see [Data and licensing](#data-and-licensing)).
+  (see [Licence and data](#licence-and-data)).
 
 ## Quick start
 
-Requires Python 3.10 or newer. The package is not published to PyPI, so install it from a
-clone:
+You need Python 3.10 or newer and git. Lisa is not published to PyPI, so install it from a
+clone. This takes a couple of minutes:
 
 ```bash
 git clone https://github.com/rohitgollarahalli/lisa.git
 cd lisa
 python3 -m venv .venv && . .venv/bin/activate
 pip install .
-
-lisa chat        # talk; type good-bye to finish. Saves nothing.
-lisa checkin     # the PHQ-9 questionnaire. Saves nothing.
 ```
+
+Then try it:
+
+```bash
+lisa checkin     # your first check-in: nine PHQ-9 questions, then your score. Saves nothing.
+lisa chat        # or just talk; type good-bye to finish. Saves nothing.
+lisa --help      # everything else
+```
+
+Type `q` at any question to leave a check-in. Without `--save`, nothing is written to disk.
 
 This is how a chat starts (real output of `lisa chat`, shortened):
 
@@ -85,10 +96,9 @@ Hello. How are you feeling today?
 
 - Nothing leaves your computer. There is no telemetry and no cloud API. The one network
   use in the default setup is research mode's one-time download of NLTK's stop-word list.
-- A test refuses and records socket connections, name lookups and process starts (including
-  fork and spawn) in the Python process, and best-effort ctypes lookups, while it runs chat,
-  check-ins, the safety plan, history, reports and the web app code, so a stray connection
-  fails the build; see "How this is checked" in [docs/privacy.md](docs/privacy.md).
+- A test fails the build if chat, check-ins, the safety plan, history, reports or the web
+  app code try to open a connection; see "How this is checked" in
+  [docs/privacy.md](docs/privacy.md).
 - Nothing is written to disk unless you ask: `lisa chat --save FILE` or
   `lisa checkin --save`.
 - Chat text is never stored in the history. Saved check-in results are encrypted
@@ -133,15 +143,27 @@ Lisa is not HIPAA compliant or certified.
 - [Local language model](docs/local-model.md): Ollama setup and limits
 - [Research mode](docs/research.md): the classifier, what it really learns, your own data (also has the module map: which module owns safety, scoring and the vault)
 - [Privacy](docs/privacy.md) and [clinical deployment](docs/clinical-deployment.md)
-- [Contributing](CONTRIBUTING.md), [Changelog](CHANGELOG.md), [Security](SECURITY.md)
+- [Contributing](CONTRIBUTING.md), [Changelog](CHANGELOG.md), [Security](SECURITY.md), [Code of Conduct](CODE_OF_CONDUCT.md)
 
-## Data and licensing
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers
+setup, tests, linting and the pull request flow. By taking part you agree to the
+[Code of Conduct](CODE_OF_CONDUCT.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+## Security
+
+To report a vulnerability privately, follow [SECURITY.md](SECURITY.md). Please do not open a
+public issue for security problems.
+
+## Licence and data
 
 The code is released under the [MIT License](LICENSE). **The corpora in
 `src/lisa_companion/research/data/` are not**: one is verbatim Reddit posts used without
 their authors' consent, and the other is a slice of HappyDB, which states no license. For
 this reason the package is marked `Private :: Do Not Upload` and is not published to PyPI.
-See the [data card](src/lisa_companion/research/data/README.md).
+See the [data card](src/lisa_companion/research/data/README.md). The WHO-5 has its own
+licence terms; see [docs/checkin.md](docs/checkin.md).
 
 ## Project history
 
@@ -150,3 +172,5 @@ depression". It does not, and [research mode](docs/research.md) explains why. Th
 report is in git history:
 [`report.pdf`](https://github.com/rohitgollarahalli/lisa/blob/f00e128b2bf75694236be5dc146c80f27d3bbd46/report.pdf).
 Its accuracy claims predate the data card and should be read with the caveats there.
+
+If Lisa is useful to you, a star helps other people find it.
