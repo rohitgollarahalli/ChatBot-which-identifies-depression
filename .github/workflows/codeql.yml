@@ -18,6 +18,8 @@ concurrency:
 jobs:
   analyze:
     name: analyze (${{ matrix.language }})
+    # Dependabot and fork PRs get a read-only token, so the SARIF upload cannot work; push and schedule runs cover them.
+    if: github.event_name != 'pull_request' || (github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
