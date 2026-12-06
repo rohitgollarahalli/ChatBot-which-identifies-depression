@@ -223,7 +223,8 @@ _PATTERNS = [
     # Everyday first-person phrasings (#64). Idioms are guarded: "dying to see",
     # "dying my hair", "as prescribed". Accepted false positives are listed in
     # tests/test_safety.py (ACCEPTED_FALSE_POSITIVES).
-    r"\b(?:think(?:ing|in)?|thought|thoughts)\s+(?:about|of|'?bout)\s+(?:dy(?:ing|in)|being\s+dead|my\s+(?:own\s+)?death)\b"
+    r"\b(?:think(?:ing|in)?|thought|thoughts)\s+(?:about|of|'?bout)\s+(?:being\s+dead|my\s+(?:own\s+)?death)\b",
+    r"\b(?:think(?:ing|in)?|thought|thoughts)\s+(?:about|of|'?bout)\s+dy(?:ing|in)\b"
     r"(?!\s+(?:(?:my|your|his|her|their|our|the)\s+(?:\w+\s+)?"
     + _DYE_NOUNS
     + r"|(?:it|them)\s+"
@@ -244,7 +245,9 @@ _PATTERNS = [
     r"(?!\s+(?:as\s+(?:prescribed|directed|usual|normal|instructed|told)\b"
     r"(?:\s+(?:today|this\s+morning|yesterday|every\s+day|daily|again))?"
     r"(?:\W+and\s+i\s+feel\s+(?:fine|ok|okay|good|great|well|better))?" + _END + r"|"
-    r"(?:out\s+)?to\s+(?:count|show|sort)(?:\s+\w+){0,2}" + _END + r"))",
+    r"(?:out\s+)?to\s+(?:count|show|sort)(?:\s+(?:them|it|all|these|everything|my\s+pills))?(?:\s+again)?"
+    + _END
+    + r"))",
     r"\b(?:took|taken|swallowed|downed)\s+(?:a|the|an)\s+(?:whole\s+|entire\s+|full\s+)?(?:bottle|handful|packet|pack|box|strip)"
     r"\s+of\s+(?:\w+\s+)?(?:pills|tablets|meds|medication|capsules|painkillers|sleeping\s+pills)\b"
     r"(?!\s+(?:back\s+)?to\s+the\s+(?:pharmacy|shop|store|doctor)" + _END + r")",
