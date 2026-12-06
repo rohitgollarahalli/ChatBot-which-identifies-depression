@@ -207,7 +207,7 @@ def chat_page(settings: Settings, country: str) -> None:
                 st.text(message["text"])
     left, right = st.columns(2)
     left.button("Clear conversation", on_click=_reset_chat)
-    right.button("I'm done", on_click=_say_goodbye)
+    right.button("I'm done", on_click=_say_goodbye, key="im-done")
     if state.get("done"):
         # Same as `lisa chat`: a goodbye, and after any crisis message (in the chat, or the
         # self-harm question of a check-in; Clear does not undo it) the short helplines line
