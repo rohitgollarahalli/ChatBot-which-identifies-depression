@@ -27,7 +27,12 @@ from lisa_companion.helplines import (
 )
 from lisa_companion.history import trend_lines
 from lisa_companion.safety import DISCLAIMER
-from lisa_companion.screening.flow import ITEM_CLOSING, describe_results
+from lisa_companion.screening.flow import (
+    ITEM_CLOSING,
+    describe_results,
+    is_self_harm_answer,
+    needs_changed_answer_reminder,
+)
 from lisa_companion.screening.guidance import NOT_A_DIAGNOSIS
 from lisa_companion.screening.measures import MEASURES
 from lisa_companion.screening.model import Questionnaire, Result
@@ -217,6 +222,7 @@ def _start_checkin(measure_id: str, keep_current: bool = False) -> None:
     state.pop("saved", None)
     state.pop("early_saved", None)
     state.checkin_result = None
+    state.pop("self_harm_seen", None)  # a new questionnaire starts with nothing shown yet
     st.session_state.measure = measure_id
     st.session_state.measure_choice = measure_id
     _forget_answers(measure_id)
@@ -229,6 +235,14 @@ def _new_checkin() -> None:
     state.pop("saved", None)
     state.earlier_results = []
     state.pop("early_saved", None)
+
+
+def _go_back() -> None:
+    """From the result back to the questions. The answers stay (``_choice`` restores them) and
+    so does ``self_harm_seen``: a crisis message once shown cannot be taken back."""
+    state = st.session_state
+    state.checkin_result = None
+    state.pop("saved", None)
 
 
 def _choice(
@@ -293,8 +307,11 @@ def checkin_page(country: str) -> None:
     for number, item in enumerate(q.items, start=1):
         answer = _choice(f"{number}. {item}", q.options, f"item-{q.id}-{number}")
         answers.append(answer)
-        if q.self_harm_item == number - 1 and answer:
-            # Right away, before the rest of the questions and before submitting.
+        if is_self_harm_answer(q, number - 1, answer):
+            state.self_harm_seen = True
+        if q.self_harm_item == number - 1 and state.get("self_harm_seen"):
+            # Right away, before the rest of the questions and before submitting. It stays
+            # even if the answer is changed to zero: shown once, it is not taken back.
             crisis_box(crisis_message(country, closing=ITEM_CLOSING))
     difficulty = None
     if q.difficulty_question and any(a for a in answers):
@@ -346,7 +363,13 @@ def show_results(q: Questionnaire, result: Result, country: str) -> None:
     st.caption(view.credit)
     if view.crisis:
         crisis_box(view.crisis)
+    if needs_changed_answer_reminder(result, bool(st.session_state.get("self_harm_seen"))):
+        # A self-harm answer was given and then changed to zero: the result is normal, but the
+        # helplines are repeated, as the command line does.
+        st.warning(crisis_reminder(country))
     save_section([*st.session_state.get("earlier_results", []), result])
+    if not st.session_state.get("saved"):
+        st.button("Change my answers", on_click=_go_back)
     st.button("Start a new check-in", on_click=_new_checkin)
 
 

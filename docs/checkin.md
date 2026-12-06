@@ -29,8 +29,9 @@ lisa checkin --measure gad7 --country GB
   and a short helpline reminder is still shown with it. If you leave later, the reminder is
   shown before the exit as usual. If you answer that question above zero again after going
   back, the crisis message is shown again. With `--save` only the final answers are kept,
-  so a corrected item 9 is saved as corrected. The terminal check-in only; the web app does
-  not have `b` yet. `b` goes back within one questionnaire only: it does nothing at a y/n
+  so a corrected item 9 is saved as corrected. The web app follows the same rules with a
+  "Change my answers" button on the result (see [web app](web-app.md)). `b` goes back within
+  one questionnaire only: it does nothing at a y/n
   question such as "Take the PHQ-9 now?", and at the first question of that follow-up PHQ-9
   it cannot return to the earlier result.
 - **Nothing is saved unless you ask.** Type `q`, press Ctrl-C or Ctrl-D while answering questions to

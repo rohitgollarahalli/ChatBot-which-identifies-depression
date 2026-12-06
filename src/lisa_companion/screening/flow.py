@@ -39,6 +39,20 @@ ITEM_CLOSING = "You can keep going with the questions, or stop at any time by ty
 RESULT_CLOSING = "Please reach out to one of them first."
 
 
+def is_self_harm_answer(q: Questionnaire, step: int, answer: int | None) -> bool:
+    """True if ``answer`` to the item at 0-based position ``step`` is a self-harm answer above
+    zero. The terminal and the web app both ask this, so they cannot drift apart."""
+    return q.self_harm_item == step and answer is not None and answer > 0
+
+
+def needs_changed_answer_reminder(result: Result, flagged: bool) -> bool:
+    """True when a self-harm answer was given and later changed to zero: the crisis message
+    was shown then and cannot be taken back, the result is normal, and a short helpline
+    reminder must still follow it. If the final answer is above zero, the result itself is the
+    crisis result and no reminder is needed."""
+    return flagged and not result.self_harm
+
+
 CrisisHook = Callable[[Callable[[str], str], Callable[[str], None]], str | None]
 
 
@@ -142,7 +156,7 @@ def _ask_questionnaire(
                 difficulty = answer
                 break
             answers.append(answer)
-            if q.self_harm_item == step and answer > 0:
+            if is_self_harm_answer(q, step, answer):
                 # Right away, before the rest of the questions.
                 flagged = True
                 write("\n" + crisis_message(country, closing=ITEM_CLOSING) + "\n")
@@ -320,7 +334,7 @@ def run_checkin_outcome(
             write(line)
         if result.self_harm:
             offer()
-        elif flagged:
+        elif needs_changed_answer_reminder(result, flagged):
             _acknowledge_changed_answer()
         if result.offer_full is not None:
             full = MEASURES[result.offer_full]
@@ -334,7 +348,7 @@ def run_checkin_outcome(
                     write(line)
                 if followed.self_harm:
                     offer()
-                elif flagged:
+                elif needs_changed_answer_reminder(followed, flagged):
                     _acknowledge_changed_answer()
         return Outcome(tuple(results), quit=False, self_harm_seen=flagged_any)
     except _Quit as quit_:

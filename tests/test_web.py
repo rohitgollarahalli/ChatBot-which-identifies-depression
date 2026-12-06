@@ -9,7 +9,7 @@ from streamlit.testing.v1 import AppTest  # noqa: E402
 
 from lisa_companion import vault  # noqa: E402
 from lisa_companion.conversation.engine import Engine  # noqa: E402
-from lisa_companion.helplines import crisis_message  # noqa: E402
+from lisa_companion.helplines import crisis_message, crisis_reminder  # noqa: E402
 from lisa_companion.safety import DISCLAIMER  # noqa: E402
 from lisa_companion.screening.flow import ITEM_CLOSING, format_results  # noqa: E402
 from lisa_companion.screening.guidance import guidance_for  # noqa: E402
@@ -507,6 +507,7 @@ def test_delete_with_nothing_to_delete_says_so(fast_kdf, isolated_data_dir, monk
 
 def test_saved_message_does_not_survive_a_delete(fast_kdf, isolated_data_dir):
     at = finish_checkin(start("Check-in"), [1] * 9, difficulty=0)
+    assert any(b.label == "Change my answers" for b in at.button)
     at.text_input[0].set_value(PASSPHRASE)
     at.text_input[1].set_value(PASSPHRASE)
     button(at, "Save this result").click().run()
@@ -797,3 +798,117 @@ def test_web_notice_says_switching_drops_the_held_result():
     at = _who5_low(start("Check-in"))
     button(at, "Take the PHQ-9 now").click().run()
     assert any("Switching to another questionnaire drops it" in i.value for i in at.info)
+
+
+# --- going back from the result, and the crisis rules around it -----------------------------
+
+
+def crisis_boxes(at):
+    return [e.value for e in at.error if "Support is available right now." in e.value]
+
+
+def reminder_shown(at):
+    return any(crisis_reminder("US") in w.value for w in at.warning)
+
+
+def test_item_9_corrected_to_zero_before_submitting_keeps_the_crisis_box_and_adds_a_reminder():
+    at = start("Check-in")
+    answer_phq9(at, [0] * 8 + [2])
+    assert len(crisis_boxes(at)) == 1
+    at.radio(key="item-phq9-9").set_value(0).run()
+    assert len(crisis_boxes(at)) == 1  # once shown, it stays shown
+    button(at, "See my result").click().run()
+    assert not at.exception
+    assert any("PHQ-9 result: 0" in s.value for s in at.subheader)
+    assert "Please reach out to one of them first." not in main_text(at)  # a normal result
+    assert reminder_shown(at)
+
+
+def test_a_plain_result_has_no_reminder_and_no_back_changes_that():
+    at = finish_checkin(start("Check-in"), [1] * 8 + [0], difficulty=0)
+    assert not reminder_shown(at)
+    assert not crisis_boxes(at)
+
+
+def test_change_my_answers_returns_to_the_questions_with_answers_kept():
+    at = finish_checkin(start("Check-in"), [1] * 9, difficulty=1)
+    button(at, "Change my answers").click().run()
+    assert not at.exception
+    assert [at.radio(key=f"item-phq9-{n}").value for n in range(1, 10)] == [1] * 9
+    assert at.radio(key="difficulty-phq9").value == 1
+    assert not any("result:" in s.value for s in at.subheader)
+    at.radio(key="item-phq9-1").set_value(3).run()
+    button(at, "See my result").click().run()
+    assert any("PHQ-9 result: 11" in s.value for s in at.subheader)  # the final answers count
+
+
+def test_back_from_a_crisis_result_then_item_9_zero_still_shows_crisis_and_reminder():
+    at = finish_checkin(start("Check-in"), [0] * 8 + [1], difficulty=0)
+    assert len(at.error) == 2
+    button(at, "Change my answers").click().run()
+    assert len(crisis_boxes(at)) == 1  # the answer is still above zero
+    at.radio(key="item-phq9-9").set_value(0).run()
+    assert len(crisis_boxes(at)) == 1  # corrected, yet the box stays
+    button(at, "See my result").click().run()
+    assert any("PHQ-9 result: 0" in s.value for s in at.subheader)
+    assert "Please reach out to one of them first." not in main_text(at)
+    assert reminder_shown(at)
+
+
+def test_back_then_item_9_positive_again_gives_the_normal_crisis_result_without_reminder():
+    at = finish_checkin(start("Check-in"), [0] * 9, difficulty=None)
+    button(at, "Change my answers").click().run()
+    at.radio(key="item-phq9-9").set_value(2).run()
+    at.radio(key="difficulty-phq9").set_value(0).run()
+    button(at, "See my result").click().run()
+    assert len(at.error) == 2  # top and bottom of the result
+    assert "Please reach out to one of them first." in at.error[0].value
+    assert "That matters whatever the total score is." in main_text(at)
+    assert not reminder_shown(at)
+
+
+def test_the_flag_survives_leaving_the_page_and_double_back():
+    at = start("Check-in")
+    answer_phq9(at, [0] * 8 + [1])
+    at.radio(key="item-phq9-9").set_value(0).run()
+    at.sidebar.radio(key="page").set_value("Chat").run()
+    at.sidebar.radio(key="page").set_value("Check-in").run()
+    assert len(crisis_boxes(at)) == 1
+    button(at, "See my result").click().run()
+    button(at, "Change my answers").click().run()
+    button(at, "See my result").click().run()
+    assert reminder_shown(at)
+
+
+def test_a_new_checkin_forgets_the_crisis_flag():
+    at = finish_checkin(start("Check-in"), [0] * 8 + [1], difficulty=0)
+    button(at, "Start a new check-in").click().run()
+    assert not crisis_boxes(at)
+    answer_phq9(at, [0] * 9)
+    button(at, "See my result").click().run()
+    assert not reminder_shown(at)
+
+
+def test_back_is_not_offered_once_the_result_is_saved(fast_kdf, isolated_data_dir):
+    at = finish_checkin(start("Check-in"), [1] * 9, difficulty=0)
+    assert any(b.label == "Change my answers" for b in at.button)
+    at.text_input[0].set_value(PASSPHRASE)
+    at.text_input[1].set_value(PASSPHRASE)
+    button(at, "Save this result").click().run()
+    assert not at.exception
+    assert not any(b.label == "Change my answers" for b in at.button)
+
+
+def test_back_goes_to_the_same_questionnaire_after_a_who5_follow_up():
+    at = start("Check-in")
+    at.radio(key="measure").set_value("who5").run()
+    for n in range(1, 6):
+        at.radio(key=f"item-who5-{n}").set_value(0)
+    at.run()
+    button(at, "See my result").click().run()
+    button(at, "Take the PHQ-9 now").click().run()
+    at = finish_checkin(at, [0] * 8 + [1], difficulty=0)
+    button(at, "Change my answers").click().run()
+    assert at.radio(key="measure").value == "phq9"
+    assert at.radio(key="item-phq9-9").value == 1
+    assert "WHO-5" in main_text(at)  # the held WHO-5 result is still held
