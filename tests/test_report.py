@@ -432,3 +432,13 @@ def test_phq9_report_has_no_who5_note(seeded, monkeypatch, capsys):
     cli.main(["report"])
     out = capsys.readouterr().out.split("Severity bands")[0]
     assert "higher = better" not in out.lower() and "%" not in out
+
+
+def test_who5_table_has_no_difficulty_column_but_phq9_does(seeded, monkeypatch, capsys):
+    _seed(WHO5, [3] * 5, _at(2))
+    _pass(monkeypatch, PASS)
+    cli.main(["report"])
+    out = capsys.readouterr().out
+    who5 = out.split("## WHO-5 results")[1].split("## ")[0]
+    assert "Difficulty" not in who5
+    assert "Difficulty these problems cause" in out.split("## PHQ-9 results")[1].split("## ")[0]

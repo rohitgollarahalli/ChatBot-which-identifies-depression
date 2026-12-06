@@ -67,6 +67,7 @@ class Section:
     measure_id: str
     name: str
     rows: list[Row] = field(default_factory=list)
+    difficulty: bool = True  # whether the measure has a difficulty question (a column)
     note: str | None = None  # which way is better, when a reader could assume the wrong one
 
     @property
@@ -160,7 +161,12 @@ def build(
             chosen.append((label, r))
     sections: list[Section] = []
     for measure_id, q in MEASURES.items():
-        section = Section(measure_id, q.name, note=WHO5_NOTE if q.higher_is_better else None)
+        section = Section(
+            measure_id,
+            q.name,
+            difficulty=bool(q.difficulty_options),
+            note=WHO5_NOTE if q.higher_is_better else None,
+        )
         for day, r in chosen:
             if r["measure"] != measure_id:
                 continue
@@ -265,10 +271,16 @@ def render_markdown(report: Report) -> str:
             out += [f"**{_md(s.note)}**", ""]
         if s.trend:
             out += [f"Scores, oldest to newest: {s.trend}", ""]
-        out += ["| Date | Score | Band | Difficulty these problems cause |", "|---|---|---|---|"]
+        if s.difficulty:
+            out += [
+                "| Date | Score | Band | Difficulty these problems cause |",
+                "|---|---|---|---|",
+            ]
+        else:
+            out += ["| Date | Score | Band |", "|---|---|---|"]
         for r in s.rows:
-            score = _score(r)
-            out.append(f"| {_md(r.day)} | {score} | {_md(r.band)} | {_md(r.difficulty or '-')} |")
+            row = f"| {_md(r.day)} | {_score(r)} | {_md(r.band)} |"
+            out.append(row + (f" {_md(r.difficulty or '-')} |" if s.difficulty else ""))
         out.append("")
     out += ["## Severity bands used", ""]
     for name, bands in _band_rows():
@@ -331,16 +343,15 @@ def render_html(report: Report) -> str:
             out.append(f"<p><strong>{_h(s.note)}</strong></p>")
         if s.trend:
             out.append(f"<p>Scores, oldest to newest: {_h(s.trend)}</p>")
-        out.append(
-            "<table><thead><tr><th>Date</th><th>Score</th><th>Band</th>"
-            "<th>Difficulty these problems cause</th></tr></thead><tbody>"
-        )
+        head = "<th>Date</th><th>Score</th><th>Band</th>"
+        if s.difficulty:
+            head += "<th>Difficulty these problems cause</th>"
+        out.append(f"<table><thead><tr>{head}</tr></thead><tbody>")
         for r in s.rows:
-            score = _score(r)
-            out.append(
-                f"<tr><td>{_h(r.day)}</td><td>{_h(score)}</td><td>{_h(r.band)}</td>"
-                f"<td>{_h(r.difficulty or '-')}</td></tr>"
-            )
+            cells = f"<td>{_h(r.day)}</td><td>{_h(_score(r))}</td><td>{_h(r.band)}</td>"
+            if s.difficulty:
+                cells += f"<td>{_h(r.difficulty or '-')}</td>"
+            out.append(f"<tr>{cells}</tr>")
         out.append("</tbody></table>")
     out.append("<h2>Severity bands used</h2><ul>")
     for name, bands in _band_rows():

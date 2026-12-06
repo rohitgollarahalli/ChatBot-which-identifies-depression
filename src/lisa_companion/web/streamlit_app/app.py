@@ -259,7 +259,8 @@ def checkin_page(country: str) -> None:
     if stored is not None:
         show_results(MEASURES[stored[0]], stored[1], country)
         return
-    if state.get("measure") != state.get("earlier_for"):
+    # Streamlit drops the "measure" widget key while another page is shown; the choice is kept.
+    if state.get("measure", state.get("measure_choice")) != state.get("earlier_for"):
         state.earlier_results = []  # another questionnaire: the held result does not follow it
     earlier: list[Result] = state.get("earlier_results", [])
     if state.get("early_saved") and not earlier:
@@ -267,7 +268,8 @@ def checkin_page(country: str) -> None:
     if earlier:
         st.info(
             f"Your {MEASURES[earlier[0].measure_id].name} result is not saved yet. You can save "
-            "it now, or together with the result of the questionnaire below."
+            "it now, or together with the result of the questionnaire below. Switching to another "
+            "questionnaire drops it."
         )
         save_section(earlier, early=True)
 

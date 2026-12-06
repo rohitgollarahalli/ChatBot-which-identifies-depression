@@ -776,3 +776,24 @@ def test_web_who5_retake_does_not_carry_the_old_result(fast_kdf, isolated_data_d
     button(at, "Take the PHQ-9 now").click().run()
     at.radio(key="measure").set_value("who5").run()
     assert not any("not saved yet" in i.value for i in at.info)
+
+
+@pytest.mark.parametrize("other", ["Chat", "History"])
+def test_web_held_who5_survives_a_visit_to_another_page(other, fast_kdf, isolated_data_dir):
+    at = _who5_low(start("Check-in"))
+    button(at, "Take the PHQ-9 now").click().run()
+    at.sidebar.radio(key="page").set_value(other).run()
+    at.sidebar.radio(key="page").set_value("Check-in").run()
+    assert not at.exception
+    assert any("not saved yet" in i.value for i in at.info)
+    finish_checkin(at, [0] * 9)
+    at.text_input[0].set_value(PASSPHRASE)
+    at.text_input[1].set_value(PASSPHRASE)
+    button(at, "Save these 2 results").click().run()
+    assert _records() == ["who5", "phq9"]
+
+
+def test_web_notice_says_switching_drops_the_held_result():
+    at = _who5_low(start("Check-in"))
+    button(at, "Take the PHQ-9 now").click().run()
+    assert any("Switching to another questionnaire drops it" in i.value for i in at.info)
