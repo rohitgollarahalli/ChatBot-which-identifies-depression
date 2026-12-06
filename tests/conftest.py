@@ -42,6 +42,12 @@ def isolated_cache(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_country_default(monkeypatch):
+    """A LISA_COUNTRY in the developer's shell must not change test results."""
+    monkeypatch.delenv("LISA_COUNTRY", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def fresh_legacy_warning(monkeypatch):
     """The legacy-variable warning shows once per process; let every test see it again."""
     from lisa_companion import vault

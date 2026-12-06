@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `lisa checkin`: type `b` to go back one question and fix a mistyped answer, for every measure (#45). The final score uses the final answers; a crisis message already shown stays shown, and a short helpline reminder follows the result if a self-harm answer was later changed to zero. The web app is unchanged.
+- `LISA_COUNTRY` sets the default country for `--country` on every command, so helplines are local without typing the flag each time (#43). `--country` still wins, a blank value is ignored, and an unsupported value prints one line naming the variable and gets the same generic message (findahelpline.com, local emergency number) as an unsupported `--country`. `lisa history show` now also reports an unsupported `--country` on stderr like the other commands.
+
 - README demo GIF (`docs/demo/lisa-demo.gif`, recorded by `docs/demo/record_demo.py`), `pipx install git+https://github.com/rohitgollarahalli/lisa` documented, PyPI-ready package metadata (authors, keywords, classifiers, project URLs) and a manual `release.yml` workflow for PyPI trusted publishing that cannot run until the owner enables it. Publishing itself is still open (#22).
 - `lisa remind`: an opt-in, off-by-default check-in reminder. `lisa remind` only shows what it would
   do; `--install` creates a local desktop notification (systemd user timer on Linux, launchd agent

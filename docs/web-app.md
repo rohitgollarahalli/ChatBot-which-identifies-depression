@@ -11,6 +11,7 @@ lisa web            # then open http://127.0.0.1:8501
 lisa web --port 8600 --country GB --engine ollama
 ```
 
+- The starting country is `--country`, else `LISA_COUNTRY`, else the US.
 - **Always visible:** a "If you're struggling right now" box with helplines for the country
   you pick (US by default), the not-a-diagnosis note and a "your data stays on this
   computer" notice, on every page.
