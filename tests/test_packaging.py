@@ -2,7 +2,6 @@
 the package is marked private."""
 
 import re
-from importlib.metadata import metadata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,14 +29,24 @@ def test_only_the_publish_job_gets_the_oidc_token():
 
 
 def test_release_refuses_to_build_while_the_package_is_private():
-    assert "Private :: Do Not Upload" in RELEASE.read_text()
+    text = RELEASE.read_text()
+    guard = text.index('grep -Fq "Private :: Do Not Upload" pyproject.toml')
+    assert "exit 1" in text[guard : guard + 400]
+    assert guard < text.index("python -m build")
+    assert text.count("if: github.ref == 'refs/heads/master'") == 2
+    assert "environment:\n      name: pypi" in text
 
 
-def test_installed_metadata_is_complete():
-    meta = metadata("lisa-companion")
-    assert meta["Name"] == "lisa-companion"
-    assert meta["License-Expression"] == "MIT"
-    urls = {u.split(",")[0].strip() for u in meta.get_all("Project-URL") or []}
-    assert {"Homepage", "Issues", "Changelog"} <= urls
-    assert meta["Requires-Python"] == ">=3.10"
-    assert meta.get_all("Classifier")
+def test_pyproject_metadata_is_complete():
+    text = (ROOT / "pyproject.toml").read_text()
+    for needle in (
+        'name = "lisa-companion"',
+        'license = "MIT"',
+        "Homepage =",
+        "Issues =",
+        "Changelog =",
+        "Programming Language :: Python :: 3.13",
+        "Environment :: Console",
+        'lisa = "lisa_companion.cli:main"',
+    ):
+        assert needle in text, needle

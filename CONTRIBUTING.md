@@ -79,7 +79,7 @@ Not done yet. Two things stand in the way, and both are the owner's call:
    redistribute them, then remove the classifier.
 2. **A PyPI trusted publisher.** On pypi.org, add a pending publisher for project
    `lisa-companion`: owner `rohitgollarahalli`, repository `lisa`, workflow `release.yml`,
-   environment `pypi`. In GitHub, create an environment named `pypi` (add a required reviewer).
+   environment `pypi`. In GitHub, create an environment named `pypi` (add a required reviewer and restrict deployment to the `master` branch; the workflow also refuses other branches). The pending publisher only reserves the project name once the first publish succeeds.
    No API token is needed. Then run the "Release to PyPI" workflow by hand.
 
 ## Reporting problems
