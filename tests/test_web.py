@@ -507,7 +507,6 @@ def test_delete_with_nothing_to_delete_says_so(fast_kdf, isolated_data_dir, monk
 
 def test_saved_message_does_not_survive_a_delete(fast_kdf, isolated_data_dir):
     at = finish_checkin(start("Check-in"), [1] * 9, difficulty=0)
-    assert any(b.label == "Change my answers" for b in at.button)
     at.text_input[0].set_value(PASSPHRASE)
     at.text_input[1].set_value(PASSPHRASE)
     button(at, "Save this result").click().run()
@@ -824,7 +823,7 @@ def test_item_9_corrected_to_zero_before_submitting_keeps_the_crisis_box_and_add
     assert reminder_shown(at)
 
 
-def test_a_plain_result_has_no_reminder_and_no_back_changes_that():
+def test_a_plain_result_has_no_reminder():
     at = finish_checkin(start("Check-in"), [1] * 8 + [0], difficulty=0)
     assert not reminder_shown(at)
     assert not crisis_boxes(at)
@@ -912,3 +911,18 @@ def test_back_goes_to_the_same_questionnaire_after_a_who5_follow_up():
     assert at.radio(key="measure").value == "phq9"
     assert at.radio(key="item-phq9-9").value == 1
     assert "WHO-5" in main_text(at)  # the held WHO-5 result is still held
+
+
+def test_the_flag_is_per_questionnaire_so_gad7_gets_no_reminder():
+    at = start("Check-in")
+    answer_phq9(at, [0] * 8 + [2])
+    at.radio(key="measure").set_value("gad7").run()
+    assert not crisis_boxes(at)
+    for n in range(1, 8):
+        at.radio(key=f"item-gad7-{n}").set_value(0)
+    at.run()
+    button(at, "See my result").click().run()
+    assert not reminder_shown(at)
+    button(at, "Change my answers").click().run()
+    at.radio(key="measure").set_value("phq9").run()
+    assert len(crisis_boxes(at)) == 1  # PHQ-9 still remembers

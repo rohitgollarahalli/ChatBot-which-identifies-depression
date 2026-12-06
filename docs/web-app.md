@@ -25,8 +25,8 @@ lisa web --port 8600 --country GB --engine ollama
   all answers kept (it is not offered once the result is saved). The result uses your final
   answers. Help that was shown stays shown: if you change the self-harm answer to "Not at all",
   the help box stays on the page, and the result is the normal one followed by a short helpline
-  reminder, as in `lisa checkin` (its `b` key does the same one question at a time). Starting a
-  new check-in clears this.
+  reminder, as in `lisa checkin` (its `b` key does the same one question at a time). This is
+  remembered per questionnaire; starting a new check-in or taking the follow-up PHQ-9 clears it.
 - **Save and History:** "Save to my encrypted history" asks for a passphrase and uses the
   same encrypted file as `lisa checkin --save`. History unlocks with that passphrase for
   the open session only ("Lock" forgets it, and it locks itself after 10 minutes without

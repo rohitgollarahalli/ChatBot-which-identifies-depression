@@ -242,7 +242,6 @@ def _go_back() -> None:
     so does ``self_harm_seen``: a crisis message once shown cannot be taken back."""
     state = st.session_state
     state.checkin_result = None
-    state.pop("saved", None)
 
 
 def _choice(
@@ -308,8 +307,8 @@ def checkin_page(country: str) -> None:
         answer = _choice(f"{number}. {item}", q.options, f"item-{q.id}-{number}")
         answers.append(answer)
         if is_self_harm_answer(q, number - 1, answer):
-            state.self_harm_seen = True
-        if q.self_harm_item == number - 1 and state.get("self_harm_seen"):
+            state.self_harm_seen = {*state.get("self_harm_seen", ()), q.id}
+        if q.self_harm_item == number - 1 and q.id in state.get("self_harm_seen", ()):
             # Right away, before the rest of the questions and before submitting. It stays
             # even if the answer is changed to zero: shown once, it is not taken back.
             crisis_box(crisis_message(country, closing=ITEM_CLOSING))
@@ -363,7 +362,7 @@ def show_results(q: Questionnaire, result: Result, country: str) -> None:
     st.caption(view.credit)
     if view.crisis:
         crisis_box(view.crisis)
-    if needs_changed_answer_reminder(result, bool(st.session_state.get("self_harm_seen"))):
+    if needs_changed_answer_reminder(result, q.id in st.session_state.get("self_harm_seen", ())):
         # A self-harm answer was given and then changed to zero: the result is normal, but the
         # helplines are repeated, as the command line does.
         st.warning(crisis_reminder(country))
