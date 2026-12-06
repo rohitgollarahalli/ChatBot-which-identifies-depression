@@ -1,3 +1,5 @@
+import re
+
 import pytest
 
 from lisa_companion.helplines import (
@@ -24,6 +26,10 @@ def test_none_is_exactly_the_existing_message():
         ("IE", "116 123"),
         ("AU", "13 11 14"),
         ("IN", "14416"),
+        ("NZ", "1737"),
+        ("DE", "0800 111 0 111"),
+        ("FR", "3114"),
+        ("NL", "113"),
     ],
 )
 def test_country_message_has_its_helpline_and_the_universal_lines(code, needle):
@@ -35,6 +41,7 @@ def test_country_message_has_its_helpline_and_the_universal_lines(code, needle):
         or "911" in message
         or "999" in message
         or "000" in message
+        or "call 111" in message
     )
 
 
@@ -95,3 +102,53 @@ def test_uk_is_an_alias_for_gb():
 )
 def test_normalize_country(raw, expected):
     assert normalize_country(raw) == expected
+
+
+def test_new_zealand_has_its_own_emergency_number():
+    message = crisis_message("NZ")
+    assert "0508 828 865" in message and "0800 543 354" in message
+    assert "111" in message and "988" not in message
+
+
+@pytest.mark.parametrize("code", ["DE", "FR", "NL"])
+def test_countries_without_a_checked_emergency_number_use_the_generic_line(code):
+    assert "local emergency number" in crisis_message(code)
+    assert "988" not in crisis_message(code)
+
+
+def test_every_source_is_an_https_url_and_every_entry_has_lines():
+    for country in COUNTRIES.values():
+        assert country.lines and country.emergency
+        assert all(url.startswith("https://") for url in country.sources)
+
+
+def test_country_list_in_help_comes_from_countries(capsys):
+    from lisa_companion import cli
+
+    for command in (["chat"], ["checkin"], ["helplines"], ["web"]):
+        with pytest.raises(SystemExit):
+            cli.main([*command, "--help"])
+        out = " ".join(capsys.readouterr().out.split())
+        assert ", ".join(COUNTRIES) in out, command
+
+
+def test_disclaimer_lists_exactly_the_countries():
+    from lisa_companion.safety import DISCLAIMER
+
+    codes = list(COUNTRIES)
+    assert f"{', '.join(codes[:-1])} or {codes[-1]})" in DISCLAIMER
+
+
+def test_docs_name_every_country_code():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    for name in ("README.md", "docs/checkin.md"):
+        text = (root / name).read_text(encoding="utf-8")
+        for code in COUNTRIES:
+            assert re.search(rf"\b{code}\b", text), (name, code)
+
+
+@pytest.mark.parametrize("code", list(COUNTRIES))
+def test_each_countrys_own_emergency_line_is_in_its_message(code):
+    assert COUNTRIES[code].emergency in crisis_message(code)

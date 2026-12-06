@@ -52,7 +52,8 @@ browser ──► `web/streamlit_app/app.py` ──► the modules in the table 
 | --- | --- |
 | `src/lisa_companion/safety.py` | Crisis-language screen and help resources |
 | `src/lisa_companion/screening/` | PHQ-9, GAD-7, PHQ-2 and WHO-5: wording, scoring, bands, guidance, the check-in flow |
-| `src/lisa_companion/helplines.py` | Verified helplines per country and the country-aware crisis message |
+| `src/lisa_companion/helpline_data.py` | Verified helplines per country, with sources |
+| `src/lisa_companion/helplines.py` | The country-aware crisis message built from that data |
 | `src/lisa_companion/conversation/` | Engine interface (screens input and output), ELIZA engine, optional local Ollama engine with ELIZA fallback, chat loop |
 | `src/lisa_companion/research/` | Corpus loading, preprocessing, classifier, saved models |
 | `src/lisa_companion/research/data/` | The two corpora and their [data card](../src/lisa_companion/research/data/README.md) |
@@ -168,7 +169,7 @@ Full details, sources, licensing and known biases:
 | Option   | Description                                                             | Default  |
 | -------- | ----------------------------------------------------------------------- | -------- |
 | `--save` | Save your messages to this new file when you finish (never overwrites)  | *(none)* |
-| `--country` | Country code (`US`, `CA`, `GB`, `IE`, `AU`, `IN`) for local helplines in the crisis message | *(US and findahelpline.com)* |
+| `--country` | Country code (`US`, `CA`, `GB`, `IE`, `AU`, `IN`, `NZ`, `DE`, `FR`, `NL`) for local helplines in the crisis message | *(US and findahelpline.com)* |
 | `--engine` | `eliza` (built-in) or `ollama` (a model on this computer; see below)  | `eliza`  |
 | `--llm-model` | Ollama model name, with `--engine ollama`                           | `llama3.2` |
 | `--ollama-url` | Ollama server address; anything not on this computer is refused    | `http://localhost:11434` |
