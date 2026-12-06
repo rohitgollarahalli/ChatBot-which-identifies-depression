@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from lisa_companion.conversation.session import needs_crisis_reply
 from lisa_companion.helplines import crisis_message, crisis_reminder, helpline_lines
 from lisa_companion.safety import DISCLAIMER
 from lisa_companion.screening.guidance import (
@@ -22,6 +23,10 @@ from lisa_companion.screening.guidance import (
 from lisa_companion.screening.measures import MEASURES
 from lisa_companion.screening.model import Questionnaire, Result
 
+TALK_NOTE = (
+    "The check-in is just the questionnaire. If you want to talk, run `lisa chat`. "
+    "The helplines above are there any time."
+)
 QUIT = "q"
 NOTHING_SAVED = "Nothing was saved."
 
@@ -29,6 +34,9 @@ NOTHING_SAVED = "Nothing was saved."
 # The crisis message's last line differs here: the chat's "keep typing" does not fit.
 ITEM_CLOSING = "You can keep going with the questions, or stop at any time by typing q."
 RESULT_CLOSING = "Please reach out to one of them first."
+
+
+CrisisHook = Callable[[Callable[[str], str], Callable[[str], None]], str | None]
 
 
 @dataclass(frozen=True)
@@ -216,6 +224,7 @@ def run_checkin_outcome(
     read: Callable[[str], str] = input,
     write: Callable[[str], None] = print,
     will_offer_save: bool = False,
+    on_crisis: CrisisHook | None = None,
 ) -> Outcome:
     """Run a check-in and show the result; return it with a flag for "the user left".
 
@@ -228,6 +237,10 @@ def run_checkin_outcome(
     answer to the self-harm item was given and the user then quits, the crisis reminder is
     shown before the "not saved" line. Saving is done by the caller
     (``lisa_companion.history``) when ``offer_save`` is true.
+    ``on_crisis``, if given, is called once with ``read`` and ``write`` after the helplines of
+    a self-harm result (or the reminder, when the user quit after answering the self-harm
+    item) have been shown, so it can offer the user's own safety plan. It never changes the
+    outcome, and an error in it is ignored.
     """
     q = MEASURES[measure]
     write(DISCLAIMER)
@@ -238,11 +251,35 @@ def run_checkin_outcome(
     )
     write(f"\n{NOT_A_DIAGNOSIS} {saved} Type q at any time to quit.")
     results: list[Result] = []
+    offered = False
+
+    def offer() -> None:
+        nonlocal offered
+        if on_crisis is None or offered:
+            return
+        offered = True
+        try:
+            left = on_crisis(read, write)
+        except KeyboardInterrupt:
+            write("")
+            return
+        except Exception:  # noqa: BLE001 - the helplines are already shown; carry on
+            write("")
+            return
+        if left is not None and left.strip():
+            # The user typed something at the offer instead of answering it. The check-in
+            # has no conversation to hand it to, so screen it, and say where to talk.
+            if needs_crisis_reply(left):
+                write(crisis_reminder(country))
+            write(TALK_NOTE)
+
     try:
         result = _ask_questionnaire(q, country, read, write)
         results.append(result)
         for line in format_results(q, result, country):
             write(line)
+        if result.self_harm:
+            offer()
         if result.offer_full is not None:
             full = MEASURES[result.offer_full]
             if _yes(read, write, f"\nTake the {full.name} now? (y/n): "):
@@ -252,6 +289,8 @@ def run_checkin_outcome(
                 results.append(followed)
                 for line in format_results(full, followed, country):
                     write(line)
+                if followed.self_harm:
+                    offer()
         return Outcome(tuple(results), quit=False)
     except _Quit as quit_:
         first = results[0] if results else None
@@ -261,6 +300,7 @@ def run_checkin_outcome(
             write(f"\nThe {full_name} was not completed. Your {q.name} result is above.")
         if quit_.self_harm_answered or any(r.self_harm for r in results):
             write(crisis_reminder(country))
+            offer()
         if keep and will_offer_save:
             write(f"Your {q.name} result can still be saved.")
         else:

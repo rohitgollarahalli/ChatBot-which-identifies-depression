@@ -26,6 +26,7 @@ Write = Callable[[str], None]
 Read = Callable[[str], str]
 
 MAX_TRIES = 3
+NOTHING_SAVED_NOTE = "Nothing was saved."
 
 
 def _err(message: str) -> None:
@@ -250,7 +251,7 @@ def cmd_export(
     except (EOFError, KeyboardInterrupt):
         _interrupted(write)
         return 1
-    write(f"Exported to {out}.")
+    write(f"Exported to {out}. Your safety plan, if you have one, is not included.")
     write(vault.EXPORT_WARNING)
     return 0
 
@@ -305,7 +306,10 @@ def cmd_delete(
         _err(str(exc))
         return 1
     if not yes:
-        write(f"This permanently deletes your saved history ({path}).")
+        write(
+            f"This permanently deletes your saved history ({path}), and a safety plan if you "
+            "saved one in it. To remove only the plan, use: lisa safety-plan delete"
+        )
         try:
             typed = read("Type DELETE to confirm: ")
         except (EOFError, KeyboardInterrupt):

@@ -189,6 +189,30 @@ def build_parser() -> argparse.ArgumentParser:
     delete = history_commands.add_parser("delete", help="Overwrite and remove the saved history.")
     delete.add_argument("--yes", action="store_true", help="Do not ask for confirmation.")
 
+    plan = commands.add_parser(
+        "safety-plan",
+        help="Write, show or delete your own personal safety plan (encrypted).",
+        description="Write a personal safety plan in your own words, in the style of the "
+        "Stanley-Brown Safety Planning Intervention. It is stored encrypted with the same "
+        "passphrase as your history, and Lisa can show it when the crisis screen fires. "
+        "Lisa is not a crisis service and gives no advice beyond what you write.",
+    )
+    plan_commands = plan.add_subparsers(dest="plan_command", required=True)
+    for name, text in (
+        ("create", "Write a new safety plan, part by part (any part can be skipped)."),
+        ("edit", "Change your saved safety plan."),
+        ("show", "Show your saved safety plan."),
+    ):
+        sub = plan_commands.add_parser(name, help=text)
+        sub.add_argument(
+            "--country",
+            metavar="CC",
+            help="Two-letter country code (US, CA, GB, IE, AU, IN) for the helplines "
+            "listed in the plan.",
+        )
+    plan_delete = plan_commands.add_parser("delete", help="Overwrite and remove the safety plan.")
+    plan_delete.add_argument("--yes", action="store_true", help="Do not ask for confirmation.")
+
     report = commands.add_parser(
         "report",
         help="Make a one-page summary of your saved results to show a professional.",
@@ -368,11 +392,39 @@ def _chat(args: argparse.Namespace) -> int:
             print(f"WARNING: your messages will be sent to {shown}, which is not this computer.\n")
         engine = FallbackEngine(ollama, engine)
     try:
-        run(engine, save_path=save, country=country)
+        run(engine, save_path=save, country=country, on_crisis=_plan_offer(country))
     except TranscriptSaveError as exc:
         _err(f"could not save to {save}: {exc}. Nothing was saved.")
         return 1
     return 0
+
+
+def _plan_offer(
+    country: str | None,
+) -> Callable[[Callable[[str], str], Callable[[str], None]], str | None]:
+    """The hook that offers the user's safety plan after the helplines (imported lazily)."""
+
+    def offer(read: Callable[[str], str], write: Callable[[str], None]) -> str | None:
+        from lisa_companion.safety_plan import offer_plan
+
+        return offer_plan(country, read=read, write=write)
+
+    return offer
+
+
+def _safety_plan(args: argparse.Namespace) -> int:
+    from lisa_companion import safety_plan
+
+    for stream in (sys.stdin, sys.stdout):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="replace")
+    command = args.plan_command
+    if command == "delete":
+        return safety_plan.cmd_delete(args.yes)
+    country = _country_arg(args.country)
+    if command == "show":
+        return safety_plan.cmd_show(country)
+    return safety_plan.cmd_write(command == "create", country)
 
 
 def _web(args: argparse.Namespace) -> int:
@@ -409,7 +461,9 @@ def _checkin(measure: str, country: str | None, save: bool = False) -> int:
     for stream in (sys.stdin, sys.stdout):
         if isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(errors="replace")
-    outcome = run_checkin_outcome(measure, country, will_offer_save=save)
+    outcome = run_checkin_outcome(
+        measure, country, will_offer_save=save, on_crisis=_plan_offer(country)
+    )
     if save and outcome.offer_save:
         from lisa_companion.history import offer_save
 
@@ -572,6 +626,8 @@ def main(argv: list[str] | None = None) -> int:
         return _report(args)
     if args.command == "history":
         return _history(args)
+    if args.command == "safety-plan":
+        return _safety_plan(args)
     if args.command == "web":
         return _web(args)
     if (

@@ -1,7 +1,10 @@
 """An encrypted, passphrase-protected local history of check-in results.
 
-What is stored: check-in results only (measure, UTC time, answers, total, band, the
-self-harm flag, the difficulty answer). Never chat text.
+What is stored: check-in results (measure, UTC time, answers, total, band, the self-harm
+flag, the difficulty answer) and, if the user wrote one, their personal safety plan (see
+``safety_plan.py``): a mapping of section name to a list of short text entries. Never chat
+text. The plan lives in the same encrypted payload under the key ``safety_plan``; files
+without it are read as "no plan".
 
 File format (``history.lisa``): one line of compact JSON (the header: format version,
 key-derivation name and parameters, base64 salt and nonce, a key check), a newline, then
@@ -61,6 +64,11 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 FORMAT_VERSION = 1
+# A file that holds a safety plan is written with this version, so a Lisa from before safety
+# plans refuses to open it (and so cannot rewrite it and silently drop the plan). Files
+# without a plan keep version 1.
+PLAN_FORMAT_VERSION = 2
+_READABLE_VERSIONS = (FORMAT_VERSION, PLAN_FORMAT_VERSION)
 FILE_NAME = "history.lisa"
 MIN_PASSPHRASE_LENGTH = 8  # characters other than whitespace
 LOCK_NAME = ".lock"
@@ -389,10 +397,12 @@ def _key_check(check_key: bytes) -> str:
     return hmac.new(check_key, _KEY_CHECK_LABEL, hashlib.sha256).hexdigest()
 
 
-def _header_bytes(kdf: Kdf, salt: bytes, nonce: bytes, check_key: bytes) -> bytes:
+def _header_bytes(
+    kdf: Kdf, salt: bytes, nonce: bytes, check_key: bytes, version: int = FORMAT_VERSION
+) -> bytes:
     header = {
         "format": "lisa-vault",
-        "version": FORMAT_VERSION,
+        "version": version,
         "kdf": kdf.name,
         "kdf_params": kdf.params,
         "salt": _b64(salt),
@@ -414,9 +424,31 @@ def _parse(blob: bytes) -> tuple[bytes, dict[str, Any], bytes]:
         raise VaultCorruptError("this is not a lisa history file") from None
     if not isinstance(header, dict) or header.get("format") not in _FORMATS:
         raise VaultCorruptError("this is not a lisa history file")
-    if header.get("version") != FORMAT_VERSION or header.get("cipher") != "aes-256-gcm":
+    if header.get("version") not in _READABLE_VERSIONS or header.get("cipher") != "aes-256-gcm":
         raise VaultCorruptError("this history file was written by a different version of Lisa")
     return header_bytes, header, ciphertext
+
+
+# --- safety plan ------------------------------------------------------------------------
+
+Plan = dict[str, list[str]]
+MAX_PLAN_SECTIONS = 12
+MAX_PLAN_ENTRIES = 30  # per section
+MAX_ENTRY_CHARS = 500
+
+
+def _valid_plan(plan: Any) -> bool:
+    return (
+        isinstance(plan, dict)
+        and len(plan) <= MAX_PLAN_SECTIONS
+        and all(
+            isinstance(key, str)
+            and isinstance(entries, list)
+            and len(entries) <= MAX_PLAN_ENTRIES
+            and all(isinstance(e, str) and len(e) <= MAX_ENTRY_CHARS for e in entries)
+            for key, entries in plan.items()
+        )
+    )
 
 
 # --- records --------------------------------------------------------------------------
@@ -543,11 +575,20 @@ def _publish(directory: Path, blob: bytes, replace: bool) -> None:
 
 
 def _encode(
-    kdf: Kdf, salt: bytes, enc: bytes, check: bytes, records: list[dict[str, Any]]
+    kdf: Kdf,
+    salt: bytes,
+    enc: bytes,
+    check: bytes,
+    records: list[dict[str, Any]],
+    plan: Plan | None = None,
 ) -> bytes:
     nonce = secrets.token_bytes(12)  # fresh for every write
-    header = _header_bytes(kdf, salt, nonce, check)
-    payload = json.dumps({"records": records}, separators=(",", ":")).encode("utf-8")
+    version = FORMAT_VERSION if plan is None else PLAN_FORMAT_VERSION
+    header = _header_bytes(kdf, salt, nonce, check, version)
+    body: dict[str, Any] = {"records": records}
+    if plan is not None:
+        body["safety_plan"] = plan
+    payload = json.dumps(body, separators=(",", ":")).encode("utf-8")
     return header + b"\n" + AESGCM(enc).encrypt(nonce, payload, header)
 
 
@@ -566,7 +607,7 @@ def _header_fields(header: dict[str, Any]) -> tuple[Kdf, bytes, bytes]:
 
 def _decrypt(
     enc: bytes, nonce: bytes, ciphertext: bytes, header_bytes: bytes
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], Plan | None]:
     try:
         plain = AESGCM(enc).decrypt(nonce, ciphertext, header_bytes)
     except InvalidTag:
@@ -592,12 +633,14 @@ class Vault:
         kdf: Kdf,
         salt: bytes,
         records: list[dict[str, Any]],
+        plan: Plan | None = None,
     ) -> None:
         self.directory = directory
         self._enc, self._check = keys  # kept for this session only
         self._kdf = kdf
         self._salt = salt
         self._records = records
+        self._plan = plan
 
     @property
     def path(self) -> Path:
@@ -644,7 +687,8 @@ class Vault:
         keys = _subkeys(kdf.derive(passphrase, salt))
         if not _key_matches(header, keys[1]):
             raise WrongPassphraseError("wrong passphrase, or the file's key settings were changed")
-        return cls(directory, keys, kdf, salt, _decrypt(keys[0], nonce, ciphertext, header_bytes))
+        records, plan = _decrypt(keys[0], nonce, ciphertext, header_bytes)
+        return cls(directory, keys, kdf, salt, records, plan)
 
     # operations
 
@@ -652,8 +696,8 @@ class Vault:
         """All records, oldest first."""
         return sorted((dict(r) for r in self._records), key=lambda r: r["timestamp"])
 
-    def _reload(self) -> list[dict[str, Any]]:
-        """The records currently on disk. Call with the lock held."""
+    def _reload(self) -> tuple[list[dict[str, Any]], Plan | None]:
+        """The records and plan currently on disk. Call with the lock held."""
         header_bytes, header, ciphertext = _parse(_read_file(self.path))
         kdf, salt, nonce = _header_fields(header)
         if kdf != self._kdf or salt != self._salt or not _key_matches(header, self._check):
@@ -668,18 +712,56 @@ class Vault:
         Raises ``VaultError`` if the file is gone or was replaced by another history.
         """
         with _locked(self.directory):
-            self._records = self._reload()
+            self._records, self._plan = self._reload()
         return self.records()
 
     def add(self, result: Any, now: datetime | None = None) -> dict[str, Any]:
         """Append a record. Re-reads the file under a lock so other writers' records stay."""
         record = make_record(result, now)
         with _locked(self.directory):
-            records = [*self._reload(), record]
-            blob = _encode(self._kdf, self._salt, self._enc, self._check, records)
+            current, plan = self._reload()
+            records = [*current, record]
+            blob = _encode(self._kdf, self._salt, self._enc, self._check, records, plan)
             _publish(self.directory, blob, replace=True)
-            self._records = records
+            self._records, self._plan = records, plan
         return record
+
+    def safety_plan(self) -> Plan | None:
+        """The saved safety plan (a copy), or ``None`` if there is none."""
+        return None if self._plan is None else {k: list(v) for k, v in self._plan.items()}
+
+    def set_safety_plan(self, plan: Plan) -> None:
+        """Save ``plan`` (replacing any earlier one), keeping every record."""
+        if not _valid_plan(plan):
+            raise VaultError("the safety plan is too large or malformed")
+        with _locked(self.directory):
+            records, _ = self._reload()
+            blob = _encode(self._kdf, self._salt, self._enc, self._check, records, plan)
+            _publish(self.directory, blob, replace=True)
+            self._records, self._plan = records, {k: list(v) for k, v in plan.items()}
+
+    def clear_safety_plan(self) -> None:
+        """Remove the plan and keep the records. If the file then holds nothing at all, it is
+        overwritten and removed like ``delete_vault`` does, so no empty file is left behind.
+        """
+        try:
+            for path in (self.directory, self.path):
+                if path.is_symlink():
+                    raise VaultLocationError(f"{path} is a symbolic link; refusing to use it")
+            with _locked(self.directory):  # one lock for the check and the removal
+                records, _ = self._reload()
+                if records:
+                    blob = _encode(self._kdf, self._salt, self._enc, self._check, records, None)
+                    _publish(self.directory, blob, replace=True)
+                    self._records, self._plan = records, None
+                    return
+                for stale in sorted(self.directory.glob(f".{self.path.name}.*.tmp")):
+                    _wipe_and_unlink(stale)
+                _wipe_and_unlink(self.path)
+            self._records, self._plan = [], None
+            _remove_lock_and_directory(self.directory)
+        except OSError as exc:
+            raise VaultError(f"cannot delete the safety plan: {_why(exc)}") from None
 
     def export(self, out: Path) -> None:
         """Write the records as plaintext JSON to a new file (0600). Never overwrites."""
@@ -698,13 +780,13 @@ class Vault:
         salt = secrets.token_bytes(16)
         keys = _subkeys(new_kdf.derive(new_passphrase, salt))
         with _locked(self.directory):
-            records = self._reload()
-            _publish(self.directory, _encode(new_kdf, salt, *keys, records), replace=True)
+            records, plan = self._reload()
+            _publish(self.directory, _encode(new_kdf, salt, *keys, records, plan), replace=True)
             self._enc, self._check = keys
-            self._kdf, self._salt, self._records = new_kdf, salt, records
+            self._kdf, self._salt, self._records, self._plan = new_kdf, salt, records, plan
 
 
-def _load_records(plain: bytes) -> list[dict[str, Any]]:
+def _load_records(plain: bytes) -> tuple[list[dict[str, Any]], Plan | None]:
     try:
         payload = json.loads(plain)
     except (ValueError, RecursionError):
@@ -712,7 +794,10 @@ def _load_records(plain: bytes) -> list[dict[str, Any]]:
     records = payload.get("records") if isinstance(payload, dict) else None
     if not isinstance(records, list) or not all(_valid_record(r) for r in records):
         raise VaultCorruptError("the history file has been damaged")
-    return records
+    plan = payload.get("safety_plan")
+    if plan is not None and not _valid_plan(plan):
+        raise VaultCorruptError("the history file has been damaged")
+    return records, plan
 
 
 def _wipe_and_unlink(path: Path) -> None:
@@ -731,6 +816,14 @@ def _wipe_and_unlink(path: Path) -> None:
         fh.flush()
         os.fsync(fh.fileno())
     path.unlink()
+
+
+def _remove_lock_and_directory(directory: Path) -> None:
+    """After the file is gone: drop the lock file, and the directory if it is ours and empty."""
+    (directory / LOCK_NAME).unlink(missing_ok=True)
+    if directory.name in (DIRECTORY_NAME, LEGACY_DIRECTORY_NAME):
+        with contextlib.suppress(OSError):  # not empty, or not ours to remove
+            directory.rmdir()
 
 
 def delete_vault(directory: Path | None = None) -> bool:
@@ -764,12 +857,9 @@ def delete_vault(directory: Path | None = None) -> bool:
         with _locked(directory):
             for target in [*stale, *present]:
                 _wipe_and_unlink(target)
-        (directory / LOCK_NAME).unlink(missing_ok=True)
+        _remove_lock_and_directory(directory)
         if any(path.exists() for path in paths):
             raise VaultError("the history file is still there after deleting it")
-        if directory.name in (DIRECTORY_NAME, LEGACY_DIRECTORY_NAME):
-            with contextlib.suppress(OSError):  # not empty, or not ours to remove
-                directory.rmdir()
     except OSError as exc:
         raise VaultError(f"cannot delete the history file: {_why(exc)}") from None
     return True

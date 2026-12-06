@@ -11,7 +11,7 @@ time, answers, total, band, the self-harm flag, the difficulty answer), never ch
 lisa history show [--measure phq9|gad7|phq2|who5] [--country GB]   # dated list and a text trend
 lisa history export results.json    # NEW plaintext JSON file (not encrypted)
 lisa history passphrase             # change the passphrase
-lisa history delete                 # asks you to type DELETE (or use --yes)
+lisa history delete                 # asks you to type DELETE (or use --yes); also removes a safety plan saved in the file
 ```
 
 The file is encrypted with AES-256-GCM using a key from Argon2id. Details, the threat model
