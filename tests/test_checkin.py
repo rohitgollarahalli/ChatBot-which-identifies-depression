@@ -465,3 +465,33 @@ def test_outcome_marks_self_harm_seen_when_item_nine_was_corrected_to_zero():
     outcome = run_checkin_outcome(read=lambda _p: next(feed), write=lambda _s: None)
     assert outcome.result is not None and not outcome.result.self_harm
     assert outcome.self_harm_seen and not outcome.quit
+
+
+def test_corrected_item_nine_offers_the_safety_plan_hook_once_and_blocks_breathe():
+    from lisa_companion.breathe import should_offer_after
+
+    calls = []
+    feed = iter(["0"] * 8 + ["2", "b", "0"])
+    outcome = run_checkin_outcome(
+        read=lambda _p: next(feed),
+        write=lambda _s: None,
+        on_crisis=lambda _r, _w: calls.append(1),
+    )
+    assert calls == [1]
+    assert not should_offer_after(outcome)
+
+
+def test_corrected_item_nine_in_the_phq9_after_phq2_still_shows_the_reminder():
+    lines = ["3", "3", "y"] + ["0"] * 8 + ["2", "b", "0"]
+    _, out, _ = _run(lines, measure="phq2")
+    assert out.count(crisis_reminder(None)) == 1
+
+
+def test_item_nine_answered_above_zero_again_after_back_shows_the_crisis_text_again():
+    _, out, _ = _run(["0"] * 8 + ["2", "b", "2", "0"])
+    assert out.count(crisis_message(None, closing=ITEM_CLOSING)) == 2
+
+
+def test_b_in_the_follow_up_phq9_stops_at_its_first_question():
+    _, out, _ = _run(["3", "3", "y", "b", "0"] + ["0"] * 8, measure="phq2")
+    assert "This is the first question" in out
