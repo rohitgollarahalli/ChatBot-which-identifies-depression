@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   can still be saved if the PHQ-9 is left unfinished (the PHQ-2 is still replaced by its PHQ-9).
   The WHO-5 text is (c) World Health Organization 2024 under CC BY-NC-SA 3.0 IGO
   (non-commercial, credit, share-alike); see docs/checkin.md.
+- `lisa report [--since DATE] [--out FILE] [--format md|html] [--force]`: a one-page summary of your
+  saved results to take to a doctor, as Markdown or a self-contained printable HTML page. It
+  lists dated scores and severity bands per measure, flags PHQ-9 item 9 answers above 0, and
+  says it is a screening result, not a diagnosis. It warns that the written file is not
+  encrypted and never overwrites without `--force`. (#17)
 
 ## [0.2.0] - 2026-12-05
 
