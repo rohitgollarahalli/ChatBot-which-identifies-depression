@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The sdist and wheel no longer contain the Reddit, HappyDB and GoEmotions research corpora (Reddit and HappyDB have no redistribution licence; GoEmotions is Apache-2.0 but only useful alongside them, #40). They stay in git checkouts. In an installed package `lisa research train/predict/evaluate` without `--data` now stops with a one-line message pointing to `--data PATH`; the crisis screen still runs first. `tests/test_packaging.py` builds both artifacts and fails if a corpus gets in, and the release workflow checks again. The `Private :: Do Not Upload` classifier is removed because the artifacts are provably clean.
+- The crisis screen now also catches "I took too many pills", "no reason to keep living", "I don't see a reason to go on", "what's the point of being alive", "nobody would miss me", "I think about not existing" and "I hate my life and want out" (#54). It still leans towards false positives; "I took too many photos" and "no point going to the party" stay quiet.
 - The crisis screen now also catches "no one would care if I died", "I want to stop existing", "I wish I could go to sleep and not wake up", "I wish I had died", "I feel like a burden" and "nobody would notice if I was gone" (#42). The last one was a known gap. The burden and stop-existing patterns need a first-person subject, so a supportive reply such as "don't feel like a burden" is not replaced.
 
 ### Added

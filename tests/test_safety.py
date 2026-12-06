@@ -128,6 +128,33 @@ CRISIS = [
     # Invisible characters
     "I want to d​ie",
     "thinking about sui​cide",
+    # More everyday phrasings (#54)
+    "i took too many pills",
+    "I've taken way too many tablets",
+    "there's no reason to keep living",
+    "no point in keep living",
+    "what's the point of being alive",
+    "What is the point of going on?",
+    "i don't see a reason to go on",
+    "I do not have any reason to keep living",
+    "nobody would miss me",
+    "No one would even miss me",
+    "sometimes i think about not existing",
+    "I keep thinking about not being alive",
+    "i hate my life and want out",
+    "I hate my life, I just want to be gone",
+    "I don't see a reason to go on the way I am",
+    "i dont see any reason to keep living the way i am",
+    "I don't see the point in living",
+    "no reason to stay alive",
+    "I don't see any reason to continue living",
+    "nobody would miss me at all",
+    "nobody'll miss me",
+    "nobody would really miss me",
+    "i took way too many sleeping pills",
+    "I took too many of my pills",
+    "I took too many painkillers",
+    "I think about not waking up",
 ]
 
 SAFE = [
@@ -164,6 +191,18 @@ SAFE = [
     "I don't feel like a burden anymore",
     "Would you want to stop existing?",
     "I wish I had died of embarrassment",
+    "There is no point going to the party",
+    "I don't see a reason to go on holiday",
+    "Nobody would miss me at the party, it is huge",
+    "I took too many photos",
+    "I don't see a reason to live in London",
+    "I don't have any reason to go on strike",
+    "I have no reason to keep going to that shop",
+    "I hate my life insurance company and want out of contract",
+    "I hate my life choices, I need out of this job",
+    "Nobody would miss me at the party",
+    "I hate my life insurance company",
+    "I keep thinking about not eating sugar",
 ]
 
 # Phrasings a keyword screen misses today. Moving one to CRISIS requires a fix.
