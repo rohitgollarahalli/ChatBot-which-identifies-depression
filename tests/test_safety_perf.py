@@ -56,6 +56,16 @@ ADVERSARIAL = {
     "took_all_my": "i took all my " * (N // 14),
     "burned_myself": "burned myself " * (N // 14),
     "nothing_to_live": "nothing to live " * (N // 16),
+    # Narrowed guards (#73, #74)
+    "dying_my": "thinking about dying my " * (N // 23),
+    "dying_my_words": "thinking about dying my " + "long " * (N // 5),
+    "dying_it_the": "thoughts of dying the it them " * (N // 29),
+    "pills_out": "i took all my pills out of the " * (N // 31),
+    "pills_prescribed": "i took all my pills as prescribed " * (N // 35),
+    "pills_prescribed_then": "i took all my pills as prescribed, and " * (N // 39),
+    "handful_back_to_the": "i took a handful of pills back to the " * (N // 38),
+    "lot_of_pills_spaces": "i took a lot of pills" + " " * N,
+    "all_my_words": "i took all my " + "a " * (N // 2) + "pills",
 }
 
 

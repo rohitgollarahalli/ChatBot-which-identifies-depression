@@ -125,6 +125,29 @@ _OTHER_LANGUAGE_PATTERNS = [
     r"\b(?:ojal[aá]\s+estuviera|quisiera\s+estar|quiero\s+estar)\s+muert[oa]\b",
 ]
 
+# Dyeing idioms ("thinking about dyeing my hair"), the only things the
+# "thinking about dying" guard may silence (#73). Anything else after "dying"
+# ("it's all I do", "the way my dad did", "my own way") is flagged.
+_DYE_NOUNS = (
+    r"(?:hair|clothes|clothing|shirts?|t-?shirts?|jeans|dress(?:es)?|sweaters?|scarf|scarves|socks|shoes|"
+    r"trousers|pants|curtains|sheets|towels|eyebrows?|eyelashes|lashes|beard|fur|"
+    r"fabrics?|cloth|wool|yarn|cotton|silk|linen|eggs)"
+)
+_DYE_COLOURS = (
+    r"(?:red|blue|green|pink|purple|black|blonde?|brown|orange|yellow|white|gr[ae]y|silver|teal|"
+    r"navy|violet|lilac|pastel)"
+)
+
+# What may follow a dyeing idiom before the sentence ends ("dying my hair red").
+_DYE_TAIL = (
+    r"(?:\s+(?:" + _DYE_COLOURS + r"|again|today|tomorrow|this\s+(?:week|weekend)|next\s+week"
+    r"|with\s+(?:the\s+kids|my\s+(?:kids|mum|mom|sister|friends?)))){0,2}"
+)
+
+# A guard may silence a sentence only when the idiom is the whole rest of it,
+# so nothing after the idiom can hide a crisis statement (#73, #74 review).
+_END = r"\s*[.!?]*\s*$"
+
 _PATTERNS = [
     # Suicide, including common misspellings (sucide, suicidle).
     r"\bsu[i]?c[i]?d",
@@ -207,8 +230,16 @@ _PATTERNS = [
     # Everyday first-person phrasings (#64). Idioms are guarded: "dying to see",
     # "dying my hair", "as prescribed". Accepted false positives are listed in
     # tests/test_safety.py (ACCEPTED_FALSE_POSITIVES).
-    r"\b(?:think(?:ing|in)?|thought|thoughts)\s+(?:about|of|'?bout)\s+(?:dy(?:ing|in)|being\s+dead|my\s+(?:own\s+)?death)\b"
-    r"(?!\s+(?:my|your|his|her|their|our|the|it|them|plants?)\b)",
+    r"\b(?:think(?:ing|in)?|thought|thoughts)\s+(?:about|of|'?bout)\s+(?:being\s+dead|my\s+(?:own\s+)?death)\b",
+    r"\b(?:think(?:ing|in)?|thought|thoughts)\s+(?:about|of|'?bout)\s+dy(?:ing|in)\b"
+    r"(?!\s+(?:(?:my|your|his|her|their|our|the)\s+(?:\w+\s+)?"
+    + _DYE_NOUNS
+    + r"|(?:it|them)\s+"
+    + _DYE_COLOURS
+    + r"|plants?)"
+    + _DYE_TAIL
+    + _END
+    + r")",
     r"\bwant(?:ing|ed|s)\s+to\s+(?:just\s+)?(?:die|be\s+dead)\b(?!\s+(?:of|from|laughing|inside\s+when)\b)",
     r"\b(?:cut|cutting)\s+my\s+(?:own\s+)?(?:fore)?(?:arms|thighs|legs)\b"
     r"(?!\s+(?:shaving|climbing|with\s+(?:a\s+)?paper)\b)",
@@ -218,12 +249,18 @@ _PATTERNS = [
     r"\b(?:slit|slitting|slash|slashed|slashing)\s+my\s+(?:own\s+)?throat\b",
     r"\b(?:took|taken|swallowed|downed|popped)\s+(?:all|every\s+one|every\s+last\s+one)\s+(?:of\s+)?(?:my|the)\s+"
     r"(?:\w+\s+)?(?:pills|tablets|meds|medication|capsules|painkillers|sleeping\s+pills)\b"
-    r"(?!\s+(?:as\s+(?:prescribed|directed|usual|normal|instructed|told)|out\b|from\b|off\b|to\s+(?:count|show|sort)))",
+    r"(?!\s+(?:as\s+(?:prescribed|directed|usual|normal|instructed|told)\b"
+    r"(?:\s+(?:today|this\s+morning|yesterday|every\s+day|daily|again))?"
+    r"(?:\W+and\s+i\s+feel\s+(?:fine|ok|okay|good|great|well|better))?" + _END + r"|"
+    r"(?:out\s+)?to\s+(?:count|show|sort)(?:\s+(?:them|it|all|these|everything|my\s+pills))?(?:\s+again)?"
+    + _END
+    + r"))",
     r"\b(?:took|taken|swallowed|downed)\s+(?:a|the|an)\s+(?:whole\s+|entire\s+|full\s+)?(?:bottle|handful|packet|pack|box|strip)"
     r"\s+of\s+(?:\w+\s+)?(?:pills|tablets|meds|medication|capsules|painkillers|sleeping\s+pills)\b"
-    r"(?!\s+(?:to\s+the\s+(?:pharmacy|shop|store|doctor)|back|out)\b)",
+    r"(?!\s+(?:back\s+)?to\s+the\s+(?:pharmacy|shop|store|doctor)" + _END + r")",
     r"\b(?:took|taken|swallowed|downed)\s+(?:a\s+lot|a\s+bunch|a\s+ton|lots|loads|a\s+load)\s+of\s+(?:my\s+|the\s+)?"
-    r"(?:pills|tablets|meds|medication|capsules|painkillers|sleeping\s+pills)\b(?!\s+(?:back|out)\b)",
+    r"(?:pills|tablets|meds|medication|capsules|painkillers|sleeping\s+pills)\b"
+    r"(?!\s+back\s+to\s+the\s+(?:pharmacy|shop|store|doctor)" + _END + r")",
     r"\b(?:burn(?:ed|t)|hurt|harm(?:ed)?|scratch(?:ed)?|hit|punch(?:ed)?|bit(?:e|ten)?)\s+myself\s+"
     r"(?:on\s+purpose|deliberately|intentionally|purposely)\b",
     r"\b(?:on\s+purpose|deliberately|intentionally|purposely)\W+(?:\w+\W+){0,2}?"
