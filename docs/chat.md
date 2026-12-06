@@ -4,6 +4,7 @@
 lisa chat                      # talk; type good-bye to finish. Saves nothing.
 lisa chat --save ~/talk.txt    # also save what you typed to a new file
 lisa chat --country GB         # helplines for your country in the crisis message
+export LISA_COUNTRY=GB         # the same, for every command (see checkin.md; also applies to breathe, report, history, safety-plan, web)
 lisa chat --engine ollama      # a language model on this computer, see local-model.md
 ```
 

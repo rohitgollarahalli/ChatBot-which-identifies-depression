@@ -390,16 +390,34 @@ def _save_problem(save: Path) -> str | None:
     return None
 
 
+COUNTRY_ENV = "LISA_COUNTRY"
+
+
 def _country_arg(raw: str | None) -> str | None:
-    """Normalize ``--country``; say so on stderr if the code has no verified helplines."""
+    """Resolve the country: ``--country`` first, else ``LISA_COUNTRY``, else ``None``.
+
+    An unknown ``--country`` code is reported on stderr and kept (the message is then the
+    generic one with findahelpline.com). An unknown ``LISA_COUNTRY`` is reported in one line
+    (naming the variable) and treated the same way, so both give the same message.
+    """
     code = normalize_country(raw)
-    if code is not None and code not in COUNTRIES:
-        supported = ", ".join(sorted([*COUNTRIES, "UK"]))
+    supported = ", ".join(sorted([*COUNTRIES, "UK"]))
+    if code is not None:
+        if code not in COUNTRIES:
+            _err(
+                f"no verified helplines for country {code!r}; showing the generic "
+                f"message. Supported codes: {supported}."
+            )
+        return code
+    from_env = normalize_country(os.environ.get(COUNTRY_ENV))
+    if from_env is None:
+        return None
+    if from_env not in COUNTRIES:
         _err(
-            f"no verified helplines for country {code!r}; showing the generic "
+            f"{COUNTRY_ENV}={from_env!r}: no verified helplines for it; showing the generic "
             f"message. Supported codes: {supported}."
         )
-    return code
+    return from_env
 
 
 def _helplines(args: argparse.Namespace) -> int:
@@ -577,7 +595,7 @@ def _history(args: argparse.Namespace) -> int:
             stream.reconfigure(errors="replace")
     command = args.history_command
     if command == "show":
-        return history.cmd_show(args.measure, args.country)
+        return history.cmd_show(args.measure, _country_arg(args.country))
     if command == "export":
         return history.cmd_export(args.out)
     if command == "passphrase":

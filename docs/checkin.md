@@ -40,6 +40,7 @@ lisa checkin --measure gad7 --country GB
   asked at the end whether to keep the result in an encrypted history (see [History](history.md)).
 - The self-care tips come from NHS and NIMH pages on depression; for the GAD-7 they are
   labelled as general wellbeing tips, many of which apply to anxiety too.
+- Set `LISA_COUNTRY` to avoid typing `--country`; see [Country default](#country-default-lisa_country).
 - `--country` accepts `UK` as `GB`; an empty value is ignored, and an unsupported code
   prints a note on stderr and falls back to the generic message.
 - The PHQ-9, GAD-7 and PHQ-2 are public-domain instruments, shown with their original wording
@@ -89,3 +90,24 @@ lisa checkin --measure gad7 --country GB
 Saved results are described in [History](history.md).
 
 Just need a helpline? `lisa helplines --country CC` prints them at once, without the questions.
+
+## Country default (`LISA_COUNTRY`)
+
+Every command that takes `--country` (`chat`, `checkin`, `breathe`, `report`,
+`history show`, `safety-plan`, `helplines`, `web`) reads a default from the environment
+variable `LISA_COUNTRY`:
+
+```bash
+export LISA_COUNTRY=GB     # bash or zsh; put it in your profile to keep it
+LISA_COUNTRY=AU lisa chat  # one run only
+```
+
+- `--country CC` always wins over `LISA_COUNTRY`.
+- Same rules as the flag: the code is case-insensitive, `UK` means `GB`, and an empty or
+  blank value is ignored.
+- A code with no verified helplines prints one line on stderr that names `LISA_COUNTRY`, and is
+  then treated like an unsupported `--country`: you get the generic message with
+  https://findahelpline.com and the advice to call your local emergency number, so help is
+  never hidden. (`lisa helplines` also shows 988 and the list of supported codes.)
+- A blank `--country ""` counts as not given, so `LISA_COUNTRY` applies.
+- Nothing is read from a file, the network or your locale, and nothing is stored.

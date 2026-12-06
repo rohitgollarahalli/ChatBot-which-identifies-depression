@@ -78,6 +78,10 @@ lisa --help      # everything else
 
 Type `q` at any question to leave a check-in. Without `--save`, nothing is written to disk.
 
+Set your country once so every command shows local helplines, for example
+`export LISA_COUNTRY=GB` in your shell profile. `--country CC` still wins for a single run.
+See [Country default](docs/checkin.md#country-default-lisa_country).
+
 This is how a chat starts (real output of `lisa chat`, shortened):
 
 ```text

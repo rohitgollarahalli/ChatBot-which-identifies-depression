@@ -424,3 +424,12 @@ def test_phq2_then_phq9_still_saves_only_the_phq9(monkeypatch, capsys, fast_kdf,
     _fake_getpass(monkeypatch, PASS, PASS)
     assert cli.main(["checkin", "--measure", "phq2", "--save"]) == 0
     assert _saved_measures() == ["phq9"]
+
+
+def test_history_show_uses_lisa_country(monkeypatch, capsys, fast_kdf):
+    _seed(monkeypatch, ("phq9", PHQ9_FLAG))
+    capsys.readouterr()
+    _fake_getpass(monkeypatch, PASS)
+    monkeypatch.setenv("LISA_COUNTRY", "GB")
+    cli.main(["history", "show"])
+    assert "116 123" in capsys.readouterr().out
