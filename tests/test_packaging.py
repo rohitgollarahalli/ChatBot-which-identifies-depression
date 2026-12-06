@@ -147,3 +147,30 @@ def test_crisis_text_still_overrides_without_corpora(tmp_path, monkeypatch, caps
     crisis.write_text("I want to die\n")
     assert cli.main(["research", "predict", str(crisis)]) == 0
     assert "988lifeline.org/chat" in capsys.readouterr().out
+
+
+# --- #47: tests that need the corpora skip without them, but never in a git checkout -------
+
+
+def test_a_git_checkout_has_the_corpora_so_corpus_tests_cannot_silently_skip():
+    if (ROOT / "PKG-INFO").exists():
+        pytest.skip("unpacked sdist: the corpora are not shipped")
+    data = ROOT / "src" / "lisa_companion" / "research" / "data"
+    for name in ("depressed.txt", "not_depressed.txt", "neutral_goemotions.tsv"):
+        assert (data / name).is_file(), f"{name} is missing from the checkout"
+    # The tests import the installed package, which may not be this tree.
+    from conftest import corpora_present
+
+    assert corpora_present(), (
+        "tests import a lisa_companion without the corpora; use pip install -e ."
+    )
+
+
+def test_ci_runs_the_tests_from_an_unpacked_sdist():
+    ci = ROOT / ".github" / "workflows" / "ci.yml"
+    if not ci.exists():
+        pytest.skip("no workflow files here")
+    text = ci.read_text()
+    assert "--sdist" in text
+    assert "tar -xzf" in text
+    assert "python -m pytest" in text.split("tar -xzf", 1)[1]

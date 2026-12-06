@@ -2,10 +2,32 @@ import contextlib
 import ipaddress
 import sys
 from collections.abc import Callable, Iterator
+from importlib import resources
 from types import CodeType, FrameType, FunctionType
 from typing import Any
 
 import pytest
+
+# The research corpora are unlicensed third-party text, so they ship in git checkouts only,
+# never in the sdist or wheel (#40). Tests that read them carry @pytest.mark.needs_corpora
+# and skip when they are missing. tests/test_packaging.py fails if a checkout lacks them.
+CORPUS_FILES = ("depressed.txt", "not_depressed.txt", "neutral_goemotions.tsv")
+
+
+def corpora_present() -> bool:
+    data = resources.files("lisa_companion.research") / "data"
+    return all((data / name).is_file() for name in CORPUS_FILES)
+
+
+def pytest_collection_modifyitems(config, items):
+    if corpora_present():
+        return
+    skip = pytest.mark.skip(
+        reason="research corpora are not shipped in the sdist or wheel; run from a git checkout"
+    )
+    for item in items:
+        if "needs_corpora" in item.keywords:
+            item.add_marker(skip)
 
 
 @pytest.fixture(autouse=True)

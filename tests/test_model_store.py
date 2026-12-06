@@ -52,6 +52,7 @@ def _edit_sidecar(directory, **changes):
     sidecar.write_text(json.dumps(data))
 
 
+@pytest.mark.needs_corpora
 def test_roundtrip(trained, saved):
     loaded = load_model(CONFIG, saved)
     assert loaded.config == CONFIG
@@ -61,6 +62,7 @@ def test_roundtrip(trained, saved):
     assert predict_text(text, loaded) == predict_text(text, trained)
 
 
+@pytest.mark.needs_corpora
 def test_sidecar_contents(saved):
     _, sidecar = model_paths(CONFIG, saved)
     data = json.loads(sidecar.read_text())
@@ -74,10 +76,12 @@ def test_sidecar_contents(saved):
     assert data["user_data_sha256"] is None
 
 
+@pytest.mark.needs_corpora
 def test_no_leftover_temp_files(saved):
     assert sorted(p.suffix for p in saved.iterdir()) == [".joblib", ".json"]
 
 
+@pytest.mark.needs_corpora
 def test_missing_sidecar(saved, load_spy):
     model_paths(CONFIG, saved)[1].unlink()
     with pytest.raises(ModelUnavailable, match="no saved model"):
@@ -90,6 +94,7 @@ def test_nothing_saved_yet(tmp_path):
         load_model(CONFIG, tmp_path / "empty")
 
 
+@pytest.mark.needs_corpora
 @pytest.mark.parametrize("content", ["{not json", "[]", "null", ""])
 def test_corrupt_sidecar(saved, load_spy, content):
     model_paths(CONFIG, saved)[1].write_text(content)
@@ -98,6 +103,7 @@ def test_corrupt_sidecar(saved, load_spy, content):
     assert load_spy == []
 
 
+@pytest.mark.needs_corpora
 def test_tampered_model_file(saved, load_spy):
     model_file = model_paths(CONFIG, saved)[0]
     model_file.write_bytes(model_file.read_bytes() + b"x")
@@ -106,6 +112,7 @@ def test_tampered_model_file(saved, load_spy):
     assert load_spy == []
 
 
+@pytest.mark.needs_corpora
 def test_missing_model_file(saved, load_spy):
     model_paths(CONFIG, saved)[0].unlink()
     with pytest.raises(ModelUnavailable):
@@ -113,6 +120,7 @@ def test_missing_model_file(saved, load_spy):
     assert load_spy == []
 
 
+@pytest.mark.needs_corpora
 @pytest.mark.parametrize(
     "field, value",
     [
@@ -134,12 +142,14 @@ def test_stamp_mismatch_never_unpickles(saved, load_spy, field, value):
     assert load_spy == []
 
 
+@pytest.mark.needs_corpora
 def test_wrong_sklearn_version_reason(saved):
     _edit_sidecar(saved, scikit_learn_version="0.0.1")
     with pytest.raises(ModelUnavailable, match="scikit_learn_version"):
         load_model(CONFIG, saved)
 
 
+@pytest.mark.needs_corpora
 def test_unloadable_payload_is_unavailable(saved, monkeypatch):
     monkeypatch.setattr(joblib, "load", lambda *a, **k: {"pipeline": 1})
     with pytest.raises(ModelUnavailable):
@@ -169,6 +179,7 @@ def test_default_cache_dir_windows(monkeypatch, tmp_path):
     assert default_cache_dir() == tmp_path / "local" / "lisa"
 
 
+@pytest.mark.needs_corpora
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX permissions")
 def test_cache_dir_is_private(trained, tmp_path):
     target = tmp_path / "fresh" / "lisa"
@@ -186,6 +197,7 @@ def test_relative_xdg_cache_home_is_ignored(monkeypatch, tmp_path):
     assert default_cache_dir() == tmp_path / "home" / ".cache" / "lisa"
 
 
+@pytest.mark.needs_corpora
 @pytest.mark.parametrize("name", ["training_code_sha256", "nltk_version"])
 def test_training_code_and_nltk_version_are_stamped(saved, load_spy, name):
     _edit_sidecar(saved, **{name: "other"})
@@ -194,6 +206,7 @@ def test_training_code_and_nltk_version_are_stamped(saved, load_spy, name):
     assert load_spy == []
 
 
+@pytest.mark.needs_corpora
 def test_changed_training_code_invalidates_the_model(saved, load_spy, monkeypatch):
     monkeypatch.setattr(model_store, "training_code_sha256", lambda: "changed")
     with pytest.raises(ModelUnavailable, match="training_code"):
@@ -201,6 +214,7 @@ def test_changed_training_code_invalidates_the_model(saved, load_spy, monkeypatc
     assert load_spy == []
 
 
+@pytest.mark.needs_corpora
 def test_loads_the_hashed_bytes_not_the_path(saved, monkeypatch):
     # Loading by path would let the file change between the hash check and the load.
     sources = []
@@ -215,6 +229,7 @@ def test_loads_the_hashed_bytes_not_the_path(saved, monkeypatch):
     assert [type(source) for source in sources] == [io.BytesIO]
 
 
+@pytest.mark.needs_corpora
 @pytest.mark.parametrize("name", ["depressed.txt", "not_depressed.txt"])
 def test_corpus_hash_covers_each_file(monkeypatch, name):
     before = corpus.corpus_sha256()
@@ -223,6 +238,7 @@ def test_corpus_hash_covers_each_file(monkeypatch, name):
     assert corpus.corpus_sha256() != before
 
 
+@pytest.mark.needs_corpora
 def test_deeply_nested_sidecar_is_unavailable(saved, load_spy):
     _, sidecar = model_paths(CONFIG, saved)
     sidecar.write_text("[" * 200_000)
@@ -231,6 +247,7 @@ def test_deeply_nested_sidecar_is_unavailable(saved, load_spy):
     assert load_spy == []
 
 
+@pytest.mark.needs_corpora
 @pytest.mark.skipif(os.name != "posix", reason="POSIX permissions")
 @pytest.mark.parametrize("which", ["directory", "model", "sidecar"])
 def test_files_others_can_write_are_never_loaded(saved, load_spy, which):
@@ -241,6 +258,7 @@ def test_files_others_can_write_are_never_loaded(saved, load_spy, which):
     assert load_spy == []
 
 
+@pytest.mark.needs_corpora
 @pytest.mark.skipif(os.name != "posix", reason="POSIX ownership")
 def test_files_owned_by_someone_else_are_never_loaded(saved, load_spy, monkeypatch):
     uid = os.getuid()
@@ -250,6 +268,7 @@ def test_files_owned_by_someone_else_are_never_loaded(saved, load_spy, monkeypat
     assert load_spy == []
 
 
+@pytest.mark.needs_corpora
 @pytest.mark.skipif(os.name != "posix", reason="POSIX permissions")
 def test_refuses_to_save_into_a_shared_directory(trained, tmp_path):
     shared = tmp_path / "shared"
@@ -264,6 +283,7 @@ def test_format_version_was_bumped_so_old_models_retrain():
     assert model_store.FORMAT_VERSION >= 2
 
 
+@pytest.mark.needs_corpora
 def test_old_format_models_are_rejected(saved, load_spy):
     _edit_sidecar(saved, format_version=1)
     with pytest.raises(ModelUnavailable, match="format_version"):
@@ -297,6 +317,7 @@ def test_user_models_have_their_own_file_name(tmp_path):
     assert model_paths(CONFIG, tmp_path, "cd" * 32) != user
 
 
+@pytest.mark.needs_corpora
 def test_user_model_roundtrip_never_touches_the_bundled_model(trained, trained_user, tmp_path):
     save_model(trained, tmp_path)
     save_model(trained_user, tmp_path)
@@ -351,6 +372,7 @@ def test_saving_a_user_model_removes_older_user_models_of_the_same_config(traine
     assert set(keep) <= names
 
 
+@pytest.mark.needs_corpora
 def test_saving_a_bundled_model_removes_nothing(trained, tmp_path):
     (tmp_path / f"{_stem('-user-' + '0' * 12)}.joblib").write_text("user")
     removed: list = []

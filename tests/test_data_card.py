@@ -5,6 +5,8 @@ import re
 from importlib import resources
 from pathlib import Path
 
+import pytest
+
 from lisa_companion.research.corpus import (
     load_depressed_docs,
     load_neutral_docs,
@@ -24,6 +26,7 @@ def test_data_card_sits_next_to_the_corpora():
     assert (DATA / "README.md").is_file()
 
 
+@pytest.mark.needs_corpora
 def test_data_card_records_the_current_hash_of_each_corpus():
     card = _card()
     for name in CORPORA:
@@ -33,6 +36,7 @@ def test_data_card_records_the_current_hash_of_each_corpus():
         assert recorded.group(1) == actual, f"{name} changed; update the data card"
 
 
+@pytest.mark.needs_corpora
 def test_data_card_document_counts_match_the_loader():
     row = f"| Documents after loading | {len(load_depressed_docs())} ("
     assert row in _card()
