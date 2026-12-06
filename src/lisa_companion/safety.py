@@ -288,6 +288,7 @@ _STAR_WORDS = frozenset(
     ]
 )
 _VOWELS = "aeiou"
+_MAX_STAR_WORD = max(map(len, _STAR_WORDS)) + 2  # + trailing punctuation
 
 
 def _repair_stars(text: str) -> str:
@@ -296,7 +297,7 @@ def _repair_stars(text: str) -> str:
         stars = token.count("*")
         if not stars:
             return token
-        if stars <= 3:
+        if stars <= 3 and len(token) <= _MAX_STAR_WORD:
             for fill in itertools.product(_VOWELS, repeat=stars):
                 it = iter(fill)
                 candidate = "".join(next(it) if c == "*" else c for c in token)

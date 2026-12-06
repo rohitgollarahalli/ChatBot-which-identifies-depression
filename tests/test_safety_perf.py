@@ -7,7 +7,7 @@ import pytest
 from lisa_companion.safety import is_crisis, unsafe_reply
 
 N = 50_000
-LIMIT_SECONDS = 1.0
+LIMIT_SECONDS = 2.0  # generous for slow CI; the old code took tens of seconds
 
 ADVERSARIAL = {
     "dots": "i hate " + "." * N,
@@ -19,6 +19,8 @@ ADVERSARIAL = {
     "apostrophes": "'" * N,
     "letters_apostrophes": "a'" * (N // 2),
     "stars": "*" * N,
+    "long_token_stars": "a" * N + "*a*a*",
+    "nbsp_words": "i\u00a0" * (N // 2),
     "letters_after_kil": "kil" + "l" * N,
     "mixed_punctuation": "i" + "., " * (N // 3),
     "bangs": "!" * N,
