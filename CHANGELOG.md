@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- CI: CodeQL (Python and workflows), dependency review on pull requests (covers Actions only; Python dependencies are checked by `pip-audit`, which also runs weekly), `pip-audit`, `actionlint` and
+  full-history secret scanning (`gitleaks`), with per-job permissions, timeouts and cancelled stale PR runs.
 - A test (`tests/test_no_network.py`) that refuses and records socket connections, datagrams,
   name lookups, subprocesses, fork/spawn and (best effort) ctypes lookups, using standard-library audit events,
   and shows that chat, check-ins, the safety plan, history, report, helplines and the web app code
