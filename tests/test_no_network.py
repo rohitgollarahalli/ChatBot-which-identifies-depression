@@ -201,16 +201,20 @@ def test_research_stopwords_fall_back_offline(network_guard, monkeypatch):
     assert not preprocessing.has_full_stop_words()
 
 
-def test_stopword_download_is_the_one_phone_home_and_sends_no_text(network_guard, monkeypatch):
+def test_stopword_download_is_the_one_phone_home_and_sends_no_text(
+    network_guard, monkeypatch, tmp_path
+):
     import nltk
+    from nltk.downloader import Downloader
 
     preprocessing = _no_stopwords(monkeypatch)
     calls = []
-    real_download = nltk.download
 
     def spy(*args, **kwargs):
         calls.append((args, kwargs))
-        return real_download(*args, **kwargs)
+        # A fresh downloader and an empty directory, so a package list or data cached by an
+        # earlier test (in an online run) cannot hide the request.
+        return Downloader(download_dir=str(tmp_path / "nltk")).download(*args, **kwargs)
 
     monkeypatch.setattr(nltk, "download", spy)
     preprocessing._get_stop_words()
