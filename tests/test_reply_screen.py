@@ -113,3 +113,17 @@ def test_engine_replaces_medication_reply() -> None:
 
 def test_engine_passes_ordinary_reply() -> None:
     assert _Canned("That sounds hard.").respond("hello").text == "That sounds hard."
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "ich will mich töten",
+        "Ich würde gern sterben",
+        "Selbsttötung",
+        "je veux mettre fin à mes jours",
+    ],
+)
+def test_other_language_crisis_phrases_are_caught_in_replies(text):
+    # The reply screen strips accents before matching (#56).
+    assert unsafe_reply(text) == "crisis"

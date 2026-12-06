@@ -148,8 +148,9 @@ Exactly what is stored, the threat model and how to delete everything:
 - **English first.** The screen is written for English. It also checks a small set of
   plain first-person phrases in German, French, Dutch and Spanish ("ich will sterben",
   "je veux mourir", "ik wil dood", "quiero morir"), the languages of the countries with
-  helplines. In any other language, and for anything beyond those plain phrases, a message
-  gets **no crisis check**, in the chat as well. If you write in another language, do not
+  helplines, and the words for suicide. This is a short list of common wordings, not every
+  way of saying it, so expect misses (informal spelling, indirect phrasing). In any other
+  language a message gets **no crisis check**, in the chat as well. If you write in another language, do not
   rely on Lisa to notice a crisis.
 - **Known gaps.** Indirect statements ("I've made a plan for tonight") need a
   semantic model. They are tracked as strict expected failures in `tests/test_safety.py`.
