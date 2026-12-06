@@ -1,6 +1,6 @@
 # Improvement plan: from "depression detector" to a safe, well-built check-in tool
 
-Status: **approved** (2026-11-22). Gate answers: check-in companion; ELIZA + optional self-hosted LLM (no cloud APIs); Streamlit local web app; safety fix merged first.
+Status: **done** (all phases shipped; moved to plans/done for 0.2.0). Historical: the package was called `moodcheck` while this plan ran, and was renamed to Lisa (`lisa`, `lisa_companion`) on 2026-12-05. Approved 2026-11-22. Gate answers: check-in companion; ELIZA + optional self-hosted LLM (no cloud APIs); Streamlit local web app; safety fix merged first.
 
 ## Where the project is today
 
@@ -86,7 +86,7 @@ shows crisis resources; results screen shows next steps.
 
 #### Step 2.3: Flow (S)
 - Conversation → offer the check-in → results + guidance → optional save. Works in CLI.
-- Progress: optional save done (`checkin --save`, encrypted history in `moodcheck.vault`).
+- Progress: optional save done (`checkin --save`, encrypted history in `lisa_companion.vault`).
 - Blocked by: 2.1, 2.2
 
 ### Phase 3: Make the research mode honest (S–M)
@@ -115,7 +115,7 @@ Verified when: a first-time user can complete chat → check-in → results with
 - Local Streamlit web app: chat pane, check-in form, results page with guidance and
   helplines always visible, "your data stays on this device" notice. Accessible (WCAG AA).
 - Blocked by: 2.3, 4
-- Progress: done (`moodcheck web`, `moodcheck.web`; Streamlit app with sidebar help on every page).
+- Progress: done (`lisa web`, `lisa_companion.web`; Streamlit app with sidebar help on every page).
 
 ## Privacy and HIPAA
 
@@ -151,7 +151,7 @@ What it will never do: claim to be HIPAA compliant or certified.
 - Phase 3: is there a properly licensed labelled dataset we may use (e.g. research datasets that
   need a data-use agreement)? Fog — researched at Phase 3 pickup.
 - Phase 4: which local model (size vs. quality on a laptop CPU/GPU) — benchmark candidates at pickup.
-- Phase 2: which countries' helplines to list beyond the US + findahelpline.com.
+- Phase 2: which countries' helplines to list beyond the US + findahelpline.com. Resolved: US, CA, GB, IE, AU, IN, each verified (see `src/lisa_companion/helplines.py`).
 
 ## Always / Never
 - Always: crisis resources reachable from every screen; disclaimer that this is not a diagnosis;
