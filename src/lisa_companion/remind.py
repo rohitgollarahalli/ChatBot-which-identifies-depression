@@ -19,6 +19,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from lisa_companion.helplines import crisis_reminder
+
 LABEL = "com.lisa.checkin"
 UNIT = "lisa-checkin"
 TITLE = "Lisa"
@@ -191,10 +193,15 @@ def cmd_remind(
     install: bool = False,
     off: bool = False,
     platform: str | None = None,
+    country: str | None = None,
     write: Callable[[str], None] = print,
     run: Runner = _run,
 ) -> int:
-    """Print (default), install or remove (``off``) the reminder; returns an exit code."""
+    """Print (default), install or remove (``off``) the reminder; returns an exit code.
+
+    After the setup, a short helplines reminder for ``country`` is shown. The notification
+    text itself stays short and does not change.
+    """
     try:
         schedule = parse_every(every)
     except ValueError as exc:
@@ -209,12 +216,16 @@ def cmd_remind(
         write(f"lisa: --install and --off only work for this computer ({here}), not {target}.")
         return 2
     if target == "windows":
-        return _windows(schedule, off, install, write)
-    if off:
-        return _remove(target, write, run)
-    if not install:
-        return _preview(target, schedule, write)
-    return _install(target, schedule, write, run)
+        code = _windows(schedule, off, install, write)
+    elif off:
+        code = _remove(target, write, run)
+    elif not install:
+        code = _preview(target, schedule, write)
+    else:
+        code = _install(target, schedule, write, run)
+    write("")
+    write(crisis_reminder(country))
+    return code
 
 
 def _windows(schedule: Schedule, off: bool, install: bool, write: Callable[[str], None]) -> int:

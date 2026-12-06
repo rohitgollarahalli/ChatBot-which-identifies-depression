@@ -307,6 +307,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     remind.add_argument("--install", action="store_true", help="Install the reminder.")
     remind.add_argument("--off", action="store_true", help="Remove the reminder.")
+    remind.add_argument(
+        "--country",
+        metavar="CC",
+        help=f"Two-letter country code ({_CODES}) for the helplines line shown after the "
+        "setup. Without it: LISA_COUNTRY, else the US line.",
+    )
 
     web = commands.add_parser(
         "web",
@@ -584,7 +590,11 @@ def _remind(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     if args.install and args.off:
         parser.error("--install and --off cannot be used together")
     return remind.cmd_remind(
-        every=args.every, install=args.install, off=args.off, platform=args.platform
+        every=args.every,
+        install=args.install,
+        off=args.off,
+        platform=args.platform,
+        country=_country_arg(args.country),
     )
 
 
