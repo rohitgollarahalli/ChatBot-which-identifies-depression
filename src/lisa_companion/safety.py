@@ -20,15 +20,22 @@ from lisa_companion.helpline_data import COUNTRIES
 
 # Resources verified 2026-11-22:
 # - 988 Suicide & Crisis Lifeline (US): call or text 988, chat at
-#   988lifeline.org/chat. https://www.samhsa.gov/mental-health/988/faqs
+#   988lifeline.org (also /chat). https://www.samhsa.gov/mental-health/988/faqs
 # - Find A Helpline (ThroughLine, IASP partner): directory of verified
 #   helplines worldwide. https://findahelpline.com/about
+# The no-country text reuses the US entry in helpline_data, so it cannot drift from --country US.
+_us = COUNTRIES["US"].lines
+US_DEFAULT_LINES = [
+    "In the US: " + _us[0][0].lower() + _us[0][1:],
+    *[f"In the US, {line}" for line in _us[1:]],
+]
+_US_LINES = "\n  - ".join(US_DEFAULT_LINES)
+
 CRISIS_MESSAGE = (
     "It sounds like you might be going through something really painful, and "
     "I'm only a simple program, so I can't give you the support you deserve.\n"
     "Please talk to someone who can help right now:\n"
-    "  - In the US: call or text 988 (Suicide & Crisis Lifeline, free, 24/7), "
-    "or chat at https://988lifeline.org/chat\n"
+    f"  - {_US_LINES}\n"
     "  - Elsewhere: find a free, confidential helpline at https://findahelpline.com\n"
     "  - If you are in immediate danger, call your local emergency number.\n"
     "Please reach out to one of them first. I'm still here if you want to keep typing."

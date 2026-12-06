@@ -152,3 +152,57 @@ def test_docs_name_every_country_code():
 @pytest.mark.parametrize("code", list(COUNTRIES))
 def test_each_countrys_own_emergency_line_is_in_its_message(code):
     assert COUNTRIES[code].emergency in crisis_message(code)
+
+
+# --- #66: reminder formatting ---------------------------------------------------------
+
+_URL_FOLLOWED = re.compile(r"https?://\S+")
+
+
+def _no_punct_after_url(text):
+    for match in _URL_FOLLOWED.finditer(text):
+        assert not match.group().endswith((".", ",", ";", ":", ")")), match.group()
+
+
+def _all_texts():
+    for code in [None, "", "ZZ", *COUNTRIES]:
+        yield crisis_reminder(code)
+        yield crisis_message(code)
+
+
+def test_no_url_is_followed_by_punctuation_anywhere():
+    for text in _all_texts():
+        _no_punct_after_url(text)
+
+
+def test_no_url_regex_guard_catches_a_trailing_dot():
+    with pytest.raises(AssertionError):
+        _no_punct_after_url("see https://example.org. More")
+
+
+@pytest.mark.parametrize("code", sorted(COUNTRIES))
+def test_reminder_has_every_helpline_and_the_emergency_line(code):
+    reminder = crisis_reminder(code)
+    for line in COUNTRIES[code].lines:
+        assert line in reminder
+    assert COUNTRIES[code].emergency in reminder
+    assert "https://findahelpline.com" in reminder
+
+
+def test_unknown_country_reminder_has_generic_emergency_line():
+    from lisa_companion.helpline_data import EMERGENCY
+
+    text = crisis_reminder("ZZ")
+    assert EMERGENCY in text and "https://findahelpline.com" in text
+
+
+def test_default_and_us_share_one_source():
+    from lisa_companion.safety import CRISIS_MESSAGE as default
+
+    for line in COUNTRIES["US"].lines:
+        assert line[0].lower() + line[1:] in default or line in default
+    us = crisis_message("US")
+    # the same 988 and Crisis Text Line facts in both texts
+    for needle in ("988", "https://988lifeline.org", "741741", "Crisis Text Line"):
+        assert needle in default and needle in us
+    assert "988lifeline.org/chat" not in default

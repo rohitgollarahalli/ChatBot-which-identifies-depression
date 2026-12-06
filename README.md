@@ -145,7 +145,7 @@ Exactly what is stored, the threat model and how to delete everything:
 - **Helplines are checked per country** (US, CA, GB, IE, AU, IN, NZ, DE, FR, NL), each with a date and
   sources in `src/lisa_companion/helpline_data.py`. They can change; the India number could
   only be confirmed through government press material. For other countries Lisa points to
-  https://findahelpline.com.
+  the free directory at https://findahelpline.com and to the local emergency number.
 - **English first.** The screen is written for English. It also checks a small set of
   plain first-person phrases in German, French, Dutch and Spanish ("ich will sterben",
   "je veux mourir", "ik wil dood", "quiero morir"), the languages of the countries with
