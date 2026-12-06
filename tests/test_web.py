@@ -737,6 +737,8 @@ def idle_tick(at):
     """What the browser does every few seconds while the history is unlocked: rerun the
     idle-watch fragment only, with no user interaction. AppTest has no timers, so this uses its
     private fragment store: tied to the Streamlit version in requirements-dev."""
+    if not hasattr(at, "_fragment_storage"):
+        pytest.skip("this Streamlit's AppTest cannot rerun a single fragment")
     ids = list(at._fragment_storage._fragments)
     assert len(ids) == 1, "exactly one idle-watch fragment while the history is unlocked"
     at._run(fragment_id=ids[0])
@@ -747,6 +749,8 @@ def idle_tick(at):
 def test_idle_watch_only_runs_while_the_history_is_unlocked(fast_kdf, isolated_data_dir):
     make_history(fast_kdf, isolated_data_dir)
     at = start("History")
+    if not hasattr(at, "_fragment_storage"):
+        pytest.skip("needs AppTest fragment support")
     assert not at._fragment_storage._fragments
     unlock(at)
     assert len(at._fragment_storage._fragments) == 1
@@ -809,6 +813,8 @@ def test_idle_lock_on_another_page_hides_nothing_it_should_keep(fast_kdf, isolat
     at = start("History")
     unlock(at)
     at.sidebar.radio(key="page").set_value("Chat").run()
+    if not hasattr(at, "_fragment_storage"):
+        pytest.skip("needs AppTest fragment support")
     assert len(at._fragment_storage._fragments) == 1  # still watching on every page
     CLOCK[0] += 601
     idle_tick(at)
@@ -1096,3 +1102,4 @@ def test_watcher_stops_when_the_key_goes_away_another_way(fast_kdf, isolated_dat
     del at.session_state["vault"]
     idle_tick(at)
     assert not at._fragment_storage._fragments
+
