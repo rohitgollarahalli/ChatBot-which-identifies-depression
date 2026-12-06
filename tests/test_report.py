@@ -7,7 +7,7 @@ from datetime import date, datetime, timezone
 import pytest
 
 from lisa_companion import cli, history, report
-from lisa_companion.screening.measures import GAD7, MEASURES, PHQ2, PHQ9
+from lisa_companion.screening.measures import GAD7, MEASURES, PHQ2, PHQ9, WHO5
 from lisa_companion.vault import Vault
 
 PASS = "correct horse battery"
@@ -399,3 +399,36 @@ def test_interrupt_while_writing_leaves_no_temp_file(seeded, monkeypatch, tmp_pa
     assert cli.main(["report", "--out", str(out), "--force"]) == 1
     assert out.read_text() == "old"
     assert list(tmp_path.glob(".*.tmp")) == []
+
+
+def test_who5_shows_percent_note_and_same_bands(fast_kdf, isolated_data_dir, monkeypatch, capsys):
+    _seed(WHO5, [3] * 5, _at(1))  # 15 of 25 = 60%
+    _seed(WHO5, [2] * 5, _at(8))  # 10 of 25 = 40%, low wellbeing
+    _pass(monkeypatch, PASS)
+    assert cli.main(["report"]) == 0
+    out = capsys.readouterr().out
+    body = out.split("Severity bands")[0]
+    assert "15 / 25 (60%)" in body and "10 / 25 (40%)" in body
+    assert "15 (60%) → 10 (40%)" in body
+    assert "Low wellbeing" in body and "Above the low-wellbeing cut-off" in body
+    assert "higher = better wellbeing" in body.lower()
+    for band in WHO5.bands:
+        assert f"{band.low}-{band.high}" in out and band.label in out
+
+
+def test_who5_note_appears_in_html_and_not_without_who5(
+    fast_kdf, isolated_data_dir, monkeypatch, capsys, tmp_path
+):
+    _seed(WHO5, [3] * 5, _at(1))
+    _pass(monkeypatch, PASS)
+    target = tmp_path / "r.html"
+    assert cli.main(["report", "--out", str(target)]) == 0
+    page = target.read_text(encoding="utf-8")
+    assert "15 / 25 (60%)" in page and "higher = better wellbeing" in page.lower()
+
+
+def test_phq9_report_has_no_who5_note(seeded, monkeypatch, capsys):
+    _pass(monkeypatch, PASS)
+    cli.main(["report"])
+    out = capsys.readouterr().out.split("Severity bands")[0]
+    assert "higher = better" not in out.lower() and "%" not in out

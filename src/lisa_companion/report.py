@@ -29,6 +29,7 @@ from lisa_companion.history import (
 )
 from lisa_companion.screening.guidance import NOT_A_DIAGNOSIS
 from lisa_companion.screening.measures import MEASURES
+from lisa_companion.screening.model import Questionnaire
 from lisa_companion.vault import Vault, VaultError
 
 NOT_ENCRYPTED_WARNING = (
@@ -51,6 +52,7 @@ class Row:
     max_total: int | None
     band: str
     difficulty: str | None
+    percent: int | None = None  # the 0-100 form of ``total``, for the WHO-5
 
 
 @dataclass(frozen=True)
@@ -65,12 +67,28 @@ class Section:
     measure_id: str
     name: str
     rows: list[Row] = field(default_factory=list)
+    note: str | None = None  # which way is better, when a reader could assume the wrong one
 
     @property
     def trend(self) -> str | None:
         if len(self.rows) < 2:
             return None
-        return " → ".join(str(r.total) for r in self.rows)
+        return " → ".join(_score_short(r) for r in self.rows)
+
+
+def _score_short(row: Row) -> str:
+    return f"{row.total} ({row.percent}%)" if row.percent is not None else str(row.total)
+
+
+def _score(row: Row) -> str:
+    score = f"{row.total} / {row.max_total}" if row.max_total else str(row.total)
+    return f"{score} ({row.percent}%)" if row.percent is not None else score
+
+
+WHO5_NOTE = (
+    "WHO-5: higher = better wellbeing (0 is the lowest, 100 the highest). This is the opposite "
+    "of the PHQ-9 and GAD-7, where a higher score means more symptoms."
+)
 
 
 @dataclass
@@ -142,7 +160,7 @@ def build(
             chosen.append((label, r))
     sections: list[Section] = []
     for measure_id, q in MEASURES.items():
-        section = Section(measure_id, q.name)
+        section = Section(measure_id, q.name, note=WHO5_NOTE if q.higher_is_better else None)
         for day, r in chosen:
             if r["measure"] != measure_id:
                 continue
@@ -152,7 +170,9 @@ def build(
                 if level is not None and 0 <= level < len(q.difficulty_options)
                 else None
             )
-            section.rows.append(Row(day, r["total"], q.max_total, r["band"], diff))
+            section.rows.append(
+                Row(day, r["total"], q.max_total, r["band"], diff, q.percent(r["total"]))
+            )
         if section.rows:
             sections.append(section)
     days = sorted(
@@ -208,7 +228,14 @@ def _help_lines(report: Report) -> list[str]:
 
 
 def _band_rows() -> list[tuple[str, list[tuple[str, str]]]]:
-    return [(q.name, [(f"{b.low}-{b.high}", b.label) for b in q.bands]) for q in MEASURES.values()]
+    def span(q: Questionnaire, low: int, high: int) -> str:
+        if q.percent_multiplier is None:
+            return f"{low}-{high}"
+        return f"{low}-{high} ({q.percent(low)}-{q.percent(high)}%)"
+
+    return [
+        (q.name, [(span(q, b.low, b.high), b.label) for b in q.bands]) for q in MEASURES.values()
+    ]
 
 
 # --- Markdown ---------------------------------------------------------------------------
@@ -234,11 +261,13 @@ def render_markdown(report: Report) -> str:
         out += [_md(line), ""]
     for s in report.sections:
         out += [f"## {_md(s.name)} results", ""]
+        if s.note:
+            out += [f"**{_md(s.note)}**", ""]
         if s.trend:
             out += [f"Scores, oldest to newest: {s.trend}", ""]
         out += ["| Date | Score | Band | Difficulty these problems cause |", "|---|---|---|---|"]
         for r in s.rows:
-            score = f"{r.total} / {r.max_total}" if r.max_total else str(r.total)
+            score = _score(r)
             out.append(f"| {_md(r.day)} | {score} | {_md(r.band)} | {_md(r.difficulty or '-')} |")
         out.append("")
     out += ["## Severity bands used", ""]
@@ -250,8 +279,9 @@ def render_markdown(report: Report) -> str:
         "",
         "## About this page",
         "",
-        "The PHQ-9, GAD-7 and PHQ-2 are screening questionnaires about the last two weeks. "
-        "A score shows how many symptoms were reported. It cannot say why, or what to do. "
+        "The PHQ-9, GAD-7, PHQ-2 and WHO-5 are screening questionnaires about the last two weeks. "
+        "A PHQ-9, GAD-7 or PHQ-2 score shows how many symptoms were reported; a WHO-5 score "
+        "shows how good wellbeing felt. A score cannot say why, or what to do. "
         "Lisa is a program, not a clinician.",
         "",
     ]
@@ -297,6 +327,8 @@ def render_html(report: Report) -> str:
         out.append(f"<p>{_h(line)}</p>")
     for s in report.sections:
         out.append(f"<h2>{_h(s.name)} results</h2>")
+        if s.note:
+            out.append(f"<p><strong>{_h(s.note)}</strong></p>")
         if s.trend:
             out.append(f"<p>Scores, oldest to newest: {_h(s.trend)}</p>")
         out.append(
@@ -304,7 +336,7 @@ def render_html(report: Report) -> str:
             "<th>Difficulty these problems cause</th></tr></thead><tbody>"
         )
         for r in s.rows:
-            score = f"{r.total} / {r.max_total}" if r.max_total else str(r.total)
+            score = _score(r)
             out.append(
                 f"<tr><td>{_h(r.day)}</td><td>{_h(score)}</td><td>{_h(r.band)}</td>"
                 f"<td>{_h(r.difficulty or '-')}</td></tr>"
@@ -319,7 +351,8 @@ def render_html(report: Report) -> str:
     out.append("</ul><h2>About this page</h2>")
     out.append(
         "<p>The PHQ-9, GAD-7 and PHQ-2 are screening questionnaires about the last two weeks. "
-        "A score shows how many symptoms were reported. It cannot say why, or what to do. "
+        "A PHQ-9, GAD-7 or PHQ-2 score shows how many symptoms were reported; a WHO-5 score "
+        "shows how good wellbeing felt. A score cannot say why, or what to do. "
         "Lisa is a program, not a clinician.</p></body></html>"
     )
     return "\n".join(out) + "\n"
