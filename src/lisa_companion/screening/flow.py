@@ -28,6 +28,9 @@ TALK_NOTE = (
     "The helplines above are there any time."
 )
 QUIT = "q"
+BACK = "b"
+FIRST_QUESTION_NOTE = "This is the first question, so there is nothing to go back to."
+_BACK = -1  # what ``_ask`` returns when the user asked to go back
 NOTHING_SAVED = "Nothing was saved."
 
 
@@ -70,7 +73,15 @@ class _Quit(Exception):
         self.self_harm_answered = False  # a non-zero answer to the self-harm item was given
 
 
-def _ask(prompt: str, top: int, read: Callable[[str], str], write: Callable[[str], None]) -> int:
+def _ask(
+    prompt: str,
+    top: int,
+    read: Callable[[str], str],
+    write: Callable[[str], None],
+    first: bool = False,
+) -> int:
+    """Ask one question. Returns the answer, or ``_BACK`` if the user typed ``b`` (on the first
+    question there is nowhere to go, so it says so and asks again)."""
     valid = ", ".join(str(n) for n in range(top + 1))
     while True:
         try:
@@ -80,9 +91,14 @@ def _ask(prompt: str, top: int, read: Callable[[str], str], write: Callable[[str
             raise _Quit from None
         if raw.lower() == QUIT:
             raise _Quit
+        if raw.lower() == BACK:
+            if first:
+                write(FIRST_QUESTION_NOTE)
+                continue
+            return _BACK
         if len(raw) == 1 and raw in "0123456789"[: top + 1]:
             return int(raw)
-        write(f"Please type one of {valid}, or q to quit.")
+        write(f"Please type one of {valid}, or b to go back, or q to quit.")
 
 
 def _show_options(options: tuple[str, ...], write: Callable[[str], None]) -> None:
@@ -95,30 +111,45 @@ def _ask_questionnaire(
     country: str | None,
     read: Callable[[str], str],
     write: Callable[[str], None],
-) -> Result:
+) -> tuple[Result, bool]:
+    """Ask every item (and the difficulty question). ``b`` steps back one question, over the
+    difficulty question too. Returns the result of the FINAL answers and whether a self-harm
+    answer above zero was given at any point: the crisis message is shown the moment such an
+    answer is given and cannot be taken back, so changing it later does not undo that."""
     write(f"\n{q.name}\n{q.stem}")
-    answers: list[int] = []
+    n_items = len(q.items)
+    answers: list[int] = []  # answers[i] is item i+1; its length is the question being asked
+    difficulty: int | None = None
     flagged = False
     try:
-        for number, item in enumerate(q.items, start=1):
-            write(f"\n{number}. {item}")
-            _show_options(q.options, write)
-            answer = _ask(f"Your answer (0-{q.max_answer}, q to quit): ", q.max_answer, read, write)
+        while True:
+            step = len(answers)
+            if step < n_items:
+                write(f"\n{step + 1}. {q.items[step]}")
+                _show_options(q.options, write)
+                top = q.max_answer
+            elif q.difficulty_question and any(answers):
+                write(f"\n{q.difficulty_question}")
+                _show_options(q.difficulty_options, write)
+                top = len(q.difficulty_options) - 1
+            else:
+                break
+            answer = _ask(f"Your answer (0-{top}, q to quit): ", top, read, write, step == 0)
+            if answer == _BACK:
+                answers.pop()  # step > 0 here, so there is an answer to drop
+                continue
+            if step >= n_items:
+                difficulty = answer
+                break
             answers.append(answer)
-            if q.self_harm_item == number - 1 and answer > 0:
+            if q.self_harm_item == step and answer > 0:
                 # Right away, before the rest of the questions.
                 flagged = True
                 write("\n" + crisis_message(country, closing=ITEM_CLOSING) + "\n")
-        difficulty = None
-        if q.difficulty_question and any(answers):
-            write(f"\n{q.difficulty_question}")
-            _show_options(q.difficulty_options, write)
-            top = len(q.difficulty_options) - 1
-            difficulty = _ask(f"Your answer (0-{top}, q to quit): ", top, read, write)
     except _Quit as quit_:
         quit_.self_harm_answered = flagged
         raise
-    return q.score(answers, difficulty)
+    return q.score(answers, difficulty), flagged
 
 
 @dataclass(frozen=True)
@@ -250,8 +281,9 @@ def run_checkin_outcome(
         if will_offer_save
         else "Nothing you answer is saved."
     )
-    write(f"\n{NOT_A_DIAGNOSIS} {saved} Type q at any time to quit.")
+    write(f"\n{NOT_A_DIAGNOSIS} {saved} Type b to go back one question, or q at any time to quit.")
     results: list[Result] = []
+    flagged_any = False  # a self-harm answer above zero was given, even if later changed
     offered = False
 
     def offer() -> None:
@@ -274,17 +306,27 @@ def run_checkin_outcome(
                 write(crisis_reminder(country))
             write(TALK_NOTE)
 
+    def _acknowledge_changed_answer() -> None:
+        # The crisis message was shown when the answer was first given; the final answers no
+        # longer include it, so the result is normal, but the helplines are repeated here.
+        write(crisis_reminder(country))
+        offer()
+
     try:
-        result = _ask_questionnaire(q, country, read, write)
+        result, flagged = _ask_questionnaire(q, country, read, write)
+        flagged_any = flagged_any or flagged
         results.append(result)
         for line in format_results(q, result, country):
             write(line)
         if result.self_harm:
             offer()
+        elif flagged:
+            _acknowledge_changed_answer()
         if result.offer_full is not None:
             full = MEASURES[result.offer_full]
             if _yes(read, write, f"\nTake the {full.name} now? (y/n): "):
-                followed = _ask_questionnaire(full, country, read, write)
+                followed, flagged = _ask_questionnaire(full, country, read, write)
+                flagged_any = flagged_any or flagged
                 if not q.follow_up_keeps_result:
                     results.clear()
                 results.append(followed)
@@ -292,14 +334,16 @@ def run_checkin_outcome(
                     write(line)
                 if followed.self_harm:
                     offer()
-        return Outcome(tuple(results), quit=False, self_harm_seen=any(r.self_harm for r in results))
+                elif flagged:
+                    _acknowledge_changed_answer()
+        return Outcome(tuple(results), quit=False, self_harm_seen=flagged_any)
     except _Quit as quit_:
         first = results[0] if results else None
         keep = first is not None and q.follow_up_keeps_result
         if first is not None and first.offer_full is not None:
             full_name = MEASURES[first.offer_full].name
             write(f"\nThe {full_name} was not completed. Your {q.name} result is above.")
-        seen = quit_.self_harm_answered or any(r.self_harm for r in results)
+        seen = flagged_any or quit_.self_harm_answered or any(r.self_harm for r in results)
         if seen:
             write(crisis_reminder(country))
             offer()
