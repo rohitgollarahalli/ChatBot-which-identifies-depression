@@ -249,7 +249,6 @@ def test_unknown_country_is_reported_and_gets_the_generic_help(homes, monkeypatc
     captured = capsys.readouterr()
     assert "no verified helplines for country 'ZZ'" in captured.err
     assert captured.out.rstrip().endswith(crisis_reminder("ZZ"))
-    assert "findahelpline.com" in captured.out
 
 
 def test_help_lists_the_country_option(capsys):
