@@ -13,6 +13,8 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "src/lisa_companion/research/data/LICENSE-GoEmotions.txt"]
 requires-python = ">=3.10"
+authors = [{ name = "Rohit Gollarahalli" }]
+keywords = ["mental-health", "phq-9", "gad-7", "screening", "chatbot", "cli", "privacy"]
 dependencies = [
   "nltk>=3.8",
   "scikit-learn>=1.3",
@@ -21,8 +23,20 @@ dependencies = [
 ]
 optional-dependencies.web = ["streamlit>=1.40"]
 classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: End Users/Desktop",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Medical Science Apps.",
   # The corpora are unlicensed third-party text (verbatim Reddit posts and a
-  # HappyDB slice); see src/lisa_companion/research/data/README.md. Keep this off PyPI.
+  # HappyDB slice); see src/lisa_companion/research/data/README.md. Keep this off PyPI
+  # until that is resolved (CONTRIBUTING.md, "Publishing to PyPI"): PyPI rejects uploads
+  # that carry it, and release.yml refuses to build while it is present.
   "Private :: Do Not Upload",
 ]
 
@@ -35,7 +49,10 @@ packages = ["src/lisa_companion"]
 # Dev dependencies live in requirements-dev.txt (single source of truth).
 
 [project.urls]
+Homepage = "https://github.com/rohitgollarahalli/lisa"
 Repository = "https://github.com/rohitgollarahalli/lisa"
+Issues = "https://github.com/rohitgollarahalli/lisa/issues"
+Changelog = "https://github.com/rohitgollarahalli/lisa/blob/master/CHANGELOG.md"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
