@@ -48,6 +48,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   says it is a screening result, not a diagnosis. It warns that the written file is not
   encrypted and never overwrites without `--force`. (#17)
 
+### Changed
+
+- Docs: a shorter README with a clearer first screen, a tested quick start, and Contributing,
+  Security and Licence sections; CONTRIBUTING lists where code lives and how to run single
+  tests; the PR template asks for the linked issue; version links added to this file. (#34)
+
 ## [0.2.0] - 2026-12-05
 
 First tagged release. Lisa is a private, local mental-health check-in companion: a chat with
@@ -327,3 +333,6 @@ release; see the rename entry under Changed.
 - `requirements.txt` (dependencies are declared in `pyproject.toml`), the `src.*`
   module paths, and the `--output` and `--predict` options.
 - Presentation binaries and PDFs from the tree (still available in git history).
+
+[Unreleased]: https://github.com/rohitgollarahalli/lisa/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/rohitgollarahalli/lisa/releases/tag/v0.2.0

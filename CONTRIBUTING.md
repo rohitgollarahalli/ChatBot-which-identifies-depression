@@ -5,25 +5,26 @@ tool, so changes that touch crisis handling get extra care (see below).
 
 ## Development setup
 
+You need Python 3.10 or newer and git.
+
 ```bash
 git clone https://github.com/rohitgollarahalli/lisa.git
 cd lisa
-python -m venv .venv
+python3 -m venv .venv
 . .venv/bin/activate
-pip install -r requirements-dev.txt   # installs the package in editable mode plus dev tools
+pip install -r requirements-dev.txt   # installs Lisa in editable mode (with the web extra) plus dev tools
+lisa --help                           # check that it works
 ```
 
-Try it with `lisa chat`.
+Try it with `lisa chat`. To run ruff on every commit, install the hooks (optional):
 
 ```bash
-pre-commit install   # optional: run ruff on every commit
+pre-commit install
 ```
-
-Python 3.10 or newer is required.
 
 ## Checks
 
-Run these before opening a PR; CI runs the same commands.
+Run these before opening a PR. CI runs the same four commands.
 
 ```bash
 ruff check .             # lint
@@ -32,9 +33,23 @@ mypy                     # type check
 pytest -q                # tests
 ```
 
-Code lives in `src/lisa_companion/`: `conversation/` (engines and the chat loop),
-`research/` (corpora, preprocessing, classifier, saved models), `safety.py`,
-`storage.py` and `cli.py`. A new engine implements `Engine._generate`; never
+To run one test file or test, for example `pytest tests/test_safety.py -q` or
+`pytest -q -k phq9`.
+
+## Where things are
+
+Code lives in `src/lisa_companion/`:
+
+- `conversation/`: engines and the chat loop
+- `screening/`: the questionnaires, scoring and the check-in flow
+- `safety.py`, `helplines.py`: the crisis screen and the country helplines
+- `vault.py`, `history.py`, `safety_plan.py`, `report.py`: the encrypted history, safety plan and report
+- `breathe.py`: breathing and grounding exercises
+- `research/`: corpora, preprocessing, classifier, saved models
+- `web/`: the local Streamlit app
+- `storage.py` and `cli.py`: transcript saving and the `lisa` command
+
+Documentation is in [`docs/`](docs/). A new engine implements `Engine._generate`; never
 define `respond`, which runs the crisis screen first.
 
 ## Commits and pull requests
@@ -42,14 +57,22 @@ define `respond`, which runs the crisis screen first.
 - Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`,
   `docs:`, `chore:`, `build:`, `test:`, `refactor:`).
 - Open pull requests against `master`, from a topic branch.
+- Start from an issue if there is none (a short one is fine), and say `Fixes #N` in the PR.
 - Fill in the PR template and keep PRs focused.
-- Update `CHANGELOG.md` under `[Unreleased]` for user-visible changes.
+- Update `CHANGELOG.md` under `[Unreleased]` for user-visible changes, and the docs if a command or option changes.
 
 ## Safety-related changes
 
 Anything that touches crisis detection (`src/lisa_companion/safety.py`) or how the bot responds to
 crisis language must add or update tests in `tests/test_safety.py`, including
 phrasings that should and should not trigger the screen.
+
+## Reporting problems
+
+Use the [issue forms](https://github.com/rohitgollarahalli/lisa/issues/new/choose). If the
+crisis screen misses something or a helpline is wrong, use the "Safety gap" form. For
+security problems, see [SECURITY.md](SECURITY.md) and do not open a public issue. Please
+leave personal details and real conversations out of issues.
 
 ## Conduct
 
