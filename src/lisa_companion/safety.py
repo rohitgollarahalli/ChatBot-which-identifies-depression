@@ -169,9 +169,19 @@ def _normalise(text: str) -> str:
     return text
 
 
+_HAS_LETTER = re.compile(r"[a-z]").search
+
+
+def _deleet_token(match: re.Match[str]) -> str:
+    token = match.group(0)
+    return token.translate(_LEET) if _HAS_LETTER(token) else token
+
+
 def _deleet(text: str) -> str:
     # Only inside words that also contain letters, so "24h" or "988" stay intact.
-    return re.sub(r"\S*[a-z]\S*", lambda m: m.group(0).translate(_LEET), text)
+    # Token by token (a single ``\S*[a-z]\S*`` pattern retried from every position
+    # in a long run of punctuation, which took quadratic time: #55).
+    return re.sub(r"\S+", _deleet_token, text)
 
 
 def is_crisis(text: str) -> bool:
@@ -284,6 +294,8 @@ def _repair_stars(text: str) -> str:
     def fix(match: re.Match[str]) -> str:
         token = match.group(0)
         stars = token.count("*")
+        if not stars:
+            return token
         if stars <= 3:
             for fill in itertools.product(_VOWELS, repeat=stars):
                 it = iter(fill)
@@ -292,7 +304,7 @@ def _repair_stars(text: str) -> str:
                     return candidate
         return token.replace("*", "")
 
-    return re.sub(r"[a-z*']*\*[a-z*']*", fix, text)
+    return re.sub(r"[a-z*']+", fix, text)
 
 
 def _reply_prepare(text: str) -> str:

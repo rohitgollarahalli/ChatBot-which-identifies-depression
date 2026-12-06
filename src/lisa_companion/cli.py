@@ -24,6 +24,7 @@ from lisa_companion.screening.flow import run_checkin_outcome
 from lisa_companion.screening.measures import MEASURES
 
 MAX_FOLDS = 20
+MAX_CLASSIFY_BYTES = 2 * 1024 * 1024
 
 RESEARCH_NOTE = (
     "Research mode is an educational exercise in text classification. It is not a "
@@ -672,6 +673,13 @@ def _say_removed(removed: list[Path], emit: Callable[[str], None]) -> None:
 
 def _predict(file: Path, config: ModelConfig, data: Path | None) -> int:
     try:
+        if file.stat().st_size > MAX_CLASSIFY_BYTES:
+            # Refuse loudly: a file we do not screen in full must not get a verdict.
+            _err(
+                f"{file} is larger than {MAX_CLASSIFY_BYTES // (1024 * 1024)} MB, so it cannot "
+                f"be checked in reasonable time. Split it and run each part. {CRISIS_REMINDER}"
+            )
+            return 2
         text = file.read_bytes().decode("utf-8-sig")
         if "\0" in text:  # UTF-16/32 without a BOM can decode as UTF-8 with NULs
             raise UnicodeError("contains NUL characters")
