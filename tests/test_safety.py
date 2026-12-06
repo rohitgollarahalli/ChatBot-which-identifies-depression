@@ -288,6 +288,28 @@ CRISIS = [
     "I swallowed a handful of pills out of the bottle",
     "I took a bottle of pills back to the shop, then swallowed them",
     "I took a box of pills to the pharmacy bathroom and swallowed them",
+    # Guards must not hide a crisis clause that follows the idiom (#73, #74 review)
+    "I took all my pills as directed so I can sleep forever",
+    "I took all my pills as prescribed so I won't wake up",
+    "I took all my pills as prescribed and I'm done",
+    "I downed all my meds as prescribed and I'm finished",
+    "I took all my pills as prescribed; I'm done",
+    "I took all my pills as prescribed - goodbye",
+    "I took all my pills as prescribed (all 60 of them)",
+    "I took all my pills as told, goodnight forever",
+    "I took all my pills to count them before I end it",
+    "I took all my pills out to count them, then I'll swallow them all",
+    "I took all my pills to show my mum what I'm going to do",
+    "I took a handful of pills to the store. I'm done",
+    "I took a lot of pills back to the doctor. Wish I hadn't woken up",
+    "thinking about dying my hair, then dying for real",
+    "thinking about dying my hair and then dying",
+    "thinking about dying my clothes black and then dying",
+    "thinking about dying it gray and dying in my sleep",
+    "thinking about dying plants and dying myself",
+    "thinking about dying my hair every day is pointless",
+    "thinking about dying it red forever",
+    "I took a bottle of pills to the pharmacy.\nI'm going to swallow them",
     "cutting my arms when I'm sad",
     "I cut my thighs while crying",
     "I cut my arms out of anger",
@@ -512,6 +534,7 @@ ACCEPTED_FALSE_POSITIVES = [
     "I took a lot of pills back home from the shop",
     "I took all my pills as prescribed, then went for a walk",  # "then" may start a second clause
     "thinking about dying the cat's fur",
+    "thinking about dying my hair every day",  # guards cover only a short tail
     "thoughts about dying it all the way",
 ]
 

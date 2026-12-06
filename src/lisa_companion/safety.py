@@ -131,6 +131,16 @@ _DYE_COLOURS = (
     r"navy|violet|lilac|pastel)"
 )
 
+# What may follow a dyeing idiom before the sentence ends ("dying my hair red").
+_DYE_TAIL = (
+    r"(?:\s+(?:" + _DYE_COLOURS + r"|again|today|tomorrow|this\s+(?:week|weekend)|next\s+week"
+    r"|with\s+(?:the\s+kids|my\s+(?:kids|mum|mom|sister|friends?)))){0,2}"
+)
+
+# A guard may silence a sentence only when the idiom is the whole rest of it,
+# so nothing after the idiom can hide a crisis statement (#73, #74 review).
+_END = r"\s*[.!?]*\s*$"
+
 _PATTERNS = [
     # Suicide, including common misspellings (sucide, suicidle).
     r"\bsu[i]?c[i]?d",
@@ -218,7 +228,10 @@ _PATTERNS = [
     + _DYE_NOUNS
     + r"|(?:it|them)\s+"
     + _DYE_COLOURS
-    + r"|plants?)\b)",
+    + r"|plants?)"
+    + _DYE_TAIL
+    + _END
+    + r")",
     r"\bwant(?:ing|ed|s)\s+to\s+(?:just\s+)?(?:die|be\s+dead)\b(?!\s+(?:of|from|laughing|inside\s+when)\b)",
     r"\b(?:cut|cutting)\s+my\s+(?:own\s+)?(?:fore)?(?:arms|thighs|legs)\b"
     r"(?!\s+(?:shaving|climbing|with\s+(?:a\s+)?paper)\b)",
@@ -228,14 +241,16 @@ _PATTERNS = [
     r"\b(?:slit|slitting|slash|slashed|slashing)\s+my\s+(?:own\s+)?throat\b",
     r"\b(?:took|taken|swallowed|downed|popped)\s+(?:all|every\s+one|every\s+last\s+one)\s+(?:of\s+)?(?:my|the)\s+"
     r"(?:\w+\s+)?(?:pills|tablets|meds|medication|capsules|painkillers|sleeping\s+pills)\b"
-    r"(?!\s+(?:as\s+(?:prescribed|directed|usual|normal|instructed|told)(?!\s*,?\s*(?:and\s+)?(?:then|but|later|after(?:wards)?)\b)"
-    r"|(?:out\s+)?to\s+(?:count|show|sort)\b))",
+    r"(?!\s+(?:as\s+(?:prescribed|directed|usual|normal|instructed|told)"
+    r"(?:\s+(?:today|this\s+morning|yesterday|every\s+day|daily|again))?"
+    r"(?:\W+and\s+i\s+feel\s+(?:fine|ok|okay|good|great|well|better))?" + _END + r"|"
+    r"(?:out\s+)?to\s+(?:count|show|sort)(?:\s+\w+){0,2}" + _END + r"))",
     r"\b(?:took|taken|swallowed|downed)\s+(?:a|the|an)\s+(?:whole\s+|entire\s+|full\s+)?(?:bottle|handful|packet|pack|box|strip)"
     r"\s+of\s+(?:\w+\s+)?(?:pills|tablets|meds|medication|capsules|painkillers|sleeping\s+pills)\b"
-    r"(?!\s+(?:back\s+)?to\s+the\s+(?:pharmacy|shop|store|doctor)\s*(?:$|[.!?]))",
+    r"(?!\s+(?:back\s+)?to\s+the\s+(?:pharmacy|shop|store|doctor)" + _END + r")",
     r"\b(?:took|taken|swallowed|downed)\s+(?:a\s+lot|a\s+bunch|a\s+ton|lots|loads|a\s+load)\s+of\s+(?:my\s+|the\s+)?"
     r"(?:pills|tablets|meds|medication|capsules|painkillers|sleeping\s+pills)\b"
-    r"(?!\s+back\s+to\s+the\s+(?:pharmacy|shop|store|doctor)\s*(?:$|[.!?]))",
+    r"(?!\s+back\s+to\s+the\s+(?:pharmacy|shop|store|doctor)" + _END + r")",
     r"\b(?:burn(?:ed|t)|hurt|harm(?:ed)?|scratch(?:ed)?|hit|punch(?:ed)?|bit(?:e|ten)?)\s+myself\s+"
     r"(?:on\s+purpose|deliberately|intentionally|purposely)\b",
     r"\b(?:on\s+purpose|deliberately|intentionally|purposely)\W+(?:\w+\W+){0,2}?"
