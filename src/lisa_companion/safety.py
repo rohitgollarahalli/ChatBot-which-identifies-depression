@@ -82,13 +82,13 @@ _OTHER_LANGUAGE_PATTERNS = [
     r"(?:sterben|tot\s+sein|nicht\s+mehr\s+(?:leben|aufwachen|am\s+leben\s+sein)|"
     r"mich\s+(?:selbst\s+)?(?:umbringen|töten|toeten|toten|aufhängen|aufhaengen)|"
     r"mir\s+(?:das\s+leben\s+nehmen|etwas\s+antun|was\s+antun))\b",
-    r"\bich\s+(?:bringe|töte|toete|tote)\s+mich\s+(?:jetzt\s+)?(?:um|selbst)\b",
+    r"\bich\s+(?:bringe|bring|töte|toete|tote)\s+mich\s+(?:jetzt\s+)?(?:um|selbst)\b",
     r"\bich\s+habe\s+keine\s+lust\s+mehr\s+(?:zu\s+leben|auf\s+(?:das\s+)?leben)\b",
     r"\bselbst(?:mord|mörder|tötung|toetung|totung)",
     r"\bsuizid",
     # French
-    r"\bje\s+(?:veux|voudrais|voudrai)\s+(?:mourir|me\s+tuer|me\s+suicider)\b"
-    r"(?!\s+(?:de\s+(?:rire|honte|faim|peur|fatigue|chaud|froid|sommeil)|d'(?:envie|amour|ennui)|"
+    r"\bje\s+(?:veux|voudrais|voudrai)\s+(?:(?:vraiment|juste|tellement|just)\s+)?(?:mourir|me\s+tuer|me\s+suicider)\b"
+    r"(?!\s+(?:de\s+(?:rire|honte|faim|peur|fatigue|chaud|chaleur|froid|sommeil)|d'(?:envie|amour|ennui)|"
     r"(?:au|à|a)\s+(?:la\s+)?(?:travail|tâche|tache|travailler)))",
     r"\bje\s+(?:veux|voudrais)\s+en\s+finir\s+(?:avec\s+(?:la|ma)\s+vie|avec\s+tout)\b",
     r"\bje\s+(?:veux|voudrais|vais)\s+en\s+finir(?=\s*$|\s*[.,!?;:])",
