@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from lisa_companion.conversation.session import needs_crisis_reply
 from lisa_companion.helplines import crisis_message, crisis_reminder, helpline_lines
 from lisa_companion.safety import DISCLAIMER
 from lisa_companion.screening.guidance import (
@@ -22,6 +23,10 @@ from lisa_companion.screening.guidance import (
 from lisa_companion.screening.measures import MEASURES
 from lisa_companion.screening.model import Questionnaire, Result
 
+TALK_NOTE = (
+    "The check-in is just the questionnaire. If you want to talk, run `lisa chat`. "
+    "The helplines above are there any time."
+)
 QUIT = "q"
 NOTHING_SAVED = "Nothing was saved."
 
@@ -235,11 +240,19 @@ def run_checkin_outcome(
             return
         offered = True
         try:
-            on_crisis(read, write)
+            left = on_crisis(read, write)
         except KeyboardInterrupt:
             write("")
+            return
         except Exception:  # noqa: BLE001 - the helplines are already shown; carry on
             write("")
+            return
+        if left is not None and left.strip():
+            # The user typed something at the offer instead of answering it. The check-in
+            # has no conversation to hand it to, so screen it, and say where to talk.
+            if needs_crisis_reply(left):
+                write(crisis_reminder(country))
+            write(TALK_NOTE)
 
     try:
         result = _ask_questionnaire(q, country, read, write)

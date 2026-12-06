@@ -31,9 +31,12 @@ When the crisis-language screen fires in `lisa chat`, or a check-in reports thou
 self-harm (PHQ-9 item 9 above 0), Lisa shows the helplines first, exactly as before. Then:
 
 - If you have an encrypted history file, Lisa asks once, "Want to see your safety plan? (y/N)".
-  Only `y` or `yes` says yes. Anything else is a no, and if what you typed was more than a plain
-  no (for example another message), Lisa treats it as your next message in the chat, so it is
-  screened and answered like any other. Because the plan is encrypted it needs your passphrase.
+  Only `y` or `yes` says yes. Anything else is a no. In chat, if what you typed was more than a plain
+  no (for example another message), Lisa treats it as your next message, so it is screened
+  and answered like any other. A check-in has no conversation, so there the line is screened
+  for crisis language: if it matches, the helplines reminder is shown. Either way Lisa then
+  says that the check-in is only the questionnaire, that `lisa chat` is there to talk, and that
+  the helplines above are available any time. Because the plan is encrypted it needs your passphrase.
   A wrong passphrase, or having no terminal (for example piped input), never blocks anything:
   the helplines are already on screen.
 - If there is no file, Lisa adds one line suggesting `lisa safety-plan create` for later.

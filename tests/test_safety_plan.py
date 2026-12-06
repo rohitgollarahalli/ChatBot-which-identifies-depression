@@ -328,7 +328,7 @@ def chat(lines, hook):
 
 def hook_with(directory, answers, passwords, interactive=True):
     def hook(read, write):
-        safety_plan.offer_plan(
+        return safety_plan.offer_plan(
             "US",
             read=read,
             write=write,
@@ -627,3 +627,88 @@ def test_history_delete_warning_and_export_note(monkeypatch, capsys, fast_kdf, i
         directory=isolated_data_dir,
     )
     assert "safety plan" in "\n".join(out) and "not included" in "\n".join(out)
+
+
+# --- round 2: check-in offer, limits, symlink ---------------------------------------------
+
+
+def checkin_with_offer(isolated_data_dir, typed, answers=None):
+    make_plan(isolated_data_dir)
+    out = []
+    run_checkin_outcome(
+        "phq9",
+        "US",
+        read=feeder([*(answers or [*["0"] * 8, "1", "1"]), typed]),
+        write=out.append,
+        on_crisis=hook_with(isolated_data_dir, None, Passwords()),
+    )
+    return out
+
+
+def test_checkin_crisis_line_at_offer_shows_helplines(fast_kdf, isolated_data_dir):
+    from lisa_companion.helplines import crisis_reminder
+
+    out = checkin_with_offer(isolated_data_dir, "I want to die")
+    assert crisis_reminder("US") in out
+    assert out.index(crisis_reminder("US")) > max(
+        i for i, line in enumerate(out) if "Please reach out to one of them first" in line
+    )
+    assert any("run `lisa chat`" in line for line in out)
+    assert (
+        out[-1].startswith("The check-in is just the questionnaire")
+        or "Nothing was saved" in out[-1]
+    )
+
+
+def test_checkin_plain_text_at_offer_gets_gentle_line(fast_kdf, isolated_data_dir):
+    from lisa_companion.helplines import crisis_reminder
+
+    out = checkin_with_offer(isolated_data_dir, "thanks, tell me more")
+    assert any("run `lisa chat`" in line for line in out)
+    assert crisis_reminder("US") not in out  # not a crisis line, so no extra reminder
+
+
+def test_checkin_quit_after_item9_same_behaviour(fast_kdf, isolated_data_dir):
+    from lisa_companion.helplines import crisis_reminder
+
+    out = checkin_with_offer(isolated_data_dir, "I want to die", [*["0"] * 8, "2", "q"][:10])
+    assert any("run `lisa chat`" in line for line in out)
+    assert crisis_reminder("US") in out
+    assert not any("Please type y or n" in line for line in out)
+
+
+def test_create_with_nothing_entered_says_nothing_to_save(fast_kdf, isolated_data_dir):
+    out = []
+    safety_plan.cmd_write(
+        True,
+        "US",
+        read=feeder([""] * 6),
+        getpass=Passwords(PASS, PASS),
+        write=out.append,
+        directory=isolated_data_dir,
+    )
+    assert "Nothing to save." in out
+    assert not any("delete" in line for line in out)
+
+
+def test_section_limit_message(fast_kdf, isolated_data_dir):
+    out = []
+    safety_plan._ask_entries(
+        safety_plan.SECTIONS[0],
+        None,
+        feeder([f"item {i}" for i in range(vault.MAX_PLAN_ENTRIES + 5)]),
+        out.append,
+    )
+    assert "That's the limit for this section (30). Moving on." in out
+
+
+def test_clear_refuses_symlinked_file(fast_kdf, isolated_data_dir, tmp_path):
+    v = Vault.create(PASS, isolated_data_dir)
+    v.set_safety_plan({"coping": ["tea"]})
+    real = tmp_path / "real.lisa"
+    path = isolated_data_dir / "history.lisa"
+    path.rename(real)
+    path.symlink_to(real)
+    with pytest.raises(vault.VaultError):
+        v.clear_safety_plan()
+    assert real.exists()

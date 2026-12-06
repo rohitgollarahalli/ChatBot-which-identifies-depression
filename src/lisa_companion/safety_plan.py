@@ -145,7 +145,10 @@ def _ask_entries(
     if current:
         write("Anything you type replaces what is saved in this part.")
     entries: list[str] = []
-    while len(entries) < vault.MAX_PLAN_ENTRIES:
+    while True:
+        if len(entries) >= vault.MAX_PLAN_ENTRIES:
+            write(f"That's the limit for this section ({vault.MAX_PLAN_ENTRIES}). Moving on.")
+            break
         try:
             raw = read("> ")
         except (EOFError, KeyboardInterrupt):
@@ -253,7 +256,7 @@ def cmd_write(
             write(NOTHING_SAVED_NOTE)
             return 1
         if not entered:
-            write("You did not add anything, so nothing was saved.")
+            write("Nothing to save.")
             return 1
         if not any(plan.values()):
             write("All sections are empty. Use `lisa safety-plan delete` to remove the plan.")

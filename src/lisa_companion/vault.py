@@ -745,6 +745,9 @@ class Vault:
         overwritten and removed like ``delete_vault`` does, so no empty file is left behind.
         """
         try:
+            for path in (self.directory, self.path):
+                if path.is_symlink():
+                    raise VaultLocationError(f"{path} is a symbolic link; refusing to use it")
             with _locked(self.directory):  # one lock for the check and the removal
                 records, _ = self._reload()
                 if records:
