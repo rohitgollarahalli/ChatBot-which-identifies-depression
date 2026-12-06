@@ -19,12 +19,14 @@ from lisa_companion.research.corpus import (
 DATA = resources.files("lisa_companion.research") / "data"
 
 
+@pytest.mark.needs_corpora
 def test_corpus_counts():
     assert len(load_depressed_docs()) == 424
     assert len(load_not_depressed_docs()) == 154
     assert len(load_neutral_docs()) == 300
 
 
+@pytest.mark.needs_corpora
 def test_happydb_file_parses_to_one_record_per_moment():
     text = read_corpus_text("not_depressed.txt")
     id_lines = [
@@ -43,6 +45,7 @@ def test_split_sentences():
     assert split_sentences("   ") == []
 
 
+@pytest.mark.needs_corpora
 def test_dataset_is_balanced_and_deterministic():
     ds = load_dataset(str.lower)
     assert isinstance(ds, Dataset)
@@ -51,6 +54,7 @@ def test_dataset_is_balanced_and_deterministic():
     assert ds == load_dataset(str.lower)
 
 
+@pytest.mark.needs_corpora
 def test_dataset_unbalanced_has_all_sources_and_counts():
     ds = load_dataset(str.lower, balance=False)
     # 424 sentences load; one ("I deserve to die.") appears twice and is kept once.
@@ -62,6 +66,7 @@ def test_dataset_unbalanced_has_all_sources_and_counts():
         assert label == ("depressed" if source == "reddit_depression" else "not_depressed")
 
 
+@pytest.mark.needs_corpora
 def test_group_ids_are_prefixed_and_namespaced_by_source():
     ds = load_dataset(str.lower, balance=False)
     prefix = {"reddit_depression": "dep:", "happydb": "happy:", "goemotions_neutral": "neutral:"}
@@ -75,12 +80,14 @@ def test_group_ids_are_prefixed_and_namespaced_by_source():
     assert len(set(neutral)) == 300
 
 
+@pytest.mark.needs_corpora
 def test_dataset_drops_documents_that_clean_to_nothing_and_stays_aligned():
     ds = load_dataset(lambda d: "" if "the" in d else d, balance=False)
     assert all("the" not in d for d in ds.documents)
     assert len(ds.documents) == len(ds.labels) == len(ds.groups) == len(ds.sources)
 
 
+@pytest.mark.needs_corpora
 def test_corpus_hash_covers_all_three_files(monkeypatch):
     import lisa_companion.research.corpus as corpus
 
@@ -93,6 +100,7 @@ def test_corpus_hash_covers_all_three_files(monkeypatch):
     assert corpus.corpus_sha256() != original
 
 
+@pytest.mark.needs_corpora
 def test_license_file_ships_with_neutral_corpus():
     text = (DATA / "LICENSE-GoEmotions.txt").read_text(encoding="utf-8")
     assert "neutral_goemotions.tsv" in text
@@ -167,6 +175,7 @@ def test_user_data_hash_is_of_the_file_bytes(tmp_path):
     assert user_data_sha256(path) == hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+@pytest.mark.needs_corpora
 def test_goemotions_mask_tokens_are_replaced_on_load():
     raw = read_corpus_text("neutral_goemotions.tsv")
     assert "[NAME]" in raw  # the file itself keeps GoEmotions' masking
@@ -270,6 +279,7 @@ def test_user_data_with_an_empty_class_after_cleaning_is_an_error(tmp_path):
         load_dataset(lambda d: "" if d == "b" else d, data_path=path)
 
 
+@pytest.mark.needs_corpora
 def test_bundled_data_with_an_empty_class_after_cleaning_is_an_error():
     with pytest.raises(ValueError, match="no documents"):
         load_dataset(lambda d: "")
@@ -294,6 +304,7 @@ def test_text_under_both_labels_is_dropped_entirely(tmp_path):
     assert ds.documents == ["sad", "fine"]
 
 
+@pytest.mark.needs_corpora
 def test_bundled_corpus_has_no_duplicates_or_cross_label_text():
     ds = load_dataset(str.lower, balance=False)
     assert len(set(ds.documents)) == len(ds.documents)

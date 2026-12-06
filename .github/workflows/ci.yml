@@ -85,3 +85,28 @@ jobs:
           printf 'text,label\nsecret,maybe\n' > bad.csv
           if smoke/bin/lisa research train --data bad.csv 2>err.txt; then exit 1; fi
           grep -F "unknown label" err.txt
+
+  sdist-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Build the sdist
+        run: |
+          python -m pip install build
+          python -m build --sdist --outdir "$RUNNER_TEMP/sdist"
+      - name: Run the tests from the unpacked sdist, outside the checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir unpacked
+          tar -xzf sdist/*.tar.gz -C unpacked --strip-components=1
+          python -m venv sdist-venv
+          cd unpacked
+          ../sdist-venv/bin/pip install . -r requirements-dev.txt
+          # The corpora are not in the sdist, so their tests must skip, not fail.
+          ../sdist-venv/bin/python -m pytest -q -rs -p no:cacheprovider

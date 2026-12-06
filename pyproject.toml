@@ -63,6 +63,7 @@ Changelog = "https://github.com/rohitgollarahalli/lisa/blob/master/CHANGELOG.md"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["needs_corpora: reads the research corpora, which are only in git checkouts (skipped without them)"]
 
 [tool.ruff]
 line-length = 100

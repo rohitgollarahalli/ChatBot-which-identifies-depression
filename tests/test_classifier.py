@@ -23,6 +23,7 @@ def trained() -> TrainedModel:
     return train(NB)
 
 
+@pytest.mark.needs_corpora
 def test_train_returns_model_and_does_not_print(capsys):
     result = train(NB)
     assert capsys.readouterr().out == ""
@@ -30,6 +31,7 @@ def test_train_returns_model_and_does_not_print(capsys):
     assert result.config == NB
 
 
+@pytest.mark.needs_corpora
 def test_training_is_deterministic(trained):
     again = train(NB)
     probes = ["I feel hopeless and empty.", "The bus was late.", "We had a lovely picnic."]
@@ -37,6 +39,7 @@ def test_training_is_deterministic(trained):
     assert again.n_documents == trained.n_documents
 
 
+@pytest.mark.needs_corpora
 def test_train_fits_all_documents_and_records_no_holdout_score(trained):
     assert trained.n_documents > 500
     assert not hasattr(trained, "accuracy")
@@ -66,6 +69,7 @@ def test_empty_vocabulary_is_a_clear_error():
         fit_pipeline(NB, ["one", "two"], ["a", "b"], user_data=True)
 
 
+@pytest.mark.needs_corpora
 def test_predict_text_labels(trained):
     assert (
         predict_text("I feel hopeless and empty and worthless.", trained).label == DEPRESSED_LABEL
@@ -74,6 +78,7 @@ def test_predict_text_labels(trained):
     assert predict_text("the of and", trained) == Prediction(NOT_DEPRESSED_LABEL, 0, 0)
 
 
+@pytest.mark.needs_corpora
 def test_tie_prefers_not_depressed(trained):
     class Fixed:
         def __init__(self, labels):
@@ -99,6 +104,7 @@ class _Fixed:
         return self.labels[: self.seen]
 
 
+@pytest.mark.needs_corpora
 def test_each_line_is_its_own_unit_even_without_punctuation(trained):
     fixed = _Fixed([DEPRESSED_LABEL] * 3)
     trained.pipeline, original = fixed, trained.pipeline
@@ -110,6 +116,7 @@ def test_each_line_is_its_own_unit_even_without_punctuation(trained):
     assert result == Prediction(DEPRESSED_LABEL, 3, 3)
 
 
+@pytest.mark.needs_corpora
 def test_lines_are_split_into_sentences_too(trained):
     fixed = _Fixed([DEPRESSED_LABEL] * 4)
     trained.pipeline, original = fixed, trained.pipeline
@@ -120,10 +127,12 @@ def test_lines_are_split_into_sentences_too(trained):
     assert result.total_votes == 4
 
 
+@pytest.mark.needs_corpora
 def test_old_single_line_transcript_still_works(trained):
     assert predict_text("sad day. glad day.", trained).total_votes == 2
 
 
+@pytest.mark.needs_corpora
 def test_crlf_and_blank_lines_are_ignored(trained):
     text = f"{TRANSCRIPT_HEADER}\r\nsad day\r\n\r\n   \r\nglad day\r\n"
     assert predict_text(text, trained).total_votes == 2
@@ -158,6 +167,7 @@ def test_prediction_is_frozen():
         Prediction(NOT_DEPRESSED_LABEL, 0, 0).label = DEPRESSED_LABEL  # type: ignore[misc]
 
 
+@pytest.mark.needs_corpora
 def test_gaussian_nb_uses_dense_features():
     result = train(ModelConfig("gaussian_nb", "count", "unigram"))
     assert predict_text("I want to cry all the time.", result).label in {

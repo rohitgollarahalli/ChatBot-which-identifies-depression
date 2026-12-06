@@ -110,6 +110,7 @@ def test_predict_unreadable_file(tmp_path, capsys):
     assert cli.main(["research", "predict", str(tmp_path)]) == 2
 
 
+@pytest.mark.needs_corpora
 def test_predict_trains_once_then_reuses(tmp_path, capsys, isolated_cache):
     path = tmp_path / "t.txt"
     path.write_text("I had a lovely day with my friends.")
@@ -128,6 +129,7 @@ def test_predict_trains_once_then_reuses(tmp_path, capsys, isolated_cache):
     assert second.out == first.out
 
 
+@pytest.mark.needs_corpora
 def test_predict_cache_write_failure_only_warns(tmp_path, monkeypatch, capsys):
     path = tmp_path / "t.txt"
     path.write_text("I had a lovely day with my friends.")
@@ -142,6 +144,7 @@ def test_predict_cache_write_failure_only_warns(tmp_path, monkeypatch, capsys):
     assert "The model's guess" in captured.out
 
 
+@pytest.mark.needs_corpora
 def test_predict_retrains_when_model_is_stale(tmp_path, capsys, isolated_cache):
     path = tmp_path / "t.txt"
     path.write_text("I had a lovely day with my friends.")
@@ -154,6 +157,7 @@ def test_predict_retrains_when_model_is_stale(tmp_path, capsys, isolated_cache):
     assert "hash mismatch" in capsys.readouterr().err
 
 
+@pytest.mark.needs_corpora
 def test_train_reports_document_count_not_a_score_and_saves(capsys, isolated_cache):
     assert cli.main(["research", "train", "--model", "multinomial_nb"]) == 0
     out = capsys.readouterr().out
@@ -256,6 +260,7 @@ def test_chat_does_not_load_sklearn():
     assert result.returncode == 0, result.stderr
 
 
+@pytest.mark.needs_corpora
 def test_predict_without_a_home_directory_still_works(tmp_path, monkeypatch, capsys):
     path = tmp_path / "t.txt"
     path.write_text("I had a lovely day with my friends.")
@@ -311,6 +316,7 @@ def _write_csv(tmp_path, name="mine.csv"):
     return path
 
 
+@pytest.mark.needs_corpora
 def test_evaluate_prints_a_report(capsys):
     assert cli.main(["research", "evaluate", "--model", "multinomial_nb", "--folds", "3"]) == 0
     out = capsys.readouterr().out
@@ -333,6 +339,7 @@ def test_evaluate_all_models_cannot_be_mixed_with_model_options(capsys):
     assert "cannot be combined" in capsys.readouterr().err
 
 
+@pytest.mark.needs_corpora
 def test_evaluate_all_models_prints_a_table(capsys, monkeypatch):
     from lisa_companion.research import evaluation
 
@@ -344,6 +351,7 @@ def test_evaluate_all_models_prints_a_table(capsys, monkeypatch):
     assert "multinomial_nb" in out and "svm" in out and "probe FP" in out
 
 
+@pytest.mark.needs_corpora
 def test_byod_train_predict_round_trip(tmp_path, capsys, isolated_cache):
     data = _write_csv(tmp_path)
     text = tmp_path / "t.txt"
@@ -455,6 +463,7 @@ def test_evaluate_fold_failure_is_a_clean_error_for_user_data(tmp_path, capsys):
     assert captured.out == ""
 
 
+@pytest.mark.needs_corpora
 def test_evaluate_fold_failure_is_a_clean_error_for_bundled_data(capsys, monkeypatch):
     from lisa_companion.research import evaluation
     from lisa_companion.research.classifier import EmptyVocabularyError
