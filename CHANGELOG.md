@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - README demo GIF (`docs/demo/lisa-demo.gif`, recorded by `docs/demo/record_demo.py`), `pipx install git+https://github.com/rohitgollarahalli/lisa` documented, PyPI-ready package metadata (authors, keywords, classifiers, project URLs) and a manual `release.yml` workflow for PyPI trusted publishing that cannot run until the owner enables it. Publishing itself is still open (#22).
+- `lisa remind`: an opt-in, off-by-default check-in reminder. `lisa remind` only shows what it would
+  do; `--install` creates a local desktop notification (systemd user timer on Linux, launchd agent
+  on macOS), `--off` removes it, and on Windows it prints `schtasks` commands to paste (untested
+  on Windows). Weekly, twice a month (default) or monthly via `--every 1w|2w|4w`. Fixed, gentle
+  wording that names no condition; no network, no telemetry, no daemon of Lisa's own. (#21)
 - CI: CodeQL (Python and workflows), dependency review on pull requests (covers Actions only; Python dependencies are checked by `pip-audit`, which also runs weekly), `pip-audit`, `actionlint` and
   full-history secret scanning (`gitleaks`), with per-job permissions, timeouts and cancelled stale PR runs.
 - A test (`tests/test_no_network.py`) that refuses and records socket connections, datagrams,

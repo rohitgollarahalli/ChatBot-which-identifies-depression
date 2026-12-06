@@ -106,6 +106,7 @@ Hello. How are you feeling today?
 | `lisa report` | A one-page summary of your saved results (Markdown or printable HTML) to show a doctor. | [history](docs/history.md#report-for-a-professional) |
 | `lisa safety-plan create\|edit\|show\|delete` | Write a personal safety plan in your own words (in the style of the Stanley-Brown intervention), stored encrypted. Lisa offers it after the helplines if the crisis screen fires. A file holding a plan cannot be opened by older Lisa versions. | [safety plan](docs/safety-plan.md) |
 | `lisa breathe [calm\|box\|4-7-8\|grounding]` | A guided breathing or 5-4-3-2-1 grounding exercise with a plain-text countdown (`--no-animation` for one line per step). May help you feel calmer; not a treatment. Nothing is saved. | [breathe](docs/breathe.md) |
+| `lisa remind` | An optional, off-by-default check-in reminder: `lisa remind` shows what it would do, `--install` sets up a local desktop notification (systemd on Linux, launchd on macOS, `schtasks` instructions on Windows), `--off` removes it. No network, no account. | [reminders](docs/remind.md) |
 | `lisa web` | The same chat, check-in and history in a browser, served on `127.0.0.1` only (`pip install '.[web]'`). | [web app](docs/web-app.md) |
 | `lisa research` | An educational classical-NLP pipeline, and an honest look at why a text classifier cannot detect depression. | [research mode](docs/research.md) |
 
@@ -156,6 +157,7 @@ Lisa is not HIPAA compliant or certified.
 - [History](docs/history.md): the encrypted history
 - [Safety plan](docs/safety-plan.md): your own plan, and when Lisa shows it
 - [Breathing and grounding](docs/breathe.md): `lisa breathe`, its timings and sources
+- [Reminders](docs/remind.md): `lisa remind`, what it installs and how to remove it
 - [Web app](docs/web-app.md): `lisa web` and how it is locked to your computer
 - [Local language model](docs/local-model.md): Ollama setup and limits
 - [Research mode](docs/research.md): the classifier, what it really learns, your own data (also has the module map: which module owns safety, scoring and the vault)

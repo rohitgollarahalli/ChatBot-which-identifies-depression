@@ -67,7 +67,8 @@ operating system does on its own.
 With the guard on, the tests run `lisa chat` (normal and crisis lines), all four check-in
 measures, `lisa breathe`, `lisa safety-plan` (create, show, edit, delete), the crisis offer of
 the safety plan in chat and check-in, `lisa helplines`, `lisa history show` and `export`, and
-`lisa report`, and require zero attempts. The web app is run through Streamlit's test harness
+`lisa report`, and require zero attempts. `lisa remind` (default preview) is covered the same way;
+its `--install` runs your own `systemctl` or `launchctl`, which is local, and it is off unless you ask. The web app is run through Streamlit's test harness
 (`AppTest`), which
 runs Lisa's app code but not the web server; that Streamlit's usage statistics are off is
 ensured by the flag `lisa web` passes (`--browser.gatherUsageStats false`, tested in
