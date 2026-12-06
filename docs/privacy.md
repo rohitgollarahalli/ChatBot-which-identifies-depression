@@ -38,6 +38,22 @@ input also leave nothing behind.
   settings are ignored and redirects are refused, so they cannot be sent elsewhere by
   accident. A server on another computer needs `--allow-remote-llm` and https.
 
+## How this is checked
+
+The claims above are tested, not just written down. [`tests/test_no_network.py`](../tests/test_no_network.py)
+blocks every outbound connection and name lookup (the guard is `network_guard` in
+`tests/conftest.py`), then runs `lisa chat` with normal and crisis lines, all four check-in
+measures, `lisa helplines`, `lisa history show` and `export`, `lisa report`, and the web app. Each
+must make no connection attempt at all. Other tests show that with `--engine ollama` the only
+address contacted is the one you configured (`http://localhost:11434` by default), that a remote
+address is refused before any connection, and that research mode's stop-word list falls back to
+the built-in one when the download is not possible.
+
+To check it yourself, run `uv run pytest tests/test_no_network.py`, or run `lisa chat` inside a
+network-less sandbox, for example `unshare -rn lisa chat` on Linux, or with Wi-Fi switched off.
+The one exception is research mode's first run, which tries to download the stop-word list and
+carries on without it if it cannot.
+
 ## Where the files are
 
 - Data directory (check-in history): `$LISA_DATA_DIR` if set; otherwise

@@ -109,3 +109,86 @@ def fast_kdf(monkeypatch):
     kdf = vault.Kdf("scrypt", {"n": 16, "r": 1, "p": 1})
     monkeypatch.setattr(vault, "default_kdf", lambda: kdf)
     return kdf
+
+
+class NetworkGuard:
+    """Records every attempt to open a network connection and refuses it.
+
+    Unix sockets are never touched. A (host, port) pair passed to ``allow`` is let through, so
+    a test can permit exactly one local address (such as the FakeOllama server) and nothing else.
+    """
+
+    def __init__(self):
+        self.attempts: list[tuple[str, int | None]] = []
+        self._allowed: set[tuple[str, int]] = set()
+
+    def allow(self, host: str, port: int) -> None:
+        self._allowed.add((host, port))
+
+    def check(self, host, port) -> bool:
+        """Record the attempt; return True if it is explicitly allowed."""
+        key = (str(host), port if isinstance(port, int) else None)
+        self.attempts.append(key)
+        return key in self._allowed
+
+
+class NetworkBlocked(OSError):
+    """Raised instead of making a network connection."""
+
+
+@pytest.fixture
+def network_guard(monkeypatch):
+    """Block outbound connections for one test and record what was tried."""
+    import socket
+
+    guard = NetworkGuard()
+    real_connect = socket.socket.connect
+    real_connect_ex = socket.socket.connect_ex
+    real_create = socket.create_connection
+    real_getaddrinfo = socket.getaddrinfo
+
+    def _is_literal(host):
+        import ipaddress
+
+        try:
+            ipaddress.ip_address(str(host).split("%", 1)[0])
+        except ValueError:
+            return False
+        return True
+
+    def _is_unix(sock):
+        return sock.family == getattr(socket, "AF_UNIX", object())
+
+    def connect(self, address):
+        if _is_unix(self):
+            return real_connect(self, address)
+        if not guard.check(address[0], address[1]):
+            raise NetworkBlocked(f"network blocked: {address[:2]}")
+        return real_connect(self, address)
+
+    def connect_ex(self, address):
+        if _is_unix(self):
+            return real_connect_ex(self, address)
+        if not guard.check(address[0], address[1]):
+            raise NetworkBlocked(f"network blocked: {address[:2]}")
+        return real_connect_ex(self, address)
+
+    def create_connection(address, *args, **kwargs):
+        if not guard.check(address[0], address[1]):
+            raise NetworkBlocked(f"network blocked: {address}")
+        return real_create(address, *args, **kwargs)
+
+    def getaddrinfo(host, port, *args, **kwargs):
+        # Looking up a real name can leak it to a DNS server, so it is refused. "localhost" and
+        # address literals are answered from the hosts file or without any lookup.
+        if host in ("localhost", None) or _is_literal(host):
+            return real_getaddrinfo(host, port, *args, **kwargs)
+        if not guard.check(host, port):
+            raise NetworkBlocked(f"name lookup blocked: {host}")
+        return real_getaddrinfo(host, port, *args, **kwargs)
+
+    monkeypatch.setattr(socket.socket, "connect", connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", connect_ex)
+    monkeypatch.setattr(socket, "create_connection", create_connection)
+    monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
+    return guard
