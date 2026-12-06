@@ -1,5 +1,5 @@
 -e .[web]
-pytest>=8
+pytest>=9.2.0
 pytest-cov
 ruff==0.17.6  # keep in sync with .pre-commit-config.yaml
 mypy==2.4.1
