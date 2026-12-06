@@ -23,6 +23,16 @@ def legacy_dir(tmp_path):
     return directory
 
 
+def test_old_data_dir_variable_warns_once_per_process(monkeypatch, tmp_path):
+    monkeypatch.delenv("LISA_DATA_DIR")
+    monkeypatch.setenv("MOODCHECK_DATA_DIR", str(tmp_path / "mine"))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        for _ in range(3):
+            assert vault.default_data_dir() == tmp_path / "mine"
+    assert len([w for w in caught if issubclass(w.category, FutureWarning)]) == 1
+
+
 def test_old_data_dir_variable_still_works_and_warns(monkeypatch, tmp_path):
     monkeypatch.delenv("LISA_DATA_DIR")
     monkeypatch.setenv("MOODCHECK_DATA_DIR", str(tmp_path / "mine"))

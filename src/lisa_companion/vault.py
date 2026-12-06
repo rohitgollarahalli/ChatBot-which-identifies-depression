@@ -70,6 +70,7 @@ DIRECTORY_NAME = "lisa"
 LEGACY_FILE_NAME = "history.mcv"
 LEGACY_DIRECTORY_NAME = "moodcheck"
 LEGACY_DATA_DIR_VARIABLE = "MOODCHECK_DATA_DIR"
+_legacy_variable_warned = False  # the deprecation warning shows once per process
 _FORMATS = ("lisa-vault", "moodcheck-vault")  # the first is written; both are read
 MAX_FILE_BYTES = 64 * 1024 * 1024
 # Key-derivation labels are part of the file format, not branding. They keep their original
@@ -213,18 +214,21 @@ def default_data_dir() -> Path:
     """``$LISA_DATA_DIR``, else the platform's per-user data directory plus ``lisa``.
 
     Two fallbacks keep an upgrade from losing history: ``$MOODCHECK_DATA_DIR`` is read (with
-    a deprecation warning) when ``LISA_DATA_DIR`` is unset, and an existing ``moodcheck``
-    directory is used while no ``lisa`` directory exists yet.
+    a deprecation warning, shown once per process) when ``LISA_DATA_DIR`` is unset, and an
+    existing ``moodcheck`` directory is used while no ``lisa`` directory exists yet.
     """
     name = "LISA_DATA_DIR"
     override = os.environ.get(name)
     if not override and os.environ.get(LEGACY_DATA_DIR_VARIABLE):
+        global _legacy_variable_warned
         name, override = LEGACY_DATA_DIR_VARIABLE, os.environ[LEGACY_DATA_DIR_VARIABLE]
-        warnings.warn(
-            f"{LEGACY_DATA_DIR_VARIABLE} is deprecated; set LISA_DATA_DIR instead",
-            FutureWarning,
-            stacklevel=2,
-        )
+        if not _legacy_variable_warned:
+            _legacy_variable_warned = True
+            warnings.warn(
+                f"{LEGACY_DATA_DIR_VARIABLE} is deprecated; set LISA_DATA_DIR instead",
+                FutureWarning,
+                stacklevel=2,
+            )
     if override:
         path = Path(override)
         if not path.is_absolute():

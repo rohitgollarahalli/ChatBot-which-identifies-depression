@@ -16,7 +16,7 @@ _UNREADABLE = "\ufffd"
 # When saving, wait for this many words so the transcript has enough text to be useful.
 MIN_WORDS = 31
 EXIT_COMMAND = "good-bye"
-INTRO = "Hi, I'm Lisa. I'm a computer program, not a person, and I can't give medical advice."
+INTRO = "Hi, I'm Lisa."  # that Lisa is a program, not a person, is said once, in DISCLAIMER
 CHECKIN_HINT = "If you would like a short, validated questionnaire, run: lisa checkin"
 
 
@@ -62,8 +62,8 @@ def run(
     crisis_text = crisis_message(country)
     reminder = crisis_reminder(country)
     show_hint = True
-    write(DISCLAIMER + "\n")
     write(INTRO)
+    write(DISCLAIMER + "\n")
     write("Please answer in full sentences rather than one or two words.")
     if save_path is None:
         write("Nothing you type is saved.")

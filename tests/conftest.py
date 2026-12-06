@@ -14,6 +14,14 @@ def isolated_cache(tmp_path, monkeypatch):
     return cache
 
 
+@pytest.fixture(autouse=True)
+def fresh_legacy_warning(monkeypatch):
+    """The legacy-variable warning shows once per process; let every test see it again."""
+    from lisa_companion import vault
+
+    monkeypatch.setattr(vault, "_legacy_variable_warned", False)
+
+
 class FakeOllama:
     """A tiny Ollama look-alike on 127.0.0.1; records every request it receives."""
 

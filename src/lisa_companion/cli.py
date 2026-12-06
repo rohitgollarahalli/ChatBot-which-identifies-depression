@@ -54,7 +54,7 @@ def _add_engine_options(parser: argparse.ArgumentParser) -> None:
         choices=("eliza", "ollama"),
         default="eliza",
         help="eliza: simple built-in reflection (default). ollama: a language model "
-        "running on this computer through Ollama (see the README).",
+        "running on this computer through Ollama (see docs/local-model.md).",
     )
     parser.add_argument(
         "--llm-model",

@@ -37,9 +37,12 @@ def test_full_crisis_message_once_then_reminder():
 def test_greeting_introduces_lisa_as_a_program():
     out = _session([])
     text = "\n".join(out)
-    assert "Hi, I'm Lisa. I'm a computer program, not a person" in text
-    assert "can't give medical advice" in text
+    assert "Hi, I'm Lisa." in text
+    assert "self-help program, not a person and not a medical device" in text
+    assert "cannot diagnose" in text
     assert DISCLAIMER in text
+    # said once, not twice
+    assert text.count("not a person") == 1
     assert "happy to help" not in text
 
 
