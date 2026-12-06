@@ -14,6 +14,9 @@ is only a nudge. It is not a diagnosis and it does not watch over you.
 | `lisa remind --install` | Creates the reminder on this computer (Linux or macOS). |
 | `lisa remind --off` | Turns it off and deletes the files it made. Safe to run when there is no reminder. |
 | `lisa remind --platform windows` | Preview the setup for another system (preview only). |
+| `lisa remind --country CC` | Chooses the country for the helplines line shown at the end of the setup output (preview, `--install`, `--off`, and the Windows instructions; not after a usage error such as a bad `--every`). Same codes and `LISA_COUNTRY` default as the other commands; without either, the US line and findahelpline.com are shown. |
+
+The helplines line is in the setup output only; the notification text itself stays short and does not change. Lisa is not a crisis service.
 
 Run `lisa remind --install` again with another `--every` to change the schedule. `--every` picks calendar days, not an exact number of weeks: `2w` is the 1st and 15th, so the gap is 14 to 17 days. `--off` always asks the scheduler to stop the job, and says so (exit code 1) if files existed and the scheduler would not confirm. If you deleted the files by hand and the reminder still shows up, run `systemctl --user disable --now lisa-checkin.timer` (Linux) or `launchctl bootout gui/$(id -u)/com.lisa.checkin` (macOS).
 

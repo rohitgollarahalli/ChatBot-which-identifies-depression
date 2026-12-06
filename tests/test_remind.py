@@ -4,6 +4,7 @@ import stat
 import pytest
 
 from lisa_companion import cli, remind
+from lisa_companion.helplines import crisis_reminder
 
 
 @pytest.fixture
@@ -206,3 +207,64 @@ def test_failed_reinstall_keeps_the_earlier_reminder(homes, monkeypatch):
     code, out, _ = go(install=True, every="4w", platform="linux", run=Recorder(code=1))
     assert code == 1 and "earlier reminder was put back" in out
     assert timer.read_bytes() == before
+
+
+# --- helplines (#57) ---------------------------------------------------------
+
+
+def test_default_country_shows_the_generic_us_line(homes, monkeypatch, capsys):
+    monkeypatch.delenv("LISA_COUNTRY", raising=False)
+    assert cli.main(["remind"]) == 0
+    out = capsys.readouterr().out
+    assert out.rstrip().endswith(crisis_reminder(None)) and "988" in out
+
+
+@pytest.mark.parametrize("flags", [[], ["--install"], ["--off"]])
+def test_given_country_helplines_end_preview_install_and_off(homes, monkeypatch, capsys, flags):
+    monkeypatch.setattr(remind, "detect_platform", lambda: "linux")
+    monkeypatch.setattr(remind, "_run", Recorder())
+    monkeypatch.setattr(remind.shutil, "which", lambda n: None)
+    cli.main(["remind", "--country", "nz", *flags])
+    out = capsys.readouterr().out
+    assert out.rstrip().endswith(crisis_reminder("NZ")) and "1737" in out and "988" not in out
+
+
+def test_windows_output_also_ends_with_the_helplines_line(homes, capsys):
+    cli.main(["remind", "--platform", "windows", "--country", "GB"])
+    assert capsys.readouterr().out.rstrip().endswith(crisis_reminder("GB"))
+
+
+def test_country_comes_from_the_environment_and_flag_wins(homes, monkeypatch, capsys):
+    monkeypatch.setenv("LISA_COUNTRY", "GB")
+    cli.main(["remind"])
+    assert crisis_reminder("GB") in capsys.readouterr().out
+    cli.main(["remind", "--country", "AU"])
+    out = capsys.readouterr().out
+    assert crisis_reminder("AU") in out and crisis_reminder("GB") not in out
+
+
+def test_unknown_country_is_reported_and_gets_the_generic_help(homes, monkeypatch, capsys):
+    monkeypatch.delenv("LISA_COUNTRY", raising=False)
+    assert cli.main(["remind", "--country", "ZZ"]) == 0
+    captured = capsys.readouterr()
+    assert "no verified helplines for country 'ZZ'" in captured.err
+    assert captured.out.rstrip().endswith(crisis_reminder("ZZ"))
+
+
+def test_help_lists_the_country_option(capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["remind", "--help"])
+    assert "--country" in capsys.readouterr().out
+
+
+def test_failing_install_keeps_its_exit_code_and_still_shows_helplines(homes, monkeypatch):
+    monkeypatch.setattr(remind, "detect_platform", lambda: "linux")
+    code, out, _ = go(install=True, platform="linux", country="NZ", run=Recorder(code=1))
+    assert code == 1 and out.rstrip().endswith(crisis_reminder("NZ"))
+
+
+@pytest.mark.parametrize("raw", ["uk", " GB "])
+def test_uk_alias_and_spaces_give_the_gb_line(homes, monkeypatch, capsys, raw):
+    monkeypatch.delenv("LISA_COUNTRY", raising=False)
+    cli.main(["remind", "--country", raw])
+    assert capsys.readouterr().out.rstrip().endswith(crisis_reminder("GB"))
