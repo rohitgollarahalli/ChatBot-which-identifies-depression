@@ -237,6 +237,14 @@ def test_helplines_for_every_country(network_guard, capsys):
     assert network_guard.attempts == []
 
 
+def test_breathing_exercises(network_guard, monkeypatch, capsys):
+    _feed(monkeypatch, [])
+    for exercise in ("calm", "box", "4-7-8", "grounding"):
+        assert cli.main(["breathe", exercise, "--no-animation"]) == 0
+    assert capsys.readouterr().out
+    assert network_guard.attempts == []
+
+
 @pytest.fixture
 def saved(fast_kdf, isolated_data_dir):
     vault = Vault.create(PASS)

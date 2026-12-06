@@ -62,7 +62,7 @@ test. It is a test, not a sandbox, and it does not cover what an Ollama server o
 operating system does on its own.
 
 With the guard on, the tests run `lisa chat` (normal and crisis lines), all four check-in
-measures, `lisa safety-plan` (create, show, edit, delete), the crisis offer of the safety plan
+measures, `lisa breathe`, `lisa safety-plan` (create, show, edit, delete), the crisis offer of the safety plan
 in chat and check-in, `lisa helplines`, `lisa history show` and `export`, and `lisa report`, and
 require zero attempts. The web app is run through Streamlit's test harness (`AppTest`), which
 runs Lisa's app code but not the web server; that Streamlit's usage statistics are off is

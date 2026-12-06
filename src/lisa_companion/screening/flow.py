@@ -49,6 +49,7 @@ class Outcome:
     results: tuple[Result, ...]
     quit: bool
     save_after_quit: bool = False
+    self_harm_seen: bool = False  # a self-harm answer above zero was given at any point
 
     @property
     def result(self) -> Result | None:
@@ -291,18 +292,19 @@ def run_checkin_outcome(
                     write(line)
                 if followed.self_harm:
                     offer()
-        return Outcome(tuple(results), quit=False)
+        return Outcome(tuple(results), quit=False, self_harm_seen=any(r.self_harm for r in results))
     except _Quit as quit_:
         first = results[0] if results else None
         keep = first is not None and q.follow_up_keeps_result
         if first is not None and first.offer_full is not None:
             full_name = MEASURES[first.offer_full].name
             write(f"\nThe {full_name} was not completed. Your {q.name} result is above.")
-        if quit_.self_harm_answered or any(r.self_harm for r in results):
+        seen = quit_.self_harm_answered or any(r.self_harm for r in results)
+        if seen:
             write(crisis_reminder(country))
             offer()
         if keep and will_offer_save:
             write(f"Your {q.name} result can still be saved.")
         else:
             write(NOTHING_SAVED)
-        return Outcome(tuple(results), quit=True, save_after_quit=keep)
+        return Outcome(tuple(results), quit=True, save_after_quit=keep, self_harm_seen=seen)
