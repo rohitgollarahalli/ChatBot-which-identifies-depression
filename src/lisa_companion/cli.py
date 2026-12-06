@@ -7,6 +7,7 @@ import io
 import os
 import sys
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 
 from lisa_companion import __version__
@@ -75,6 +76,15 @@ def _add_engine_options(parser: argparse.ArgumentParser) -> None:
         help="Allow an Ollama server on another computer (https only). Your messages "
         "will leave this computer.",
     )
+
+
+def _since_date(value: str) -> date:
+    from lisa_companion.report import parse_since
+
+    try:
+        return parse_since(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{value!r} is not a date; use YYYY-MM-DD") from None
 
 
 def _port(value: str) -> int:
@@ -178,6 +188,36 @@ def build_parser() -> argparse.ArgumentParser:
     history_commands.add_parser("passphrase", help="Change the passphrase.")
     delete = history_commands.add_parser("delete", help="Overwrite and remove the saved history.")
     delete.add_argument("--yes", action="store_true", help="Do not ask for confirmation.")
+
+    report = commands.add_parser(
+        "report",
+        help="Make a one-page summary of your saved results to show a professional.",
+        description="Reads your encrypted history (passphrase needed) and prints a summary, "
+        "or writes it with --out. A written file is NOT encrypted. Results are screening "
+        "scores, not diagnoses.",
+    )
+    report.add_argument(
+        "--since",
+        type=_since_date,
+        metavar="YYYY-MM-DD",
+        help="Only results on or after this date (UTC).",
+    )
+    report.add_argument(
+        "--out",
+        type=Path,
+        metavar="FILE",
+        help="Write the report to this new file (.html makes a printable web page, anything "
+        "else Markdown). Without it the report is only shown on screen.",
+    )
+    report.add_argument(
+        "--format", choices=("md", "html"), help="Force the format instead of using the file name."
+    )
+    report.add_argument("--force", action="store_true", help="Replace --out if it exists.")
+    report.add_argument(
+        "--country",
+        metavar="CC",
+        help="Two-letter country code for the helplines listed on the page.",
+    )
 
     web = commands.add_parser(
         "web",
@@ -393,6 +433,17 @@ def _history(args: argparse.Namespace) -> int:
     return history.cmd_delete(args.yes)
 
 
+def _report(args: argparse.Namespace) -> int:
+    from lisa_companion import report
+
+    for stream in (sys.stdin, sys.stdout):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="replace")
+    return report.cmd_report(
+        args.since, args.out, args.format, args.force, _country_arg(args.country)
+    )
+
+
 def _read_user_file(data: Path | None) -> UserFile | None:
     """Read the user's CSV once; the same bytes are then hashed, parsed and trained on."""
     return None if data is None else read_user_file(data)
@@ -517,6 +568,8 @@ def main(argv: list[str] | None = None) -> int:
         return _helplines(args)
     if args.command == "checkin":
         return _checkin(args.measure, _country_arg(args.country), args.save)
+    if args.command == "report":
+        return _report(args)
     if args.command == "history":
         return _history(args)
     if args.command == "web":
