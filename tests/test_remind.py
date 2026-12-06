@@ -196,3 +196,13 @@ def test_unsupported_platform(homes, monkeypatch):
 def test_no_network_or_subprocess_in_preview(homes, network_guard):
     assert go(platform="linux")[0] == 0
     assert network_guard.attempts == []
+
+
+def test_failed_reinstall_keeps_the_earlier_reminder(homes, monkeypatch):
+    monkeypatch.setattr(remind, "detect_platform", lambda: "linux")
+    go(install=True, every="1w", platform="linux")
+    timer = homes / ".config" / "systemd" / "user" / "lisa-checkin.timer"
+    before = timer.read_bytes()
+    code, out, _ = go(install=True, every="4w", platform="linux", run=Recorder(code=1))
+    assert code == 1 and "earlier reminder was put back" in out
+    assert timer.read_bytes() == before

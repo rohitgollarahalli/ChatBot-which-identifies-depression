@@ -231,7 +231,7 @@ def _windows(schedule: Schedule, off: bool, install: bool, write: Callable[[str]
         write("To turn it on, paste this into Command Prompt:")
         for cmd in create:
             write(f"  {cmd}")
-        write("Turn it off later with (the tasks are named lisa-checkin...):")
+        write("If you had set this up before with another --every, remove the old tasks first:")
         for cmd in _all_deletes():
             write(f"  {cmd}")
     write("(These commands were written from Microsoft's documentation and not tested on Windows.)")
@@ -272,6 +272,7 @@ def _install(target: str, schedule: Schedule, write: Callable[[str], None], run:
             return 1
         service, timer = render_systemd(schedule)
         directory = systemd_dir()
+        previous = _snapshot([directory / f"{UNIT}.service", directory / f"{UNIT}.timer"])
         directory.mkdir(parents=True, exist_ok=True)
         (directory / f"{UNIT}.service").write_text(service, encoding="utf-8")
         (directory / f"{UNIT}.timer").write_text(timer, encoding="utf-8")
@@ -282,6 +283,7 @@ def _install(target: str, schedule: Schedule, write: Callable[[str], None], run:
         ]
     else:
         path = plist_path()
+        previous = _snapshot([path])
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(render_launchd(schedule), encoding="utf-8")
         domain = f"gui/{_uid()}"
@@ -298,11 +300,23 @@ def _install(target: str, schedule: Schedule, write: Callable[[str], None], run:
             failed = True
             write(f"lisa: `{' '.join(step)}` did not succeed (exit {code}).")
     if failed:
-        write("The scheduler did not accept the reminder, so Lisa is removing its files again.")
-        _remove(target, lambda _line: None, run)
+        if previous:  # keep an earlier working reminder rather than leave the user with none
+            for f, data in previous.items():
+                f.write_bytes(data)
+            for step in steps[:-1] if target == "linux" else steps[1:]:
+                run(step)
+            write("The scheduler did not accept the change; your earlier reminder was put back.")
+        else:
+            write("The scheduler did not accept the reminder, so Lisa is removing its files again.")
+            if _remove(target, lambda _line: None, run) != 0:
+                write("It may still be loaded; to be sure, run: lisa remind --off")
         return 1
     write("Reminder is on. Turn it off any time with: lisa remind --off")
     return 0
+
+
+def _snapshot(files: list[Path]) -> dict[Path, bytes]:
+    return {f: f.read_bytes() for f in files if f.is_file()}
 
 
 def _remove(target: str, write: Callable[[str], None], run: Runner) -> int:

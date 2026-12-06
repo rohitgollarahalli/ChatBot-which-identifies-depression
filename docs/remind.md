@@ -15,7 +15,7 @@ is only a nudge. It is not a diagnosis and it does not watch over you.
 | `lisa remind --off` | Turns it off and deletes the files it made. Safe to run when there is no reminder. |
 | `lisa remind --platform windows` | Preview the setup for another system (preview only). |
 
-Run `lisa remind --install` again with another `--every` to change the schedule. `--every` picks calendar days, not an exact number of weeks: `2w` is the 1st and 15th, so the gap is 14 to 17 days. `--off` always asks the scheduler to stop the job, even if the files are already gone, and says so if it cannot confirm.
+Run `lisa remind --install` again with another `--every` to change the schedule. `--every` picks calendar days, not an exact number of weeks: `2w` is the 1st and 15th, so the gap is 14 to 17 days. `--off` always asks the scheduler to stop the job, and says so (exit code 1) if files existed and the scheduler would not confirm. If you deleted the files by hand and the reminder still shows up, run `systemctl --user disable --now lisa-checkin.timer` (Linux) or `launchctl bootout gui/$(id -u)/com.lisa.checkin` (macOS).
 
 ## What it does on each system
 
