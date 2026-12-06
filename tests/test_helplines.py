@@ -191,14 +191,14 @@ def test_reminder_has_every_helpline_and_the_emergency_line(code):
     for line in COUNTRIES[code].lines:
         assert line in reminder
     assert COUNTRIES[code].emergency in reminder
-    assert "https://findahelpline.com" in _urls(reminder)
+    assert _urls(reminder).count("https://findahelpline.com") == 1
 
 
 def test_unknown_country_reminder_has_generic_emergency_line():
     from lisa_companion.helpline_data import EMERGENCY
 
     text = crisis_reminder("ZZ")
-    assert EMERGENCY in text and "https://findahelpline.com" in _urls(text)
+    assert EMERGENCY in text and _urls(text).count("https://findahelpline.com") == 1
 
 
 def test_default_and_us_share_one_source():
