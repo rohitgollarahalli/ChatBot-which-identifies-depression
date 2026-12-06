@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A test (`tests/test_no_network.py`) that refuses and records socket connections, datagrams,
-  name lookups, subprocesses, fork/spawn and ctypes loads (standard-library audit events), and
+  name lookups, subprocesses, fork/spawn and ctypes loads and calls (standard-library audit events), and
   shows that chat, check-ins, the safety plan, history, report, helplines and the web app code
   make none. It also shows that `--engine ollama` only contacts the address you configured
   (default `localhost:11434`), and that research mode's stop-word list falls back offline.

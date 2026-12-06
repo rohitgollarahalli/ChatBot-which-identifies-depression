@@ -84,7 +84,7 @@ Hello. How are you feeling today?
 
 - Nothing leaves your computer. There is no telemetry and no cloud API. The one network
   use in the default setup is research mode's one-time download of NLTK's stop-word list.
-- A test refuses and records any socket connection, name lookup, subprocess or ctypes load in
+- A test refuses and records any socket connection, name lookup, subprocess or ctypes load or call in
   the Python process while it runs chat, check-ins, the safety plan, history, reports and the
   web app code, so a stray connection fails the build; see "How this is checked" in
   [docs/privacy.md](docs/privacy.md).

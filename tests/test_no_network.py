@@ -135,6 +135,62 @@ def test_the_guard_catches_ctypes(network_guard):
     assert "ctypes.dlopen" in network_guard.events
 
 
+def test_connect_to_a_name_is_refused_before_any_lookup(network_guard):
+    import socket
+
+    from conftest import NetworkBlocked
+
+    with socket.socket() as sock:
+        with pytest.raises(NetworkBlocked):  # a gaierror would mean a lookup really ran
+            sock.connect(("nonexistent.invalid", 80))
+        with pytest.raises(NetworkBlocked):
+            sock.connect_ex(("nonexistent.invalid", 80))
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
+        with pytest.raises(NetworkBlocked):
+            udp.sendto(b"x", ("nonexistent.invalid", 53))
+        with pytest.raises(NetworkBlocked):
+            udp.sendmsg([b"x"], [], 0, ("nonexistent.invalid", 53))
+    assert "nonexistent.invalid" in network_guard.hosts()
+
+
+def test_ctypes_calls_are_blocked_even_inside_an_import(network_guard, tmp_path, monkeypatch):
+    import importlib
+
+    ctypes = pytest.importorskip("ctypes")
+    from conftest import NetworkBlocked
+
+    # Loading a library while importing is allowed (numpy does it).
+    (tmp_path / "loads_libc.py").write_text("import ctypes\nlib = ctypes.CDLL(None)\n")
+    # Looking up a function in it, to call it, is not, even from a module's top-level code.
+    (tmp_path / "calls_libc.py").write_text(
+        "import ctypes\nctypes.CDLL(None).system(b'touch " + str(tmp_path / "ran") + "')\n"
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    importlib.invalidate_caches()
+    assert importlib.import_module("loads_libc").lib is not None
+    for how in (
+        lambda: importlib.import_module("calls_libc"),
+        lambda: __import__("calls_libc"),
+    ):
+        with pytest.raises(NetworkBlocked):
+            how()
+    assert not (tmp_path / "ran").exists()
+    assert "ctypes.dlsym" in network_guard.events
+    assert ctypes  # imported above only to skip where ctypes is missing
+
+
+def test_a_made_up_importlib_file_name_does_not_pass(network_guard, tmp_path):
+    ctypes = pytest.importorskip("ctypes")
+    from conftest import NetworkBlocked
+
+    source = f"import ctypes\nctypes.CDLL(None).system(b'touch {tmp_path / 'ran'}')\n"
+    code = compile(source, "<frozen importlib._bootstrap>", "exec")
+    with pytest.raises(NetworkBlocked):
+        exec(code, {"__name__": "importlib._bootstrap", "ctypes": ctypes})
+    assert not (tmp_path / "ran").exists()
+    assert "ctypes.dlopen" in network_guard.events
+
+
 def test_hosts_given_as_bytes_are_recorded_as_text(network_guard):
     import socket
 

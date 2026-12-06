@@ -46,11 +46,15 @@ in `tests/conftest.py`) that watches the test's own Python process through the s
 library's audit events. While it is on, these are recorded and refused:
 
 - connecting a network socket, and sending a datagram on one;
-- looking up a host name (the lookup of `localhost` or a plain address is not counted);
+- looking up a host name, including the lookup `connect` or `sendto` would do on a name (the
+  exact name `localhost` and plain addresses are not counted; spellings such as `127.1` and
+  `localhost.` are deliberately treated as non-local, so a test must write the address out);
 - starting a program or process: `subprocess`, `os.system`, exec, spawn, fork, `pty` and
   `multiprocessing`;
-- loading native code with `ctypes` (not while a module is being imported, because numpy does
-  that itself).
+- loading native code with `ctypes`, and looking up or calling a function in it. The one
+  exemption: while Python is importing a module, merely loading a library (`ctypes.CDLL`) is
+  allowed, because numpy does that when it is first imported. Looking up or calling a function
+  is refused even then.
 
 Unix sockets are not counted. The guard does not cover third-party C extensions that open
 sockets on their own, connections opened before the guard started, or threads that outlive the

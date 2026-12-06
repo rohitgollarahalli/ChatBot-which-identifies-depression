@@ -1,8 +1,9 @@
 import contextlib
 import ipaddress
 import sys
-from collections.abc import Iterator
-from types import FrameType
+from collections.abc import Callable, Iterator
+from types import CodeType, FrameType, FunctionType
+from typing import Any
 
 import pytest
 
@@ -176,6 +177,19 @@ class NetworkGuard:
             return _text(address[0]), port
         return None  # a unix socket path (str or bytes), or something unexpected
 
+    def before_resolution(self, event: str, address: object) -> None:
+        """Called by the socket method wrappers before C code can resolve a host name.
+
+        ``connect(("name.invalid", 80))`` resolves the name inside C before the audit event
+        fires, which would be a real DNS lookup, so a non-local name is refused here first.
+        """
+        host_port = self._address(address)
+        if host_port is None or _literal_or_localhost(host_port[0]):
+            return  # unix socket, or an address the audit hook will judge
+        self.events.append(event)
+        self.attempts.append(host_port)
+        raise NetworkBlocked(f"network blocked before name lookup: {event} {host_port}")
+
     def handle(self, event: str, args: tuple) -> None:
         """Called for every audit event while this guard is active; raises to block."""
         if event in ("socket.connect", "socket.sendto", "socket.sendmsg"):
@@ -203,7 +217,7 @@ class NetworkGuard:
             self.events.append(event)
             self.attempts.append(host_port or ("?", None))
             raise NetworkBlocked(f"name lookup blocked: {event}")
-        elif event.startswith("ctypes.") and _importing():
+        elif event == "ctypes.dlopen" and _importing():
             return  # numpy and others load libc while being imported; see _importing
         elif event in _PROGRAM_EVENTS:
             # Starting a program, forking, or loading native code could open a connection that
@@ -216,16 +230,44 @@ class NetworkGuard:
 _active_guard: NetworkGuard | None = None
 
 
-def _importing() -> bool:
-    """True while a module is being imported (any frame inside importlib).
+def _code_objects(code: CodeType) -> Iterator[CodeType]:
+    yield code
+    for const in code.co_consts:
+        if isinstance(const, CodeType):
+            yield from _code_objects(const)
 
-    numpy calls ctypes.CDLL(None) when it is first imported, and tests may be the first to import
-    it. Native-code events are therefore ignored during an import and blocked everywhere else,
-    including a ctypes call made by a module's own top-level code (a known, accepted gap).
+
+def _importlib_code() -> frozenset[CodeType]:
+    """Every code object of Python's own import machinery (the real ones, not by name)."""
+    import importlib._bootstrap as bootstrap
+    import importlib._bootstrap_external as external
+
+    found: set[CodeType] = set()
+    for module in (bootstrap, external):
+        for value in vars(module).values():
+            funcs = [value] if isinstance(value, FunctionType) else []
+            if isinstance(value, type):
+                funcs += [v for v in vars(value).values() if isinstance(v, FunctionType)]
+            for func in funcs:
+                found.update(_code_objects(func.__code__))
+    return frozenset(found)
+
+
+_IMPORTLIB_CODE = _importlib_code()
+
+
+def _importing() -> bool:
+    """True while Python's import machinery is on the stack.
+
+    numpy calls ctypes.CDLL(None) when it is first imported, and a test may be the first to
+    import it. So *loading* a library (``ctypes.dlopen``, ``ctypes.dlsym``) is allowed during an
+    import, and calling into one (``ctypes.call_function``) never is. The check compares the
+    real code objects of importlib, not file names, so code compiled with a made-up
+    "<frozen importlib...>" name does not pass.
     """
     frame: FrameType | None = sys._getframe(1)
     while frame is not None:
-        if frame.f_code.co_filename.startswith("<frozen importlib"):
+        if frame.f_code in _IMPORTLIB_CODE:
             return True
         frame = frame.f_back
     return False
@@ -256,6 +298,24 @@ def _audit_hook(event: str, args: tuple) -> None:
 sys.addaudithook(_audit_hook)
 
 
+def _wrap_socket_methods(monkeypatch: pytest.MonkeyPatch, guard: NetworkGuard) -> None:
+    import socket
+
+    def wrap(name: str, event: str, pick: Callable[[tuple, dict], object]) -> None:
+        original = getattr(socket.socket, name)
+
+        def wrapper(self: socket.socket, *args: Any, **kwargs: Any) -> Any:
+            guard.before_resolution(event, pick(args, kwargs))
+            return original(self, *args, **kwargs)
+
+        monkeypatch.setattr(socket.socket, name, wrapper)
+
+    wrap("connect", "socket.connect", lambda a, k: a[0] if a else k.get("address"))
+    wrap("connect_ex", "socket.connect", lambda a, k: a[0] if a else k.get("address"))
+    wrap("sendto", "socket.sendto", lambda a, k: a[-1] if a else k.get("address"))
+    wrap("sendmsg", "socket.sendmsg", lambda a, k: a[3] if len(a) > 3 else k.get("address"))
+
+
 @pytest.fixture
 def network_guard(monkeypatch: pytest.MonkeyPatch) -> Iterator[NetworkGuard]:
     """Block outbound connections, lookups and subprocesses for one test; record the attempts."""
@@ -278,6 +338,7 @@ def network_guard(monkeypatch: pytest.MonkeyPatch) -> Iterator[NetworkGuard]:
             monkeypatch.setattr(subprocess, "_fork_exec", refuse_fork_exec)
     except ImportError:  # Windows
         pass
+    _wrap_socket_methods(monkeypatch, guard)
     _active_guard = guard
     try:
         yield guard
